@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.40.3",
+      "tag": "v0.40.3",
+      "at": "2026-11-04T03:49:14+09:00",
+      "through": "3d543e770ea3072f9b7a13cfdf705419962d9a2b",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "test",
+          "subject": "the snapshot and prerequisites tests hung or misread on CI",
+          "breaking": false,
+          "sha": "3d543e770ea3072f9b7a13cfdf705419962d9a2b"
+        }
+      ]
+    },
+    {
       "version": "0.40.2",
       "tag": "v0.40.2",
       "at": "2026-11-04T03:46:55+09:00",
