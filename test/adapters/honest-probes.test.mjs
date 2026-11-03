@@ -37,6 +37,19 @@ test("agent-desktop: a failed Get-AppxPackage is a detection failure, not an abs
   await assert.rejects(detectApp("claude-desktop", { platform: "win32", home, env: { SystemRoot: brokenSystemRoot(t) } }), { code: "probe-failed" })
 })
 
+// Where the OS's own probe binary is missing (a Windows platform simulated on Linux, a stripped
+// image), no MSIX package or WSL can be present, so the tool reads as absent.
+test("windows probes: a missing powershell.exe or wsl.exe reads as absent", async (t) => {
+  const home = scratch(t, "home")
+  const ctx = { platform: "win32", home, env: { SystemRoot: scratch(t, "empty-sysroot"), LOCALAPPDATA: path.join(home, "AppData", "Local"), PATH: scratch(t, "empty-path") } }
+  const wt = await import("../../adapters/windows-terminal/adapter.mjs")
+  assert.equal((await wt.detect(ctx)).installed, false)
+  const desk = await import("../../adapters/agent-desktop/adapter.mjs")
+  assert.equal((await desk.detectApp("chatgpt-desktop", ctx)).installed, false)
+  const wsl = await import("../../adapters/wsl/adapter.mjs")
+  assert.equal((await wsl.detect(ctx)).installed, false)
+})
+
 test("wsl: a timed-out wsl --version is a detection failure, while the inbox usage error still reads as absent", async (t) => {
   const { detect } = await import("../../adapters/wsl/adapter.mjs")
   const home = scratch(t, "home")

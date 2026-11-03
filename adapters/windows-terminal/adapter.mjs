@@ -25,6 +25,8 @@ export async function detect(ctx) {
   obs.settings = settingsFiles(FILES, ctx);
   const pkg = ctx.msixRecord ? await ctx.msixRecord(PACKAGE) : await (async () => {
     const r = await runArgv(ps(ctx, "Get-AppxPackage -Name '" + PACKAGE + "' | Select-Object Version,InstallLocation | ConvertTo-Json -Compress"), ctx, { timeoutMs: 60_000 });
+    // No powershell.exe means no MSIX store to hold the package; one that started and failed answered nothing.
+    if (r.error === 'ENOENT') return null;
     if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + PACKAGE, r);
     const text = String(r.stdout.text ?? '').trim();
     return text ? JSON.parse(text) : null;

@@ -56,6 +56,8 @@ function parseDpkg(stdout) {
 const records = {
   async msix(ctx, name) {
     const r = await runArgv(ps(ctx, "Get-AppxPackage -Name '" + name + "' | Select-Object Name,Version,InstallLocation,PackageFamilyName | ConvertTo-Json -Compress"), ctx, { timeoutMs: 60_000 });
+    // No powershell.exe means no MSIX store to hold the package; one that started and failed answered nothing.
+    if (r.error === 'ENOENT') return null;
     if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + name, r);
     return parseAppx(r.stdout.text)[0] ?? null;
   },
