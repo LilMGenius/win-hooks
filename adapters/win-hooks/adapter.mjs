@@ -21,7 +21,7 @@ export const PACKAGE = '@lilmgenius/win-hooks';
 export const REPO = 'LilMGenius/win-hooks';
 export const SOURCES = Object.freeze({ readme: 'https://github.com/LilMGenius/win-hooks#readme', npm: 'https://www.npmjs.com/package/@lilmgenius/win-hooks' });
 export const NOT_WINDOWS = 'win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only';
-export const HOSTS = Object.freeze({ claude: 'claude-code', codex: 'codex' });
+const HOSTS = Object.freeze({ claude: 'claude-code', codex: 'codex' });
 
 // The package.json of the CLI a shim or link starts: <pkg>/bin/win-hooks.mjs -> <pkg>/package.json.
 async function packageOf(file) {

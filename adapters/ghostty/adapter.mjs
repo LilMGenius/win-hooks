@@ -13,7 +13,7 @@ const SOURCE = 'https://ghostty.org/docs/install/binary';
 export const NO_LINUX = 'the Ghostty project publishes no Linux build of its own; distributions package it, so install it from your distribution or pick another terminal yourself';
 export const NO_WINDOWS = 'Ghostty has no Windows build; agenv installs nothing in its place, so pick a Windows terminal yourself (Windows Terminal ships with Windows 11)';
 
-export function appBundles(ctx) {
+function appBundles(ctx) {
   if (ctx.ghosttyApps) return ctx.ghosttyApps;
   return [path.join(ctx.home ?? '', 'Applications', 'Ghostty.app'), '/Applications/Ghostty.app'];
 }

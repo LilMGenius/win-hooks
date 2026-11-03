@@ -12,7 +12,7 @@ import { WINGET_HINT, archiveRoot, userToolRoot, winget, wingetOffers, windowsTa
 const SOURCES = ['https://nodejs.org/en/download', 'https://github.com/microsoft/winget-pkgs/tree/master/manifests/o/OpenJS/NodeJS/LTS'];
 
 // From https://nodejs.org/dist/v24.22.1/SHASUMS256.txt, read 2026-11-03.
-export const TARBALLS = Object.freeze({
+const TARBALLS = Object.freeze({
   '24.22.1': {
     'darwin-arm64': '654ba79de6155647e22321932b45f2a1ccb705976cc337c9b8e278beb085a628',
     'darwin-x64': '65e450f90a6eaacd5000f611861c4ce65fadc87f813795dc4ed0c0e5f2fca2d4',
@@ -21,7 +21,7 @@ export const TARBALLS = Object.freeze({
   },
 });
 
-export function tarballSteps(ctx, { version }) {
+function tarballSteps(ctx, { version }) {
   const target = (ctx.platform === 'darwin' ? 'darwin' : 'linux') + '-' + (ctx.arch === 'arm64' ? 'arm64' : 'x64');
   const sha256 = TARBALLS[version]?.[target];
   if (!sha256) throw new LifecycleError('no-digest', 'agenv carries no sha256 for node ' + version + ' on ' + target + ' (it has ' + Object.keys(TARBALLS).join(', ') + '), and it downloads nothing it cannot check', null, 'unsupported');
