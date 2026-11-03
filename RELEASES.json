@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.18.1",
+      "tag": "v0.18.1",
+      "at": "2026-11-04T00:43:45+09:00",
+      "through": "d8e31ebf8c9ba3fb1034b658b979f3a422e8f479",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "cli",
+          "subject": "a refused load approval created the state root",
+          "breaking": false,
+          "sha": "d8e31ebf8c9ba3fb1034b658b979f3a422e8f479"
+        }
+      ]
+    },
+    {
       "version": "0.18.0",
       "tag": "v0.18.0",
       "at": "2026-11-04T00:42:58+09:00",
