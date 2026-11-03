@@ -33,6 +33,7 @@ const HELP = [
   "  --select <ids>        init: tools to record in a new profile, comma separated",
   "  --role <roles>        init: suggest a tool per role for this platform (terminal, session)",
   "  --gaps                doctor: inspect every known tool, not only the profile's",
+  "  --readiness           doctor: ask the selected agent CLIs for sign-in and sandbox state",
   "  --no-open             ui: print the address instead of opening the default browser",
   "  --include-secrets     save and load: include secrets/ entries (off by default)",
   "  --json                Print one JSON object instead of text",
@@ -44,7 +45,7 @@ const HELP = [
 
 
 const COMMANDS = { init, save, load, doctor, ui };
-const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
+const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
 export async function main(argv, env = process.env) {
   let parsed;

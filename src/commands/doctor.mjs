@@ -18,13 +18,26 @@ export async function doctor(values, m) {
   const gpg = (await inspect({ registry, select: ['gpg'], ctx: { env: m.env, platform: m.platform, home: m.home } })).tools[0]?.route?.realPath ?? null;
   const signing = git ? await signingCapability({ git, gpg, env: m.env }) : { status: 'unverified', reason: 'git not found' };
   const pending = listPending(m.stateRoot).map((p) => p.id);
+  // --readiness starts the selected agent CLIs to ask them, so it is opt-in: sign-in and sandbox
+  // are observed separately, never inferred from an installed or runnable command.
+  const readiness = [];
+  if (values.readiness) {
+    for (const t of inventory.tools.filter((x) => x.installed && x.executable && ['claude-code', 'codex'].includes(x.id))) {
+      const mod = await import('../../adapters/' + t.id + '/adapter.mjs');
+      const ctx = { env: m.env, platform: m.platform, home: m.home };
+      const auth = await mod.authStatus(ctx, t.route.realPath);
+      const sandbox = mod.sandboxReadiness ? await mod.sandboxReadiness(ctx, t.route.realPath) : null;
+      readiness.push({ id: t.id, auth, sandbox, inferenceVerified: null });
+    }
+  }
   const problems = [...inventory.failures.map((f) => f.id + ': ' + f.message), ...orphans.map((o) => 'orphaned installer ' + o.name + ' pid ' + o.pid + ' (parent ' + o.parentPid + ' is gone); end it before installing an .msi'), ...(signing.status === 'unavailable' ? ['commit signing is required but cannot sign: ' + signing.reason] : []), ...(table.status !== 'satisfied' ? ['process list unavailable: ' + table.error] : [])];
   const lines = [
     ...(inventory.tools.length ? [] : ['no tools selected: name a profile with --data-root, or pass --gaps to inspect every known tool']),
     ...inventory.tools.map((t) => t.id + ': ' + (!t.installed ? 'not installed' : t.executable === true ? 'runs ' + (t.route.version ?? '') : t.executable === false ? 'installed, not runnable' : 'installed, not run') + (t.ambiguities.length ? ' [' + t.ambiguities.map((a) => a.kind).join(', ') + ']' : '')),
     ...problems,
     ...(pending.length ? ['saves waiting for approval: ' + pending.join(', ')] : []),
+    ...readiness.flatMap((r) => [r.id + ' sign-in: ' + (r.auth.status === 'satisfied' ? 'signed in (' + r.auth.provider + ')' : r.auth.status + (r.auth.recovery ? ', ' + r.auth.recovery : r.auth.reason ? ', ' + r.auth.reason : '')), ...(r.sandbox ? [r.id + ' sandbox: ' + r.sandbox.status + (r.sandbox.reason ? ', ' + r.sandbox.reason : '')] : []), r.id + ' inference: not checked; agenv makes no model request']),
   ];
   const exitCode = problems.length ? EXIT.failure : EXIT.ok;
-  return { status: problems.length ? 'failed' : 'satisfied', exitCode, inventory, orphans, signing, pending, lines };
+  return { status: problems.length ? 'failed' : 'satisfied', exitCode, inventory, orphans, signing, pending, readiness, lines };
 }

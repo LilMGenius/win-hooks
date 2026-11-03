@@ -18,12 +18,6 @@
       "commands": [
         "gpg"
       ]
-    },
-    {
-      "id": "codex",
-      "commands": [
-        "codex"
-      ]
     }
   ]
 }
