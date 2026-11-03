@@ -174,10 +174,40 @@ function Invoke-Provision {
   Log "first boot; waiting for PowerShell Direct"
   if (-not (Wait-GuestReady -Seconds ([int]$req.readySeconds))) { throw 'guest never answered over PowerShell Direct' }
   Start-Sleep -Seconds 60
+  Invoke-DesktopSession | Out-Null
   $facts = Get-GuestFacts
   Log "guest ready build $($facts.build)"
   $snap = Invoke-Snapshot
   @{ vmId = "$($vm.Id)"; vhd = $vhd; image = $pick; guest = $facts; snapshot = $snap; provisionedAt = Iso (Get-Date) }
+}
+
+# A guest signs its account in at boot, so user-session behaviour (a Task Scheduler launch in the
+# interactive session, a desktop shortcut) has a real desktop to run in, as on a person's machine.
+function Invoke-DesktopSession {
+  $cred = Get-GuestCredential
+  Invoke-Command -VMName $req.name -Credential $cred -ErrorAction Stop -ArgumentList $req.user, $req.password -ScriptBlock {
+    param($u, $p)
+    $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    Set-ItemProperty -Path $k -Name AutoAdminLogon -Value '1'
+    Set-ItemProperty -Path $k -Name DefaultUserName -Value $u
+    Set-ItemProperty -Path $k -Name DefaultPassword -Value $p
+    Set-ItemProperty -Path $k -Name DefaultDomainName -Value $env:COMPUTERNAME
+    # Windows 11 hides password sign-in behind Windows Hello by default, which blocks automatic sign-in.
+    $pl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device'
+    New-Item -Path $pl -Force | Out-Null
+    Set-ItemProperty -Path $pl -Name DevicePasswordLessBuildVersion -Value 0 -Type DWord
+  }
+  # A graceful restart: Restart-VM resets the machine before the registry is flushed to disk.
+  try { Invoke-Command -VMName $req.name -Credential $cred -ScriptBlock { & "$env:windir\System32\shutdown.exe" /r /t 0 /f } } catch {}
+  Start-Sleep -Seconds 20
+  if (-not (Wait-GuestReady -Seconds 600)) { throw 'guest did not come back after enabling its desktop session' }
+  $deadline = (Get-Date).AddSeconds(300)
+  while ((Get-Date) -lt $deadline) {
+    $n = Invoke-Command -VMName $req.name -Credential $cred -ScriptBlock { @(Get-Process explorer -ErrorAction SilentlyContinue).Count }
+    if ($n -gt 0) { Start-Sleep -Seconds 30; return @{ desktop = $true } }
+    Start-Sleep -Seconds 5
+  }
+  throw 'no desktop session appeared after sign-in'
 }
 
 function Invoke-Snapshot {
@@ -302,6 +332,7 @@ try {
     'scratch' { Invoke-Scratch }
     'state' { Invoke-State }
     'facts' { Get-GuestFacts }
+    'desktop' { Invoke-DesktopSession }
     'provision-linux' { Invoke-ProvisionLinux }
     'ip' { Invoke-Ip }
     default { throw "unknown op $($req.op)" }

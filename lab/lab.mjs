@@ -169,6 +169,10 @@ export async function main(argv) {
     return out(await backend.collect(guest, values.path, path.resolve(values.dest)))
   }
   if (cmd === "rebase") {
+    if (guest.os === "windows" && !guest.desktopSession) {
+      await backend.desktop(guest)
+      guest.desktopSession = true
+    }
     const facts = await backend.facts(guest)
     const snap = await backend.snapshot(guest, guest.snapshotName ?? "base")
     const record = saveGuest({

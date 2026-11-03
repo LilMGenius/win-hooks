@@ -149,6 +149,11 @@ export function state(guest) {
   return call(guest, "state")
 }
 
+export function desktop(guest) {
+  // Restart plus first sign-in takes minutes; callers run lab rebase detached and poll it.
+  return call(guest, "desktop", {}, { timeoutMs: 900_000 })
+}
+
 export function facts(guest) {
   return call(guest, "facts")
 }
