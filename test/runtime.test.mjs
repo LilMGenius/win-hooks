@@ -1,0 +1,133 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { RuntimeError, createRuntime, expandTokens, run, selectDataRoot, uniqueRoots } from '../src/runtime.mjs';
+
+const node = process.execPath;
+const code = (c) => (e) => e instanceof RuntimeError && e.code === c;
+
+function tmp(t, label) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv runtime ' + label + ' '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function profile(t) {
+  const dir = tmp(t, 'profile');
+  writeFileSync(path.join(dir, 'manifest.json'), '{}');
+  return dir;
+}
+
+test('roots are explicit absolute directories', (t) => {
+  assert.throws(() => createRuntime({}), code('root-missing'));
+  assert.throws(() => createRuntime({ applicationRoot: 'relative/app' }), code('root-relative'));
+  assert.throws(() => createRuntime({ applicationRoot: path.join(tmp(t, 'x'), 'absent') }), code('root-absent'));
+  assert.throws(() => createRuntime({ applicationRoot: tmp(t, 'app') }).profilePath('manifest.json'), code('root-missing'));
+});
+
+test('the working directory and home never change the selected resource, spaces included', (t) => {
+  const app = tmp(t, 'app');
+  const data = profile(t);
+  const rt = createRuntime({ applicationRoot: app, dataRoot: data });
+  const before = [rt.resource('schemas/profile.schema.json'), rt.profilePath('configs/codex/config.toml')];
+  const cwd = process.cwd();
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  try {
+    process.chdir(tmp(t, 'elsewhere'));
+    process.env.HOME = process.env.USERPROFILE = tmp(t, 'other home');
+    const again = createRuntime({ applicationRoot: app, dataRoot: data });
+    assert.deepEqual([again.resource('schemas/profile.schema.json'), again.profilePath('configs/codex/config.toml')], before);
+  } finally {
+    process.chdir(cwd);
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+  assert.ok(before[0].startsWith(rt.applicationRoot) && before[0].includes(' '));
+});
+
+test('a resource path cannot leave its root', (t) => {
+  const rt = createRuntime({ applicationRoot: tmp(t, 'app'), dataRoot: profile(t) });
+  for (const bad of ['../outside', 'a/../../outside', '/etc/passwd', 'C:/Windows', '', '.']) {
+    assert.throws(() => rt.resource(bad), code('path-escape'), bad);
+    assert.throws(() => rt.profilePath(bad), code('path-escape'), bad);
+  }
+});
+
+test('the data root comes from the flag, else the variable, else the run stops', (t) => {
+  const a = profile(t);
+  const b = profile(t);
+  const real = (d) => createRuntime({ applicationRoot: d }).applicationRoot;
+  assert.equal(selectDataRoot({ flag: a, env: { AGENV_DATA_ROOT: b } }), real(a));
+  assert.equal(selectDataRoot({ env: { AGENV_DATA_ROOT: b } }), real(b));
+  assert.throws(() => selectDataRoot({ env: {} }), code('root-missing'));
+  assert.throws(() => selectDataRoot({ env: { AGENV_DATA_ROOT: 'relative' } }), code('root-relative'));
+  assert.throws(() => selectDataRoot({ flag: tmp(t, 'empty') }), code('root-not-profile'));
+});
+
+test('one directory named twice, through a link or another spelling, is kept once', (t) => {
+  const a = profile(t);
+  const b = profile(t);
+  const link = path.join(tmp(t, 'links'), 'alias');
+  symlinkSync(a, link, 'junction');
+  const real = (d) => createRuntime({ applicationRoot: d }).applicationRoot;
+  assert.deepEqual(uniqueRoots([a, link, a + path.sep, b]), [real(a), real(b)]);
+});
+
+test('arguments reach the process literally, with numeric exit and closed-stream hashes', async () => {
+  const args = ['a & echo pwned', '$(whoami)', '"; rm -rf /', '| more', '%PATH%', 'with space', "it's", '\u0060tick\u0060', ''];
+  const r = await run({ executable: node, args: ['-e', 'process.stdout.write(JSON.stringify(process.argv.slice(1))); process.exit(7)', ...args] });
+  assert.equal(r.exit, 7);
+  assert.equal(r.status, 'failed');
+  assert.deepEqual(JSON.parse(r.stdout.text), args);
+  assert.equal(r.stdout.sha256, createHash('sha256').update(r.stdout.text).digest('hex'));
+  assert.equal(r.stdout.bytes, Buffer.byteLength(r.stdout.text));
+  assert.equal(r.stderr.bytes, 0);
+});
+
+test('a missing executable is a failed result, not a crash', async (t) => {
+  const r = await run({ executable: path.join(tmp(t, 'bin'), 'missing.exe') });
+  assert.equal(r.status, 'failed');
+  assert.equal(r.error, 'ENOENT');
+  assert.equal(r.exit, null);
+});
+
+test('only an absolute executable with string arguments starts, and never a batch file', () => {
+  assert.throws(() => run({ executable: 'node', args: [] }), code('executable-relative'));
+  assert.throws(() => run({ executable: node, args: 'a b' }), code('args-invalid'));
+  assert.throws(() => run({ executable: path.resolve('tool.cmd') }), code('shell-required'));
+});
+
+test('the deadline ends the whole process tree', async (t) => {
+  const dir = tmp(t, 'tree');
+  const started = path.join(dir, 'grandchild-started');
+  const marker = path.join(dir, 'grandchild-survived');
+  // The grandchild is detached so it leaves Node's own kill-on-close job on Windows and its
+  // process group on POSIX: only a tree kill by the runtime can end it.
+  const grandchild = 'require("fs").writeFileSync(' + JSON.stringify(started) + ', "x"); setTimeout(() => require("fs").writeFileSync(' + JSON.stringify(marker) + ', "x"), 3000)';
+  const parent = 'require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "ignore", detached: true }); setInterval(() => {}, 1000)';
+  const begun = Date.now();
+  const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 2000 });
+  assert.equal(r.timedOut, true);
+  assert.equal(r.status, 'failed');
+  assert.equal(r.error, 'timeout');
+  assert.ok(Date.now() - begun < 10_000);
+  assert.equal(existsSync(started), true);
+  await new Promise((done) => setTimeout(done, 4000));
+  assert.equal(existsSync(marker), false);
+});
+
+test('output that should be JSON and is not fails as invalid output', async () => {
+  const bad = await run({ executable: node, args: ['-e', 'process.stdout.write("not json")'], parse: 'json' });
+  assert.equal(bad.status, 'failed');
+  assert.equal(bad.error, 'invalid-output');
+  const good = await run({ executable: node, args: ['-e', 'process.stdout.write(JSON.stringify({ ok: 1 }))'], parse: 'json' });
+  assert.deepEqual(good.parsed, { ok: 1 });
+});
+
+test('portable tokens expand from supplied values only', () => {
+  assert.equal(expandTokens('{HOME}/.codex/config.toml', { home: 'D:/home dirs/Some One', windows: true }), 'D:\\home dirs\\Some One\\.codex\\config.toml');
+  assert.equal(expandTokens('{CLI_PROXY_API_HOME}/config.yaml', { home: '/h', cliProxyApiHome: '/opt/cpa', windows: false }), '/opt/cpa/config.yaml');
+  assert.throws(() => expandTokens('{CLI_PROXY_API_HOME}', { home: '/h', windows: false }), code('token-unresolved'));
+});
