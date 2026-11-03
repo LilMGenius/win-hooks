@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.1.1",
+      "tag": "v0.1.1",
+      "at": "2026-11-03T21:37:09+09:00",
+      "through": "2a7d16625d32775c2c766a64be40ed2565686231",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "packaging",
+          "subject": "private profile data lacked a release boundary",
+          "breaking": false,
+          "sha": "2a7d16625d32775c2c766a64be40ed2565686231"
+        }
+      ]
+    },
+    {
       "version": "0.1.0",
       "tag": "v0.1.0",
       "at": "2026-11-03T20:56:07+09:00",
