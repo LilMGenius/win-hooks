@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.41.4",
+      "tag": "v0.41.4",
+      "at": "2026-11-04T04:28:58+09:00",
+      "through": "7b921d71fc1b6c2b86e2726183b9ea287c982812",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "the Ubuntu measurement found no package index",
+          "breaking": false,
+          "sha": "7b921d71fc1b6c2b86e2726183b9ea287c982812"
+        }
+      ]
+    },
+    {
       "version": "0.41.3",
       "tag": "v0.41.3",
       "at": "2026-11-04T04:22:38+09:00",
