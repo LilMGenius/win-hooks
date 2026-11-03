@@ -1,0 +1,160 @@
+{
+  "$comment": "Task 41: the native-language and window-shell decision and the measurements behind it. Reports live in local evidence, identified by sha256; references/architecture.md states the reasoning. Re-measure with node scripts/qa.mjs --case architecture-evidence --variant happy --live <guest>.",
+  "decidedAt": "2026-11-03T21:58:16.778Z",
+  "engine": {
+    "decision": "keep the Node single-executable engine",
+    "reason": "no stated requirement is unmet on either guest: warm launch is 59 ms (Ubuntu) and 136 ms (Windows); a Rust port would cut that to 12 and 55 ms and idle memory from 95/69 MB to 1.2/10.5 MB, but no plan requirement asks for either, and a port means rewriting every adapter and the planner with a second parity suite",
+    "revisitWhen": [
+      "a measured requirement for launch time, memory or download size that the SEA misses",
+      "cold launch on Windows (median 1361 ms, p95 7478 ms, payload extraction on first run) becomes a reported problem; first fix extraction before a port"
+    ],
+    "portConstraints": [
+      "a Rust build must link the C runtime statically on Windows (+crt-static), because a clean Windows has no VCRUNTIME140.dll"
+    ]
+  },
+  "shell": {
+    "decision": "build no PC shell now; when one is built, start from Tauri v2",
+    "reason": "the founder's order is the web frontend first; measured, Tauri v2's binary is 3.0 MB against Electron's 357 MB folder on Windows (both load the same agenv ui), while start-to-page (438 vs 371 ms median) and idle memory (297 vs 254 MB, WebView2's processes counted) are close on Windows; Tauri was not measured on Linux (no WebKitGTK headers on the build host), so the Linux choice stays open",
+    "revisitWhen": [
+      "a Linux Tauri build measured on agenv-ubuntu-lts",
+      "the shell is scheduled"
+    ]
+  },
+  "guests": [
+    {
+      "guest": "agenv-ubuntu-lts",
+      "sha256": "5798420bd9ba0c6154e2b774a0294abe3075fccf4dedaed5dcc29f10e9984746",
+      "platform": "linux",
+      "release": "6.8.0-147-generic",
+      "cpus": 2,
+      "memoryBytes": 1994702848,
+      "runs": 10,
+      "idleMs": 10000,
+      "snapshotId": "b8f57b15-1848-432f-ad31-c2a7cc56d844",
+      "build": "Ubuntu 24.04.5 LTS 6.8.0-147-generic",
+      "restoredAt": "2026-11-03T19:47:41.1179840Z",
+      "runStartedAt": "2026-11-03T19:47:54.691Z",
+      "bytes": {
+        "agenv": 151608448,
+        "extractedPayload": 2441831,
+        "floor": 444064,
+        "electron": 286783146
+      },
+      "engine": {
+        "seaColdStartMs": {
+          "n": 10,
+          "median": 116,
+          "p95": 190.9
+        },
+        "seaWarmStartMs": {
+          "n": 10,
+          "median": 58.5,
+          "p95": 61
+        },
+        "seaIdleBytes": {
+          "n": 5,
+          "median": 99790848,
+          "p95": 102522880
+        },
+        "rustFloorWarmStartMs": {
+          "n": 10,
+          "median": 12.2,
+          "p95": 16.7
+        },
+        "rustFloorIdleBytes": {
+          "n": 5,
+          "median": 1245184,
+          "p95": 1245184
+        }
+      },
+      "shell": {
+        "electron": {
+          "startToPageMs": {
+            "n": 10,
+            "median": 199.8,
+            "p95": 551.3
+          },
+          "idleBytes": {
+            "n": 5,
+            "median": 608555008,
+            "p95": 626831360
+          }
+        }
+      }
+    },
+    {
+      "guest": "agenv-win11-eval",
+      "sha256": "cec0a66602e0deb9a92ffa890e69fe05a619c7b08a6af514adb52beab03f15b8",
+      "platform": "win32",
+      "release": "10.0.26300",
+      "cpus": 4,
+      "memoryBytes": 4293808128,
+      "runs": 10,
+      "idleMs": 10000,
+      "snapshotId": "e8f52f80-f8b6-447e-8e6a-ecab46c22dfa",
+      "build": "26300.9457",
+      "restoredAt": "2026-11-03T21:43:20.7136662Z",
+      "runStartedAt": "2026-11-03T21:44:47.2727429Z",
+      "bytes": {
+        "agenv": 101180232,
+        "extractedPayload": 2441831,
+        "floor": 284672,
+        "electron": 374089251,
+        "tauri": 3097088
+      },
+      "engine": {
+        "seaColdStartMs": {
+          "n": 10,
+          "median": 1361,
+          "p95": 7478.4
+        },
+        "seaWarmStartMs": {
+          "n": 10,
+          "median": 136.1,
+          "p95": 160.3
+        },
+        "seaIdleBytes": {
+          "n": 5,
+          "median": 72658944,
+          "p95": 75833344
+        },
+        "rustFloorWarmStartMs": {
+          "n": 10,
+          "median": 54.8,
+          "p95": 318.9
+        },
+        "rustFloorIdleBytes": {
+          "n": 5,
+          "median": 11046912,
+          "p95": 11051008
+        }
+      },
+      "shell": {
+        "electron": {
+          "startToPageMs": {
+            "n": 10,
+            "median": 370.8,
+            "p95": 8190.3
+          },
+          "idleBytes": {
+            "n": 5,
+            "median": 265805824,
+            "p95": 270577664
+          }
+        },
+        "tauri": {
+          "startToPageMs": {
+            "n": 10,
+            "median": 437.8,
+            "p95": 2010.4
+          },
+          "idleBytes": {
+            "n": 5,
+            "median": 311549952,
+            "p95": 318083072
+          }
+        }
+      }
+    }
+  ]
+}
