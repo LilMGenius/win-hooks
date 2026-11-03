@@ -89,8 +89,22 @@ export async function live(ctx, target) {
   }
   const args = [dest.measure, "--agenv", dest.agenv, "--payload", dest.payload, "--floor", dest.floor, "--electron", dest.electron, "--runs", String(ctx.params.runs ?? 10), "--out", join(base, "report.json"), ...(win ? ["--tauri", dest.tauri] : [])]
   // Windows runs in the guest's signed-in desktop session (lab's autologon); Linux gets a virtual display.
-  const cmd = win ? [dest.node, ...args] : ["/usr/bin/xvfb-run", "-a", "-s", "-screen 0 1280x800x24", dest.node, ...args]
-  const r = await guestRun(ctx, guest, cmd, { timeoutMs: 3_000_000 })
+  let r
+  if (win) {
+    // A window needs the signed-in desktop session; PowerShell Direct runs without one, so an
+    // interactive scheduled task starts the harness there and the run waits for its exit file.
+    const q = (s) => "'" + String(s).replaceAll("'", "''") + "'"
+    const script = ["$ErrorActionPreference = 'Stop'", "& " + q(dest.node) + " " + args.map(q).join(" ") + " *> " + q(join(base, "measure.log")), "Set-Content -LiteralPath " + q(join(base, "measure.exit")) + " -Value $LASTEXITCODE"].join("\n")
+    const ps = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    await guestRun(ctx, guest, [ps, "-NoProfile", "-Command", "Set-Content -LiteralPath " + q(join(base, "run.ps1")) + " -Value " + q(script)])
+    const tr = ps + " -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File " + join(base, "run.ps1")
+    const made = await guestRun(ctx, guest, ["C:\\Windows\\System32\\schtasks.exe", "/Create", "/TN", "agenv-measure", "/TR", tr, "/SC", "ONCE", "/ST", "23:59", "/IT", "/F"])
+    const ran = await guestRun(ctx, guest, ["C:\\Windows\\System32\\schtasks.exe", "/Run", "/TN", "agenv-measure"])
+    const waited = await guestRun(ctx, guest, [ps, "-NoProfile", "-Command", "foreach ($i in 1..1500) { if (Test-Path " + q(join(base, "measure.exit")) + ") { break }; Start-Sleep 2 }; $c = Get-Content " + q(join(base, "measure.exit")) + " -ErrorAction SilentlyContinue; Get-Content " + q(join(base, "measure.log")) + " -Tail 40 -ErrorAction SilentlyContinue; if ($c -eq '0') { exit 0 } else { exit 1 }"], { timeoutMs: 3_200_000 })
+    await guestRun(ctx, guest, ["C:\\Windows\\System32\\schtasks.exe", "/Delete", "/TN", "agenv-measure", "/F"])
+    ctx.check("ran-in-desktop-session", made?.exit === 0 && ran?.exit === 0, { create: made?.exit, run: ran?.exit, stderr: String(made?.stderr ?? "").slice(-200) })
+    r = waited
+  } else r = await guestRun(ctx, guest, ["/usr/bin/xvfb-run", "-a", "-s", "-screen 0 1280x800x24", dest.node, ...args], { timeoutMs: 3_000_000 })
   ctx.check("guest-measured", r?.exit === 0 && r?.timedOut === false, { exit: r?.exit, timedOut: r?.timedOut, stdout: String(r?.stdout ?? "").slice(-1500), stderr: String(r?.stderr ?? "").slice(-600) })
   const out = ctx.params.reports ? path.resolve(ctx.params.reports) : ctx.tmp("reports")
   mkdirSync(out, { recursive: true })
