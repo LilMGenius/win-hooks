@@ -24,12 +24,6 @@
       "commands": [
         "codex"
       ]
-    },
-    {
-      "id": "claude",
-      "commands": [
-        "claude"
-      ]
     }
   ]
 }
