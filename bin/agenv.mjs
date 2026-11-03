@@ -10,6 +10,7 @@ import { init } from '../src/commands/init.mjs';
 import { load } from '../src/commands/load.mjs';
 import { machine, UsageError } from '../src/commands/context.mjs';
 import { save } from '../src/commands/save.mjs';
+import { ui } from '../src/ui/command.mjs';
 import { EXIT } from '../src/schema.mjs';
 
 const HELP = [
@@ -22,6 +23,7 @@ const HELP = [
   "  save     Show what would be saved from this machine; --approve <digest> writes it",
   "  load     Show what this machine lacks from the profile; --approve <digest> applies it",
   "  doctor   Report tools, orphaned installers, commit signing and pending saves; changes nothing",
+  "  ui       Open a local window for status, install, save and load (127.0.0.1 only)",
   "",
   "Options",
   "  --data-root <dir>     The profile checkout (default: AGENV_DATA_ROOT)",
@@ -31,6 +33,7 @@ const HELP = [
   "  --select <ids>        init: tools to record in a new profile, comma separated",
   "  --role <roles>        init: suggest a tool per role for this platform (terminal, session)",
   "  --gaps                doctor: inspect every known tool, not only the profile's",
+  "  --no-open             ui: print the address instead of opening the default browser",
   "  --include-secrets     save and load: include secrets/ entries (off by default)",
   "  --json                Print one JSON object instead of text",
   "  -h, --help            Show this help",
@@ -40,8 +43,8 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor };
-const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
+const COMMANDS = { init, save, load, doctor, ui };
+const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
 export async function main(argv, env = process.env) {
   let parsed;

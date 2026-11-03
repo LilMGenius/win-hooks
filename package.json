@@ -37,11 +37,19 @@
     "src/",
     "scripts/",
     "launchers/",
-    "skills/"
+    "skills/",
+    "ui/dist/"
   ],
   "dependencies": {
     "ajv": "8.20.0",
     "p-queue": "10.0.0",
     "proper-lockfile": "4.1.2"
+  },
+  "devDependencies": {
+    "preact": "11.1.1",
+    "vite": "8.3.5"
+  },
+  "scripts": {
+    "build:ui": "vite build --config ui/vite.config.mjs"
   }
 }

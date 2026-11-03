@@ -26,6 +26,13 @@ jobs:
           node-version: 22
       - name: npm ci
         run: npm ci --ignore-scripts
+      # ui/dist ships in the package, so the committed build must be what its sources build to.
+      - name: ui build matches the committed ui/dist
+        shell: bash
+        run: |
+          npm run build:ui
+          git status --porcelain -- ui/dist
+          test -z "$(git status --porcelain -- ui/dist)"
       - name: node --test
         run: node --test "test/**/*.test.mjs"
       - name: scenario cases
@@ -35,7 +42,7 @@ jobs:
         run: |
           set -u
           rc=0
-          cases="repo-split qa-runner package-boundary schema runtime inventory plan executor recovery save load skill-links cli startup native-probe prerequisites vscode terminals"
+          cases="repo-split qa-runner package-boundary schema runtime inventory plan executor recovery save load skill-links cli startup native-probe prerequisites vscode terminals desktop-ui"
           if [ "$RUNNER_OS" = Windows ]; then cases="$cases windows-path"; else cases="$cases posix-path"; fi
           for c in $cases; do
             for v in happy failure; do
