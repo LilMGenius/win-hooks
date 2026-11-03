@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "ghostty",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-21"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-21"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-21"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "Homebrew cask ghostty route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "Homebrew cask ghostty route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "Ghostty has no Windows build; agenv installs nothing in its place, so pick a Windows terminal yourself (Windows Terminal ships with Windows 11)"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "the Ghostty project publishes no Linux build of its own; distributions package it, so install it from your distribution or pick another terminal yourself"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "Ghostty has no Windows build; agenv installs nothing in its place, so pick a Windows terminal yourself (Windows Terminal ships with Windows 11)"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "the Ghostty project publishes no Linux build of its own; distributions package it, so install it from your distribution or pick another terminal yourself"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the Ghostty config file is a profile file the files adapter writes when selected"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the Ghostty config file is a profile file the files adapter writes when selected"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the Ghostty config file is a profile file the files adapter writes when selected"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair the app in place; reinstall it through Homebrew"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair the app in place; reinstall it through Homebrew"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair the app in place; reinstall it through Homebrew"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "Ghostty holds no account"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "Ghostty holds no account"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "Ghostty holds no account"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "Ghostty runs no background service"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "Ghostty runs no background service"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "Ghostty runs no background service"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv does not remove a terminal the person may be using"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv does not remove a terminal the person may be using"
+    },
+    {
+      "adapter": "ghostty",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv does not remove a terminal the person may be using"
+    }
+  ]
+}

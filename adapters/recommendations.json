@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "$comment": "What agenv suggests for each role on each platform. A suggestion names an adapter agenv can install there, or none with the reason; it never stands in for a tool the person chose. A role whose Windows-native answer is a POSIX tool names WSL, where the distribution is managed as Linux.",
+  "roles": {
+    "terminal": {
+      "macos": {
+        "recommend": "ghostty",
+        "why": "Ghostty ships an official macOS build agenv installs through the Homebrew cask"
+      },
+      "linux": {
+        "recommend": null,
+        "why": "the Ghostty project publishes no Linux build; use the terminal your desktop ships or your distribution's Ghostty package"
+      },
+      "windows": {
+        "recommend": null,
+        "why": "Windows Terminal ships with Windows 11 and agenv has no adapter that installs a terminal on Windows"
+      }
+    },
+    "session": {
+      "macos": {
+        "recommend": "tmux",
+        "why": "tmux installs through Homebrew"
+      },
+      "linux": {
+        "recommend": "tmux",
+        "why": "tmux installs from the distribution's packages"
+      },
+      "windows": {
+        "recommend": null,
+        "via": "wsl",
+        "why": "tmux needs a POSIX system; run it inside WSL, where agenv manages the distribution as Linux"
+      }
+    }
+  }
+}

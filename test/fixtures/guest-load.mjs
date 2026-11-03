@@ -6,6 +6,8 @@
 // second load started the way a new terminal would be has nothing to do. Loads run detached in
 // the guest and are polled, since an install outlasts one guest command.
 //   selected: { windows: [{ id, version, command }], linux: [...] }, in expected plan order
+//   prepare:  { windows: [argv...], linux: [argv...] }, run before the absence check, e.g. to
+//             remove a tool the base image ships so the route has something to install
 import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { ROOT } from "../helpers/harness.mjs"
@@ -17,7 +19,7 @@ const POWERSHELL = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.e
 const psText = (text) => [POWERSHELL, "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(text, "utf16le").toString("base64")]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-export async function guestLoad(ctx, target, selected) {
+export async function guestLoad(ctx, target, selected, prepare = {}) {
   const { pickGuest, restoreGuest, guestRun, lab } = await import("../helpers/lab.mjs")
   const { download } = await import("../../src/download.mjs")
   const { cpSync } = await import("node:fs")
@@ -60,6 +62,10 @@ export async function guestLoad(ctx, target, selected) {
     ? await guestRun(ctx, guest, psText("Expand-Archive -LiteralPath '" + j(base, rt.file) + "' -DestinationPath '" + j(base, "node") + "' -Force; New-Item -ItemType Directory -Force '" + j(base, "out") + "' | Out-Null; 'ok'"))
     : await guestRun(ctx, guest, ["/bin/sh", "-c", "mkdir -p " + j(base, "node") + " " + j(base, "out") + " && tar -xJf " + j(base, rt.file) + " -C " + j(base, "node") + " --strip-components=1 && " + nodeExe + " --version"])
   ctx.check("runtime-unpacked", unpacked?.exit === 0, { exit: unpacked?.exit, stderr: (unpacked?.stderr ?? "").slice(0, 300) })
+  for (const [i, argv] of (prepare[guest.os] ?? []).entries()) {
+    const p = await guestRun(ctx, guest, argv)
+    ctx.check("prepared-" + i, p?.exit === 0, { argv, exit: p?.exit, stderr: (p?.stderr ?? "").slice(0, 300) })
+  }
   const before = win ? await guestRun(ctx, guest, psText("[bool](Get-Command " + selected.windows.at(-1).command + " -ErrorAction SilentlyContinue)")) : await guestRun(ctx, guest, ["/bin/bash", "-lc", "command -v " + selected.linux.at(-1).command + " || echo absent"])
   ctx.check("prerequisite-absent-before", win ? /False/.test(before?.stdout ?? "") : /absent/.test(before?.stdout ?? ""), { stdout: (before?.stdout ?? "").trim() })
   // Starts one load detached, as a new terminal would (a desktop-session task on Windows, a login

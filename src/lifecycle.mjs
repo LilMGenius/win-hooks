@@ -59,9 +59,11 @@ export function route({ os: oses, plan, permissions = [], requires = [], source,
   return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
 }
 
-export function unsupported(reason, source) {
+// os narrows the entry to the OSes it explains, so one operation can give each platform its own
+// reason; without it the entry covers every OS no route names.
+export function unsupported(reason, source, { os: oses = null } = {}) {
   if (!reason || !source) throw new Error('an unsupported operation names its reason and source');
-  return Object.freeze({ supported: false, kind: 'unsupported', reason, source });
+  return Object.freeze({ supported: false, kind: 'unsupported', reason, source, ...(oses ? { os: [...oses] } : {}) });
 }
 
 // Another owner carries the operation (settings restored by load, an app that updates itself).
@@ -85,13 +87,13 @@ export function userAuth({ instruction, source, probe = null }) {
 
 const asList = (decl) => (Array.isArray(decl) ? decl : [decl]);
 
-export function lifecycleAdapter({ id, detect, commands, parseVersion = null, operations, sources, capabilities = [], surface = 'cli', exclusive = [], defaultVersion = null }) {
+export function lifecycleAdapter({ id, detect, commands, versionArgs = ['--version'], parseVersion = null, operations, sources, capabilities = [], surface = 'cli', exclusive = [], defaultVersion = null }) {
   for (const op of OPERATIONS) if (op !== 'detect' && !operations[op]) throw new Error(id + ' leaves ' + op + ' undeclared; declare a route or unsupported');
   for (const op of Object.keys(operations)) if (!OPERATIONS.includes(op) || op === 'detect') throw new Error(id + ' declares unknown operation ' + op);
   if (!Array.isArray(commands) || !commands.length) throw new Error(id + ' names no command a fresh launch must find');
   const ops = Object.fromEntries(Object.entries(operations).map(([k, v]) => [k, Object.freeze(asList(v))]));
   const base = defineAdapter({ id, detect, capabilities });
-  return Object.freeze({ ...base, lifecycle: true, commands: [...commands], parseVersion, surface, sources: [...sources], operations: Object.freeze(ops), exclusive: [...exclusive], defaultVersion });
+  return Object.freeze({ ...base, lifecycle: true, commands: [...commands], versionArgs: [...versionArgs], parseVersion, surface, sources: [...sources], operations: Object.freeze(ops), exclusive: [...exclusive], defaultVersion });
 }
 
 // The declaration that applies on this OS: the first route naming it, else the reason none does.
@@ -101,7 +103,7 @@ export function declarationFor(adapter, operation, platform) {
   if (!list) return { supported: false, reason: 'operation ' + operation + ' is not declared', source: null };
   const hit = list.find((d) => d.supported && d.os.includes(where));
   if (hit) return hit;
-  const declined = list.find((d) => !d.supported);
+  const declined = list.find((d) => !d.supported && d.os?.includes(where)) ?? list.find((d) => !d.supported && !d.os);
   if (declined) return declined;
   const explained = list.find((d) => d.absentReason);
   return { supported: false, kind: 'unsupported', reason: explained?.absentReason ?? adapter.id + ' ' + operation + ' has no official route on ' + where, source: list[0]?.source ?? null };
@@ -252,8 +254,9 @@ export async function runArgv(argv, ctx, { timeoutMs = 600_000, env = {} } = {})
 // What a new terminal or shortcut would start for command: Windows reads PATH from the registry
 // through a task in the user's desktop session, POSIX starts a login shell with a cleared
 // environment. A status of unverified means no such launch could be observed.
-export async function freshLaunch(ctx, command) {
-  if (ctx.freshLaunch) return ctx.freshLaunch(command);
+// versionArgs is how the command reports its version (tmux answers -V and rejects --version).
+export async function freshLaunch(ctx, command, versionArgs = ['--version']) {
+  if (ctx.freshLaunch) return ctx.freshLaunch(command, versionArgs);
   if (ctx.platform === 'win32') {
     const { freshLaunch: launch } = await import('./platform/windows-path.mjs');
     const f = launch(command);
@@ -264,6 +267,8 @@ export async function freshLaunch(ctx, command) {
   const { terminalProbe } = await import('./platform/posix-path.mjs');
   const env = ctx.env ?? process.env;
   const [exe, ...args] = terminalProbe({ shell: env.SHELL || '/bin/bash', home: ctx.home, user: env.USER ?? os.userInfo().username, command });
+  const q = (s) => "'" + String(s).replaceAll("'", "'\\''") + "'";
+  args[args.length - 1] = 'command -v ' + q(command) + ' && ' + q(command) + ' ' + versionArgs.map(q).join(' ');
   const r = await run({ executable: exe, args, env, timeoutMs: 60_000 });
   const [found, ...rest] = r.stdout.text.trim().split('\n');
   if (r.status !== 'satisfied' || !found) return { status: 'failed', reason: 'a fresh login shell does not find ' + command };
@@ -292,7 +297,7 @@ export async function applyOperation(adapter, operation, ctx, inputs = {}, { obs
     return after.installed === false ? { status: 'changed', summary: adapter.id + ' is no longer found', records } : { status: 'failed', code: 'still-installed', summary: 'uninstall ran but ' + adapter.id + ' is still found', records };
   }
   if (!['install', 'update', 'repair'].includes(operation)) return { status: 'changed', summary: operation + ' done', records };
-  const launch = await freshLaunch(ctx, adapter.commands[0]);
+  const launch = await freshLaunch(ctx, adapter.commands[0], adapter.versionArgs);
   if (launch.status !== 'satisfied') return { status: 'failed', code: launch.status === 'unverified' ? 'launch-unverified' : 'launch-failed', summary: operation + ' ran, but ' + launch.reason, records, launch };
   const version = versionOf(adapter, launch.versionText);
   if (inputs.version && !versionMatches(version, inputs.version)) return { status: 'failed', code: 'version-mismatch', summary: 'a fresh launch starts ' + adapter.id + ' ' + (version ?? 'of unknown version') + ' from ' + launch.selected + ', not ' + inputs.version, records, launch };

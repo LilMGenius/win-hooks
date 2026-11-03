@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "tmux",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-21"
+    },
+    {
+      "adapter": "tmux",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-21"
+    },
+    {
+      "adapter": "tmux",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-21"
+    },
+    {
+      "adapter": "tmux",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "Homebrew tmux route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "tmux",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "apt tmux route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "tmux",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "Homebrew tmux route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "tmux",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "apt tmux route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "tmux",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "tmux needs a POSIX system and has no Windows build; run it inside WSL, where agenv manages the distribution as Linux, or choose a Windows tool yourself"
+    },
+    {
+      "adapter": "tmux",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "tmux needs a POSIX system and has no Windows build; run it inside WSL, where agenv manages the distribution as Linux, or choose a Windows tool yourself"
+    },
+    {
+      "adapter": "tmux",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.tmux.conf is a profile file the files adapter writes when selected"
+    },
+    {
+      "adapter": "tmux",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.tmux.conf is a profile file the files adapter writes when selected"
+    },
+    {
+      "adapter": "tmux",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.tmux.conf is a profile file the files adapter writes when selected"
+    },
+    {
+      "adapter": "tmux",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair tmux in place; reinstall it through the manager that owns it"
+    },
+    {
+      "adapter": "tmux",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair tmux in place; reinstall it through the manager that owns it"
+    },
+    {
+      "adapter": "tmux",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair tmux in place; reinstall it through the manager that owns it"
+    },
+    {
+      "adapter": "tmux",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "tmux holds no account"
+    },
+    {
+      "adapter": "tmux",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "tmux holds no account"
+    },
+    {
+      "adapter": "tmux",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "tmux holds no account"
+    },
+    {
+      "adapter": "tmux",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "agenv starts no tmux server; sessions are the person's"
+    },
+    {
+      "adapter": "tmux",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "agenv starts no tmux server; sessions are the person's"
+    },
+    {
+      "adapter": "tmux",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "agenv starts no tmux server; sessions are the person's"
+    },
+    {
+      "adapter": "tmux",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv does not remove a session tool that may hold running sessions"
+    },
+    {
+      "adapter": "tmux",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv does not remove a session tool that may hold running sessions"
+    },
+    {
+      "adapter": "tmux",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv does not remove a session tool that may hold running sessions"
+    }
+  ]
+}
