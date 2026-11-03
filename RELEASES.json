@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.27.4",
+      "tag": "v0.27.4",
+      "at": "2026-11-04T01:45:19+09:00",
+      "through": "1466c06f00b396f74ddc7f606313cd3ce4975f56",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "cli",
+          "subject": "load results hid the commands an install ran",
+          "breaking": false,
+          "sha": "1466c06f00b396f74ddc7f606313cd3ce4975f56"
+        }
+      ]
+    },
+    {
       "version": "0.27.3",
       "tag": "v0.27.3",
       "at": "2026-11-04T01:38:19+09:00",
