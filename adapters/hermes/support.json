@@ -1,0 +1,458 @@
+{
+  "schemaVersion": 1,
+  "$comment": "Cells for hermes, hermes-wsl: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "cells": [
+    {
+      "adapter": "hermes",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.hermes/config.yaml and the profile are profile data, which load restores; hermes setup is the person's wizard",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/installation"
+    },
+    {
+      "adapter": "hermes",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "hermes doctor diagnoses but agenv runs no repair on the person's behalf; reinstall at the pinned release",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model provider yourself with hermes setup (or hermes setup --portal); agenv copies no credential",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: set up the messaging gateway yourself with hermes gateway setup and hermes gateway start; it needs your bot tokens",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.hermes/config.yaml and the profile are profile data, which load restores; hermes setup is the person's wizard",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/installation"
+    },
+    {
+      "adapter": "hermes",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "hermes doctor diagnoses but agenv runs no repair on the person's behalf; reinstall at the pinned release",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model provider yourself with hermes setup (or hermes setup --portal); agenv copies no credential",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: set up the messaging gateway yourself with hermes gateway setup and hermes gateway start; it needs your bot tokens",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "verified",
+      "reason": "hermes --version read with HERMES_HOME named, owner from the ~/.hermes path, in a clean guest",
+      "evidence": "task-31/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "the pinned install.sh at the v0.22.6 commit installed Hermes 0.22.6, found by a fresh login shell; an unpinned release was refused",
+      "evidence": "task-31/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.hermes/config.yaml and the profile are profile data, which load restores; hermes setup is the person's wizard",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/installation"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "hermes doctor diagnoses but agenv runs no repair on the person's behalf; reinstall at the pinned release",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model provider yourself with hermes setup (or hermes setup --portal); agenv copies no credential",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: set up the messaging gateway yourself with hermes gateway setup and hermes gateway start; it needs your bot tokens",
+      "source": "https://github.com/NousResearch/hermes-agent/blob/main/README.md"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "hermes",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "uninstall",
+      "status": "verified",
+      "reason": "hermes uninstall --yes removed the CLI and kept ~/.hermes data",
+      "evidence": "task-31/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "wsl -l -v parsed as wsl.exe prints it (UTF-16); a WSL1-only list was not taken for WSL2 (tier F)",
+      "evidence": "task-31/failure.json tier F"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the distribution's ~/.hermes is the person's; agenv does not write into WSL",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "not-applicable",
+      "reason": "inside WSL Hermes updates itself with hermes update, run by the person in the distribution",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/updating"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "WSL repair belongs to Windows (wsl --update); agenv never restarts WSL",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run hermes setup inside your WSL distribution yourself",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: enable systemd in /etc/wsl.conf and run wsl --shutdown yourself before hermes gateway start; agenv never restarts WSL",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: run hermes uninstall inside the distribution yourself",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/updating"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "WSL exists only on Windows; use the native hermes adapter on Linux and macOS",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the distribution's ~/.hermes is the person's; agenv does not write into WSL",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "not-applicable",
+      "reason": "inside WSL Hermes updates itself with hermes update, run by the person in the distribution",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/updating"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "WSL repair belongs to Windows (wsl --update); agenv never restarts WSL",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run hermes setup inside your WSL distribution yourself",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "hermes-wsl service has no official route on macos",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "hermes-wsl uninstall has no official route on macos",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/updating"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "WSL exists only on Windows; use the native hermes adapter on Linux and macOS",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the distribution's ~/.hermes is the person's; agenv does not write into WSL",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "not-applicable",
+      "reason": "inside WSL Hermes updates itself with hermes update, run by the person in the distribution",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/updating"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "WSL repair belongs to Windows (wsl --update); agenv never restarts WSL",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run hermes setup inside your WSL distribution yourself",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "hermes-wsl service has no official route on linux",
+      "source": "https://hermes-agent.nousresearch.com/docs/user-guide/windows-wsl-quickstart"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "hermes-wsl uninstall has no official route on linux",
+      "source": "https://hermes-agent.nousresearch.com/docs/getting-started/updating"
+    }
+  ]
+}
