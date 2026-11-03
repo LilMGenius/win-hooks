@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.17.0",
+      "tag": "v0.17.0",
+      "at": "2026-11-04T00:33:13+09:00",
+      "through": "faedd2462a87cf3f845094c248f9b412593fd904",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "terminals",
+          "subject": "session tools lacked platform-aware recommendations",
+          "breaking": false,
+          "sha": "faedd2462a87cf3f845094c248f9b412593fd904"
+        }
+      ]
+    },
+    {
       "version": "0.16.0",
       "tag": "v0.16.0",
       "at": "2026-11-04T00:20:51+09:00",
