@@ -1,0 +1,18 @@
+[package]
+name = "agenv-floor"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "Task 41's runtime floor: the integrity check every agenv launch does, without Node, to size a native port"
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

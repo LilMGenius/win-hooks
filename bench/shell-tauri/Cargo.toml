@@ -1,0 +1,20 @@
+[package]
+name = "agenv-shell-tauri"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "Task 41 measurement shell: Tauri v2 opening the agenv ui address"
+
+[dependencies]
+tauri = { version = "=2.12.5", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

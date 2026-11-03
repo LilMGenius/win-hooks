@@ -1,0 +1,7 @@
+{
+  "name": "agenv-shell-electron",
+  "version": "0.0.0",
+  "private": true,
+  "main": "main.js",
+  "description": "Task 41 measurement shell: Electron opening the agenv ui address"
+}
