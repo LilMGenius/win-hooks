@@ -1,0 +1,47 @@
+// What every command shares: the roots it acts on, the machine facts it needs and one shape for
+// what it reports, so init, save, load and doctor give the same statuses, exit codes and errors.
+import os from 'node:os';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { defaultStateRoot } from '../collect.mjs';
+import { openJournal } from '../journal.mjs';
+import { selectDataRoot } from '../runtime.mjs';
+import { EXIT } from '../schema.mjs';
+
+export const APPLICATION_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+export class UsageError extends Error {
+  constructor(message, exitCode = EXIT.invalidInput) { super(message); this.exitCode = exitCode; }
+}
+
+export function machine(values, env = process.env) {
+  const home = os.homedir();
+  const stateRoot = path.resolve(values['state-root'] ?? defaultStateRoot(env));
+  // The journal is opened, and its directory created, only by a command that writes.
+  let journal = null;
+  return { home, stateRoot, platform: process.platform, arch: process.arch, env, journal: () => (journal ??= openJournal({ stateRoot, home })) };
+}
+
+export function profileRoot(values, env = process.env) {
+  try {
+    const dataRoot = selectDataRoot({ flag: values['data-root'] ? path.resolve(values['data-root']) : undefined, env });
+    return { dataRoot, profile: JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8')) };
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+}
+
+// The cli-proxy-api home a profile declares, needed to expand {CLI_PROXY_API_HOME} in its paths.
+export function cliProxyApiHome(profile, home, platform) {
+  const env = profile.env ?? {};
+  const value = platform !== 'win32' && env.CLI_PROXY_API_HOME_POSIX ? env.CLI_PROXY_API_HOME_POSIX : env.CLI_PROXY_API_HOME;
+  return value ? value.replaceAll('{HOME}', home) : undefined;
+}
+
+export function jobs(values) {
+  if (values.jobs === undefined) return 1;
+  const n = Number(values.jobs);
+  if (!Number.isInteger(n) || n < 1 || n > 16) throw new UsageError('--jobs takes a whole number from 1 to 16');
+  return n;
+}

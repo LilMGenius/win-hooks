@@ -7,7 +7,7 @@
 import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { run } from './runtime.mjs';
+import { probe, run } from './runtime.mjs';
 
 export const OPERATIONS = Object.freeze(['detect', 'install', 'configure', 'update', 'repair', 'auth', 'service', 'uninstall']);
 // Capabilities that read a person's records rather than tool state. They run only when the
@@ -150,7 +150,7 @@ export function commandAdapter({ id, commands, versionArgs = ['--version'], vers
         args = [target, ...versionArgs];
         executable = ctx.nodeExecutable ?? process.execPath;
       }
-      const r = await run({ executable, args, env, timeoutMs, cwd: ctx.cwd });
+      const r = await probe(env, (scratchEnv) => run({ executable, args, env: scratchEnv, timeoutMs, cwd: ctx.cwd }));
       observation.executable = r.status === 'satisfied';
       if (!observation.executable) observation.ambiguities.push({ kind: 'not-executable', detail: r.error ?? 'exit ' + r.exit });
       const m = (r.stdout.text + '\n' + r.stderr.text).match(versionPattern);

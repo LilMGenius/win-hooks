@@ -7,7 +7,8 @@
 // both output streams close.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export class RuntimeError extends Error {
@@ -67,6 +68,16 @@ export function createRuntime({ applicationRoot, dataRoot } = {}) {
     resource: (relative) => within(app, 'application', relative),
     profilePath: (relative) => within(data, 'profile', relative),
   });
+}
+
+// A read-only probe (a version query, a process listing) still lets the tool it starts write its
+// own caches into the home directory: PowerShell writes startup and module caches on every run.
+// Probes therefore run with the home and app-data locations pointed at a disposable directory
+// that is removed afterwards, so inspecting a machine leaves its home as it was.
+export async function probe(env, fn) {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'agenv-probe-'));
+  const scratchEnv = { ...env, HOME: scratch, USERPROFILE: scratch, APPDATA: path.join(scratch, 'Roaming'), LOCALAPPDATA: path.join(scratch, 'Local'), XDG_CONFIG_HOME: path.join(scratch, 'config'), XDG_CACHE_HOME: path.join(scratch, 'cache'), XDG_DATA_HOME: path.join(scratch, 'data'), XDG_STATE_HOME: path.join(scratch, 'state') };
+  try { return await fn(scratchEnv); } finally { rmSync(scratch, { recursive: true, force: true }); }
 }
 
 // Portable tokens stay data: the same mapping common.ps1's Expand-Token applies, with every

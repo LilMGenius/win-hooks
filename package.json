@@ -21,6 +21,9 @@
   "bugs": {
     "url": "https://github.com/LilMGenius/show-me-the-env/issues"
   },
+  "bin": {
+    "agenv": "bin/agenv.mjs"
+  },
   "engines": {
     "node": ">=22"
   },
@@ -29,6 +32,7 @@
     "manifest.json",
     "support.json",
     "adapters/",
+    "bin/",
     "schemas/",
     "src/",
     "scripts/",

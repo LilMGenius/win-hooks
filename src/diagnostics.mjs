@@ -2,7 +2,7 @@
 // left running after its launcher died, which holds the Windows Installer transaction and makes
 // every .msi fail, and a commit-signing setup that cannot sign right now.
 import path from 'node:path';
-import { run } from './runtime.mjs';
+import { probe, run } from './runtime.mjs';
 
 const INSTALLERS = new Set(['updatersetup.exe', 'msiexec.exe', 'setup.exe', 'install.exe']);
 
@@ -18,7 +18,7 @@ export function orphanedInstallers(processes) {
 export async function processTable({ platform = process.platform, env = process.env } = {}) {
   if (platform === 'win32') {
     const ps = path.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    const r = await run({ executable: ps, args: ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress'], timeoutMs: 30_000, parse: 'json' });
+    const r = await probe(env, (scratchEnv) => run({ executable: ps, args: ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress'], env: scratchEnv, timeoutMs: 30_000, parse: 'json' }));
     if (r.status !== 'satisfied') return { status: 'failed', error: r.error ?? 'exit ' + r.exit, processes: [] };
     const rows = Array.isArray(r.parsed) ? r.parsed : [r.parsed];
     return { status: 'satisfied', processes: rows.map((p) => ({ pid: p.ProcessId, parentPid: p.ParentProcessId, name: p.Name, path: p.ExecutablePath, commandLine: p.CommandLine })) };

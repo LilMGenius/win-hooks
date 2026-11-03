@@ -5,6 +5,7 @@
     "manifest.json",
     "support.json",
     "adapters/",
+    "bin/",
     "schemas/",
     "src/",
     "scripts/",

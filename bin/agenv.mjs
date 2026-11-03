@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+// agenv: save and restore a whole agent and coding environment as one versioned .agenv
+// repository. Every command reads the same roots, plans through the same engine and reports
+// the same statuses and exit codes; nothing here needs a language model.
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { doctor } from '../src/commands/doctor.mjs';
+import { init } from '../src/commands/init.mjs';
+import { load } from '../src/commands/load.mjs';
+import { machine, UsageError } from '../src/commands/context.mjs';
+import { save } from '../src/commands/save.mjs';
+import { EXIT } from '../src/schema.mjs';
+
+const HELP = [
+  "agenv - save and restore your agent and coding environment as one .agenv repository",
+  "",
+  "Usage: agenv <command> [options]",
+  "",
+  "Commands",
+  "  init     Start a profile in --data-root, or list missing prerequisites when none is given",
+  "  save     Show what would be saved from this machine; --approve <digest> writes it",
+  "  load     Show what this machine lacks from the profile; --approve <digest> applies it",
+  "  doctor   Report tools, orphaned installers, commit signing and pending saves; changes nothing",
+  "",
+  "Options",
+  "  --data-root <dir>     The profile checkout (default: AGENV_DATA_ROOT)",
+  "  --state-root <dir>    Where agenv keeps this machine's journal and rollback copies",
+  "  --approve <digest>    Approve the exact preview or plan printed by the previous run",
+  "  --jobs <1-16>         How many independent changes load may run at once (default 1)",
+  "  --select <ids>        init: tools to record in a new profile, comma separated",
+  "  --gaps                doctor: inspect every known tool, not only the profile's",
+  "  --include-secrets     save and load: include secrets/ entries (off by default)",
+  "  --json                Print one JSON object instead of text",
+  "  -h, --help            Show this help",
+  "",
+  "Exit codes: 0 done or nothing to do, 2 invalid input, 3 your approval is needed,",
+  "4 something changed since the plan, 5 a step failed, 130 cancelled.",
+].join('\n');
+
+
+const COMMANDS = { init, save, load, doctor };
+const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, gaps: { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
+
+export async function main(argv, env = process.env) {
+  let parsed;
+  try { parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true }); }
+  catch (e) { return { exitCode: EXIT.invalidInput, text: e.message + '\n\n' + HELP }; }
+  const { values, positionals } = parsed;
+  if (values.help || positionals.length === 0) return { exitCode: values.help ? EXIT.ok : EXIT.invalidInput, text: HELP };
+  const [name, ...rest] = positionals;
+  const command = COMMANDS[name];
+  if (!command || rest.length) return { exitCode: EXIT.invalidInput, text: (command ? 'unexpected argument: ' + rest[0] : 'unknown command: ' + name) + '\n\n' + HELP };
+  let out;
+  try { out = await command(values, machine(values, env)); }
+  catch (e) {
+    if (!(e instanceof UsageError) && e.exitCode === undefined) throw e;
+    out = { status: 'failed', exitCode: e.exitCode ?? EXIT.invalidInput, error: e.message, lines: [e.message] };
+  }
+  const { lines, ...rest2 } = out;
+  return { exitCode: out.exitCode, text: values.json ? JSON.stringify({ command: name, ...rest2 }, null, 2) : lines.join('\n') };
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { exitCode, text } = await main(process.argv.slice(2));
+  (exitCode === EXIT.invalidInput ? process.stderr : process.stdout).write(text + '\n');
+  process.exitCode = exitCode;
+}
