@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.41.3",
+      "tag": "v0.41.3",
+      "at": "2026-11-04T04:22:38+09:00",
+      "through": "0ce51611ffd2cc993e696dec0de70ebf6c3afed9",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lifecycle",
+          "subject": "a test home could start the person's real tool",
+          "breaking": false,
+          "sha": "a5aae38f91971ba0833e42a7f325d81a92626aa0"
+        }
+      ]
+    },
+    {
       "version": "0.41.2",
       "tag": "v0.41.2",
       "at": "2026-11-04T04:20:38+09:00",
