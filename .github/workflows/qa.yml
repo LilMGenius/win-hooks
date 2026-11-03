@@ -35,7 +35,7 @@ jobs:
         run: |
           set -u
           rc=0
-          for c in repo-split qa-runner package-boundary schema runtime; do
+          for c in repo-split qa-runner package-boundary schema runtime inventory plan executor; do
             for v in happy failure; do
               node scripts/qa.mjs --case "$c" --variant "$v" --evidence-dir "$RUNNER_TEMP/qa/$c" || rc=1
             done
