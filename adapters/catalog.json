@@ -1,28 +1,10 @@
 {
-  "$comment": "Command-line tools agenv can detect today. Each entry is read-only detection; install, configure and the other operations arrive with each tool's own adapter.",
+  "$comment": "Command-line tools agenv can only detect so far. A tool with its own folder (adapters/<tool>/adapter.mjs) declares every operation there instead.",
   "adapters": [
-    {
-      "id": "git",
-      "commands": [
-        "git"
-      ]
-    },
-    {
-      "id": "node",
-      "commands": [
-        "node"
-      ]
-    },
     {
       "id": "npm",
       "commands": [
         "npm"
-      ]
-    },
-    {
-      "id": "pwsh",
-      "commands": [
-        "pwsh"
       ]
     },
     {

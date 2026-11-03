@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "git",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "git",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "git",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "git",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "experimental",
+      "reason": "winget Git.Git route exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "git",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "Homebrew git route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "git",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "experimental",
+      "reason": "apt git route exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "git",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "winget Git.Git route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "git",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "Homebrew git route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "git",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "apt git route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "git",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "git",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair git in place; the owning installer does"
+    },
+    {
+      "adapter": "git",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "git holds no account"
+    },
+    {
+      "adapter": "git",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "git runs no background service"
+    },
+    {
+      "adapter": "git",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    },
+    {
+      "adapter": "git",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "git",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair git in place; the owning installer does"
+    },
+    {
+      "adapter": "git",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "git holds no account"
+    },
+    {
+      "adapter": "git",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "git runs no background service"
+    },
+    {
+      "adapter": "git",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    },
+    {
+      "adapter": "git",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "git",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair git in place; the owning installer does"
+    },
+    {
+      "adapter": "git",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "git holds no account"
+    },
+    {
+      "adapter": "git",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "git runs no background service"
+    },
+    {
+      "adapter": "git",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    }
+  ]
+}

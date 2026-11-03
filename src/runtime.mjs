@@ -7,7 +7,7 @@
 // both output streams close.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -126,13 +126,20 @@ function capture(limit) {
   };
 }
 
+// A Windows app execution alias (WindowsApps\winget.exe) answers stat with EACCES and so looks
+// absent to existsSync while starting normally; the link itself shows it is there.
+function present(file) {
+  if (existsSync(file)) return true;
+  try { return !lstatSync(file).isDirectory(); } catch { return false; }
+}
+
 export function run({ executable, args = [], cwd, env = process.env, timeoutMs = 60_000, maxOutputBytes = 16 << 20, parse } = {}) {
   if (typeof executable !== 'string' || !path.isAbsolute(executable)) throw new RuntimeError('executable-relative', 'executable must be an absolute path: ' + executable);
   if (!Array.isArray(args) || args.some((a) => typeof a !== 'string')) throw new RuntimeError('args-invalid', 'arguments must be an array of strings');
   if (/\.(cmd|bat)$/i.test(executable)) throw new RuntimeError('shell-required', 'a batch file needs cmd.exe to interpret it; start an executable instead: ' + executable);
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) throw new RuntimeError('timeout-invalid', 'timeoutMs must be a positive integer');
   const record = { executable, args: [...args], cwd: cwd ?? null, start: new Date().toISOString() };
-  if (!existsSync(executable)) {
+  if (!present(executable)) {
     return Promise.resolve({ ...record, end: record.start, exit: null, signal: null, timedOut: false, error: 'ENOENT', status: 'failed', stdout: capture(0).done(), stderr: capture(0).done() });
   }
   return new Promise((resolve) => {

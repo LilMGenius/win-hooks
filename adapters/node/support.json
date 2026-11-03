@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "node",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "experimental",
+      "reason": "winget OpenJS.NodeJS.LTS route exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "node",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "nodejs.org tarball route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "experimental",
+      "reason": "nodejs.org tarball route exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "winget OpenJS.NodeJS.LTS route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "node",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "nodejs.org tarball route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "nodejs.org tarball route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair node in place; the owning installer does"
+    },
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "node holds no account"
+    },
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "node runs no background service"
+    },
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    },
+    {
+      "adapter": "node",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "node",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair node in place; the owning installer does"
+    },
+    {
+      "adapter": "node",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "node holds no account"
+    },
+    {
+      "adapter": "node",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "node runs no background service"
+    },
+    {
+      "adapter": "node",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair node in place; the owning installer does"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "node holds no account"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "node runs no background service"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    }
+  ]
+}

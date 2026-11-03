@@ -3,22 +3,43 @@
 // (browser history, session transcripts) runs only when selected by id. A tool whose detection
 // fails stays in the report with its cause while the others complete, and the inventory as a
 // whole then reports failure.
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OPERATIONS, SENSITIVE_CAPABILITIES, commandAdapter, createRegistry } from './adapters.mjs';
 import { EXIT } from './schema.mjs';
 
 const ADAPTER_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'adapters');
 export const SUPPORT_STATUSES = Object.freeze(['verified', 'experimental', 'unsupported', 'not-applicable', 'unverified']);
 
-export function builtinRegistry(extra = []) {
-  const catalog = JSON.parse(readFileSync(path.join(ADAPTER_DIR, 'catalog.json'), 'utf8'));
-  return createRegistry([...catalog.adapters.map((spec) => commandAdapter(spec)), ...extra]);
+// Every adapter agenv ships: detection-only entries from catalog.json, and each folder
+// adapters/<tool>/adapter.mjs exporting `adapters`, a non-empty array of defined adapters. An id
+// registered twice, or a folder whose module exports none, fails loading rather than picking one.
+export function adapterFolders() {
+  return readdirSync(ADAPTER_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(ADAPTER_DIR, e.name)).sort();
 }
 
+export async function builtinRegistry(extra = []) {
+  const catalog = JSON.parse(readFileSync(path.join(ADAPTER_DIR, 'catalog.json'), 'utf8'));
+  const modules = [];
+  for (const dir of adapterFolders()) {
+    const file = path.join(dir, 'adapter.mjs');
+    if (!existsSync(file)) continue;
+    const mod = await import(pathToFileURL(file).href);
+    if (!Array.isArray(mod.adapters) || !mod.adapters.length) throw new Error(path.relative(ADAPTER_DIR, file) + ' exports no adapters');
+    modules.push(...mod.adapters);
+  }
+  return createRegistry([...catalog.adapters.map((spec) => commandAdapter(spec)), ...modules, ...extra]);
+}
+
+// The root table's cells, then each adapter folder's support.json, most specific cell winning.
 export function loadSupport() {
-  return JSON.parse(readFileSync(path.join(ADAPTER_DIR, 'support.json'), 'utf8'));
+  const support = JSON.parse(readFileSync(path.join(ADAPTER_DIR, 'support.json'), 'utf8'));
+  for (const dir of adapterFolders()) {
+    const file = path.join(dir, 'support.json');
+    if (existsSync(file)) support.cells.push(...JSON.parse(readFileSync(file, 'utf8')).cells);
+  }
+  return support;
 }
 
 // The most specific matching cell wins; a cell with no match is unverified, never assumed.

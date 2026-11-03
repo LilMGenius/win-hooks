@@ -1,0 +1,181 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { commandAdapter, createRegistry, launchCommand } from '../src/adapters.mjs';
+import { builtinRegistry, loadSupport, supportCell } from '../src/inventory.mjs';
+import { applyOperation, declarationFor, executorAdapter, lifecycleAdapter, planTools, preflight, versionMatches } from '../src/lifecycle.mjs';
+import { upstreamOf } from '../src/managers.mjs';
+import { compilePlan } from '../src/planner.mjs';
+import { execute } from '../src/executor.mjs';
+import { planLoad } from '../src/load.mjs';
+import { fakeAdapter, fakeCommand, world as fakeWorld } from './fixtures/fake-manager.mjs';
+import { parseVersion as gitVersion } from '../adapters/git/adapter.mjs';
+import { wingetVersion } from '../adapters/pwsh/adapter.mjs';
+
+const OSES = ['windows', 'macos', 'linux'];
+
+function tmp(t, label) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-life-' + label + '-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+const world = (t, extra) => fakeWorld(tmp(t, 'w'), extra);
+
+test('an install runs the route argv and counts only when a fresh launch starts the pinned version', async (t) => {
+  const w = world(t);
+  const a = fakeAdapter();
+  const before = await a.detect(w.ctx);
+  assert.equal(before.installed, false, 'the caller PATH never sees the fresh directory');
+  const out = await applyOperation(a, 'install', w.ctx, { version: '1.2.3' });
+  assert.equal(out.status, 'changed', out.summary);
+  assert.match(out.summary, /faketool 1\.2\.3 starts from a fresh launch/);
+  assert.deepEqual(w.calls(), [['install', 'faketool', '--version', '1.2.3']]);
+});
+
+test('a manager that installs another version, or a fresh launch that finds nothing, is a failure', async (t) => {
+  const w = world(t, { FAKE_SHIP: '9.9.9' });
+  const out = await applyOperation(fakeAdapter(), 'install', w.ctx, { version: '1.2.3' });
+  assert.equal(out.status, 'failed');
+  assert.equal(out.code, 'version-mismatch');
+  const w2 = world(t);
+  const out2 = await applyOperation(fakeAdapter(), 'install', { ...w2.ctx, freshLaunch: async () => ({ status: 'unverified', reason: 'no signed-in desktop session' }) }, { version: '1.2.3' });
+  assert.equal(out2.status, 'failed');
+  assert.equal(out2.code, 'launch-unverified');
+});
+
+test('a denied privilege is reported as such and nothing claims success', async (t) => {
+  const w = world(t, { FAKE_DENY: '1' });
+  const out = await applyOperation(fakeAdapter(), 'install', w.ctx, { version: '1.2.3' });
+  assert.equal(out.status, 'failed');
+  assert.equal(out.code, 'privilege-denied');
+  assert.match(out.summary, /without the rights it needs/);
+});
+
+test('a missing manager blocks before anything runs and names how to get it', async (t) => {
+  const w = world(t);
+  const git = (await builtinRegistry()).get('git');
+  const ctx = { ...w.ctx, platform: 'win32', env: { PATH: w.bin, PATHEXT: '.EXE' } };
+  const pf = await preflight(git, 'install', ctx, { version: '2.47.1' }, { installed: false });
+  assert.equal(pf.status, 'blocked');
+  assert.deepEqual([pf.blocked.status, pf.blocked.code], ['failed', 'missing-manager']);
+  assert.match(pf.blocked.reason, /winget is not on PATH.*App Installer/);
+  assert.deepEqual(w.calls(), []);
+});
+
+test('an existing copy another installer owns is a conflict, never a second install', async (t) => {
+  const w = world(t);
+  const a = fakeAdapter({ owner: 'vendor-installer' });
+  const seen = { installed: true, route: { manager: 'npm', realPath: path.join(w.root, 'npm', 'faketool'), version: '0.9.0' } };
+  const pf = await preflight(a, 'install', w.ctx, { version: '1.2.3' }, seen);
+  assert.deepEqual([pf.blocked?.status, pf.blocked?.code], ['conflict', 'foreign-install']);
+  const out = await applyOperation(a, 'install', w.ctx, { version: '1.2.3' }, { observation: seen });
+  assert.equal(out.status, 'conflict');
+  assert.deepEqual(w.calls(), [], 'the manager never ran');
+});
+
+test('node refuses a version it carries no digest for, before downloading anything', async (t) => {
+  const node = (await builtinRegistry()).get('node');
+  const ctx = { platform: 'linux', arch: 'x64', home: tmp(t, 'h'), env: { PATH: path.dirname(process.execPath) } };
+  const pf = await preflight(node, 'install', ctx, { version: '0.0.1' }, { installed: false });
+  assert.deepEqual([pf.blocked?.status, pf.blocked?.code], ['unsupported', 'no-digest']);
+  const ok = declarationFor(node, 'install', 'linux').plan(ctx, { version: '24.22.1' });
+  assert.equal(ok[0].fetch.sha256, '6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6');
+  assert.ok(ok[2].run.includes(path.join(ctx.home, '.local', 'share', 'agenv', 'tools', 'node', 'v24.22.1')));
+});
+
+test('a missing prerequisite becomes an action the tool waits for, and nothing unneeded is planned', async (t) => {
+  const w = world(t);
+  const base = fakeAdapter();
+  const needy = fakeAdapter({ id: 'needy', requires: ['faketool'] });
+  const real = await builtinRegistry();
+  const registry = createRegistry([base, needy, ...['git', 'node', 'pwsh'].map((id) => real.get(id))]);
+  const profile = { tools: [{ id: 'needy', version: '2.0.0' }] };
+  const entries = await planTools({ registry, profile, inventory: null, ctx: w.ctx });
+  assert.deepEqual(entries.map((e) => [e.id, e.operation, e.after]), [['faketool', 'install', []], ['needy', 'install', ['faketool']]]);
+  assert.ok(!entries.some((e) => ['git', 'node', 'pwsh'].includes(e.id)), 'prerequisites nobody needs stay out');
+  const planned = planLoad({ dataRoot: w.root, profile, home: w.root, toolPlan: entries, support: loadSupport() });
+  const [first, second] = planned.plan.actions;
+  assert.equal(first.action.adapterId, 'faketool');
+  assert.deepEqual(second.dependsOn, [first.action.actionId]);
+  // With the prerequisite already present, only the tool itself is planned.
+  await applyOperation(base, 'install', w.ctx, { version: '1.0.0' });
+  const present = await planTools({ registry, profile, inventory: null, ctx: { ...w.ctx, env: { ...w.ctx.env, PATH: w.fresh + path.delimiter + w.ctx.env.PATH } } });
+  assert.deepEqual(present.map((e) => e.id), ['needy']);
+});
+
+test('a blocked action is shown in the plan and reported, and its dependents do not run', async (t) => {
+  const root = tmp(t, 'x');
+  const desired = [
+    { id: 'tool:a', adapterId: 'faketool', operation: 'install', inputs: { version: '1.0.0' }, writes: ['package:a'], block: { status: 'conflict', code: 'foreign-install', reason: 'owned by npm' } },
+    { id: 'tool:b', adapterId: 'faketool', operation: 'install', inputs: { version: '1.0.0' }, writes: ['package:b'], after: ['tool:a'] },
+  ];
+  const { plan } = compilePlan({ profileRevision: null, platform: { os: 'linux', arch: 'x64' }, desired, support: loadSupport() });
+  assert.equal(plan.actions[0].requires, 'blocked');
+  assert.deepEqual(plan.actions[0].blocked, { status: 'conflict', code: 'foreign-install', reason: 'owned by npm' });
+  let applied = 0;
+  const adapter = { observe: async (keys) => Object.fromEntries(keys.map((k) => [k, null])), apply: async () => { applied++; return { status: 'changed' }; } };
+  const out = await execute({ plan, adapters: { faketool: adapter }, lockRoot: path.join(root, 'locks'), consented: true });
+  assert.deepEqual(out.results.map((r) => r.status), ['conflict', 'failed']);
+  assert.equal(applied, 0);
+  assert.notEqual(out.exitCode, 0);
+});
+
+test('the executor adapter plans against the detected state, so a copy that appears later is a conflict', async (t) => {
+  const w = world(t);
+  const a = fakeAdapter();
+  const ex = executorAdapter(a, w.ctx);
+  const before = await ex.observe(['package:faketool']);
+  await applyOperation(a, 'install', w.ctx, { version: '1.0.0' });
+  const after = await executorAdapter(a, { ...w.ctx, env: { ...w.ctx.env, PATH: w.fresh + path.delimiter + w.ctx.env.PATH } }).observe(['package:faketool']);
+  assert.notEqual(before['package:faketool'], after['package:faketool']);
+});
+
+test('under a single-executable build a batch shim runs on the Node found on PATH, or stays ambiguous', async (t) => {
+  const dir = tmp(t, 'sea');
+  fakeCommand(dir, 'shimmed', 'console.log("shimmed 1.0.0")');
+  writeFileSync(path.join(dir, 'shimmed2.cmd'), '@"%dp0%\\shimmed.cjs" %*\r\n');
+  const shim = path.join(dir, 'shimmed2.cmd');
+  const none = await launchCommand(shim, ['--version'], { isSea: true, env: { PATH: dir, PATHEXT: '.EXE' }, platform: 'win32' });
+  assert.equal(none.ambiguity?.kind, 'batch-shim');
+  assert.match(none.ambiguity.detail, /none is on PATH/);
+  const nodeDir = tmp(t, 'nodebin');
+  const fakeNode = path.join(nodeDir, 'node.exe');
+  writeFileSync(fakeNode, '');
+  const found = await launchCommand(shim, ['--version'], { isSea: true, env: { PATH: nodeDir, PATHEXT: '.EXE' }, platform: 'win32' });
+  assert.equal(found.executable, fakeNode);
+  assert.deepEqual(found.args, [path.join(dir, 'shimmed.cjs'), '--version']);
+  const plain = await launchCommand(shim, [], { isSea: false });
+  assert.equal(plain.executable, process.execPath);
+});
+
+test('every lifecycle adapter has an explicit cell for each os, arch and operation that agrees with its declarations', async () => {
+  const support = loadSupport();
+  const registry = await builtinRegistry();
+  const life = registry.ids().filter((id) => registry.get(id).lifecycle && ['git', 'node', 'pwsh'].includes(id));
+  assert.deepEqual(life, ['git', 'node', 'pwsh']);
+  for (const id of life) for (const os of OSES) for (const arch of support.arch) for (const operation of support.operations) {
+    const own = support.cells.filter((c) => c.adapter === id && (c.os === os || c.os === '*') && (c.arch === arch || c.arch === '*') && c.operation === operation);
+    assert.ok(own.length, 'no cell of its own for ' + [id, os, arch, operation].join(' '));
+    if (operation === 'detect') continue;
+    const cell = supportCell(support, { adapter: id, os, arch, operation });
+    const decl = declarationFor(registry.get(id), operation, { windows: 'win32', macos: 'darwin', linux: 'linux' }[os]);
+    const closed = ['unsupported', 'not-applicable'].includes(cell.status);
+    assert.equal(closed, !decl.supported, [id, os, operation, cell.status].join(' '));
+  }
+});
+
+test('version strings: pins match at component boundaries and each manager is read the way it prints', () => {
+  assert.ok(versionMatches('2.47.1', '2.47'));
+  assert.ok(!versionMatches('2.471.0', '2.47'));
+  assert.equal(gitVersion('git version 2.47.1.windows.2'), '2.47.1.2');
+  assert.equal(gitVersion('git version 2.47.1.windows.1'), '2.47.1');
+  assert.equal(gitVersion('git version 2.43.0'), '2.43.0');
+  assert.equal(wingetVersion('7.6.9'), '7.6.9.0');
+  assert.equal(upstreamOf('1:2.43.0-1ubuntu7.3'), '2.43.0');
+  assert.equal(upstreamOf('(none)'), null);
+});
+
+

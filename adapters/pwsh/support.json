@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "pwsh",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "experimental",
+      "reason": "winget Microsoft.PowerShell route exercised by tier F fixtures; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-19"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "Homebrew cask powershell route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "Microsoft installs it from its own package repository, which agenv does not register"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "winget Microsoft.PowerShell route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "Homebrew cask powershell route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "Microsoft installs it from its own package repository, which agenv does not register"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair pwsh in place; the owning installer does"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "pwsh holds no account"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "pwsh runs no background service"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair pwsh in place; the owning installer does"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "pwsh holds no account"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "pwsh runs no background service"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings are profile files the files adapter writes"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "agenv does not repair pwsh in place; the owning installer does"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "pwsh holds no account"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "pwsh runs no background service"
+    },
+    {
+      "adapter": "pwsh",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv never removes a prerequisite other tools may depend on"
+    }
+  ]
+}

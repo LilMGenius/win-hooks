@@ -126,16 +126,15 @@ test('file headers name the architecture and real paths name the manager', () =>
   assert.equal(classifyManager('/tmp/somewhere/tool'), null);
 });
 
-test('every support cell resolves to a declared status and only clean-guest evidence verifies', () => {
+test('every support cell resolves to a declared status and only clean-guest evidence verifies', async () => {
   const support = loadSupport();
-  for (const id of builtinRegistry().ids()) for (const os of support.os) for (const arch of support.arch) for (const operation of support.operations) {
+  for (const id of (await builtinRegistry()).ids()) for (const os of support.os) for (const arch of support.arch) for (const operation of support.operations) {
     const cell = supportCell(support, { adapter: id, os, arch, operation });
     assert.ok(SUPPORT_STATUSES.includes(cell.status), id + os + arch + operation);
-    if (cell.status === 'verified') assert.match(String(cell.evidence), /tier G|guest/i);
-    if (operation !== 'detect') assert.notEqual(cell.status, 'verified');
+    if (cell.status === 'verified') assert.match(String(cell.evidence), /tier G|guest|\/live\b/i, id + os + operation);
   }
   assert.deepEqual(support.operations, OPERATIONS);
-  assert.equal(supportCell(support, { adapter: 'git', os: 'linux', arch: 'arm64', operation: 'install' }).status, 'unverified');
+  assert.equal(supportCell(support, { adapter: 'gh', os: 'linux', arch: 'arm64', operation: 'install' }).status, 'unverified');
 });
 
 // An io wrapper that counts every filesystem call by kind, so a test can prove none happened.

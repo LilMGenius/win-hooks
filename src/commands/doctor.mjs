@@ -10,7 +10,7 @@ import { profileRoot } from './context.mjs';
 export async function doctor(values, m) {
   let select = [];
   if (values['data-root'] || m.env.AGENV_DATA_ROOT) select = (profileRoot(values, m.env).profile.tools ?? []).map((t) => t.id);
-  const registry = builtinRegistry();
+  const registry = await builtinRegistry();
   const inventory = await inspect({ registry, select: select.filter((id) => registry.get(id)), gaps: Boolean(values.gaps), ctx: { env: m.env, platform: m.platform, home: m.home } });
   const table = await processTable({ platform: m.platform, env: m.env });
   const orphans = table.status === 'satisfied' ? orphanedInstallers(table.processes) : [];

@@ -54,7 +54,9 @@ function wanted({ dataRoot, profile, home, platform, includeSecrets }) {
   return out;
 }
 
-export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, support, profileRevision = null }) {
+// toolPlan is what planTools (src/lifecycle.mjs) found the profile's tools need; without it a
+// tool the inventory does not find becomes a plain install action for its adapter.
+export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, toolPlan = null, support, profileRevision = null }) {
   const os = { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform];
   const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
   const files = new Map();
@@ -70,9 +72,17 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     files.set(key, { target, bytes: w.bytes });
     desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], permissions: ['write-home'] });
   }
-  const found = new Set((inventory?.tools ?? []).filter((t) => t.installed).map((t) => t.id));
-  for (const tool of profile.tools ?? []) {
-    if (inventory && !found.has(tool.id)) desired.push({ id: 'tool:' + tool.id, adapterId: tool.id, operation: 'install', inputs: { version: tool.version }, writes: ['package:' + tool.id], permissions: ['network'] });
+  if (toolPlan) {
+    for (const t of toolPlan) {
+      const pf = t.preflight;
+      observed['package:' + t.id] = { digest: t.state };
+      desired.push({ id: 'tool:' + t.id, adapterId: t.id, operation: t.operation, inputs: t.version ? { version: t.version } : {}, writes: ['package:' + t.id], after: t.after.map((a) => 'tool:' + a), permissions: [...new Set(['network', ...(pf?.permissions ?? [])])], ...(pf?.status === 'blocked' ? { block: pf.blocked } : {}) });
+    }
+  } else {
+    const found = new Set((inventory?.tools ?? []).filter((t) => t.installed).map((t) => t.id));
+    for (const tool of profile.tools ?? []) {
+      if (inventory && !found.has(tool.id)) desired.push({ id: 'tool:' + tool.id, adapterId: tool.id, operation: 'install', inputs: { version: tool.version }, writes: ['package:' + tool.id], permissions: ['network'] });
+    }
   }
   const compiled = compilePlan({ profileRevision, platform: { os, arch: arch === 'arm64' ? 'arm64' : 'x64' }, desired, observed, support, approvedPermissions: ['write-home'], home });
   return { ...compiled, files };

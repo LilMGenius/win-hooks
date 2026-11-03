@@ -103,8 +103,36 @@
             "enum": [
               "none",
               "consent",
-              "unsupported"
+              "unsupported",
+              "blocked"
             ]
+          },
+          "blocked": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "code",
+              "reason"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "failed",
+                  "unsupported",
+                  "conflict",
+                  "needs-auth"
+                ]
+              },
+              "code": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$"
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 1024
+              }
+            }
           },
           "permissions": {
             "type": "array",

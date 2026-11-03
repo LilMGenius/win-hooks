@@ -6,6 +6,7 @@
 // run) is reported as an ambiguity instead of a guess.
 import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { probe, run } from './runtime.mjs';
 
@@ -34,6 +35,7 @@ export function createRegistry(adapters) {
 // Where an executable came from, read from its real path. Order matters: the first rule
 // whose pattern matches names the manager; no match leaves the manager unknown.
 const MANAGER_RULES = [
+  ['agenv', /[\\/]agenv[\\/]tools[\\/]/i],
   ['npm', /[\\/]node_modules[\\/]|[\\/]npm[\\/][^\\/]+$|[\\/]AppData[\\/]Roaming[\\/]npm[\\/]/i],
   ['winget', /[\\/]WinGet[\\/](Packages|Links)[\\/]/i],
   ['scoop', /[\\/]scoop[\\/](apps|shims)[\\/]/i],
@@ -94,7 +96,13 @@ export async function whichAll(command, { env = process.env, platform = process.
       try {
         const st = await fs.stat(candidate);
         if (st.isFile() && !found.includes(candidate)) found.push(candidate);
-      } catch {}
+      } catch (e) {
+        // A Windows app execution alias (WindowsApps\winget.exe) refuses stat and realpath with
+        // EACCES while starting normally, so the link itself is what proves it is there.
+        if (e.code !== 'EACCES') continue;
+        const lst = await fs.lstat(candidate).catch(() => null);
+        if (lst && !lst.isDirectory() && !found.includes(candidate)) found.push(candidate);
+      }
     }
   }
   return found;
@@ -108,10 +116,31 @@ async function shimTarget(file) {
   return m ? path.join(path.dirname(file), m[1]) : null;
 }
 
-export function commandAdapter({ id, commands, versionArgs = ['--version'], versionPattern = /(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)/, capabilities = [], timeoutMs = 15_000 }) {
+function runningAsSea() {
+  try { return createRequire(import.meta.url)('node:sea').isSea(); } catch { return false; }
+}
+
+// How to start a file found on PATH without a shell. An executable starts as itself; an npm batch
+// shim starts its target script under Node. Inside a single-executable build process.execPath is
+// agenv itself, so Node is then taken from PATH, and with none there the shim stays an ambiguity.
+export async function launchCommand(file, args, ctx = {}) {
+  if (!/\.(cmd|bat)$/i.test(file)) return { executable: file, args };
+  const target = await shimTarget(file).catch(() => null);
+  if (!target) return { ambiguity: { kind: 'batch-shim', detail: file } };
+  let node = ctx.nodeExecutable;
+  if (!node && (ctx.isSea ?? runningAsSea())) {
+    node = (await whichAll('node', { env: ctx.env ?? process.env, platform: ctx.platform ?? process.platform })).find((f) => !/\.(cmd|bat)$/i.test(f));
+    if (!node) return { ambiguity: { kind: 'batch-shim', detail: file + ' needs Node to run ' + target + ', and none is on PATH' } };
+  }
+  return { executable: node ?? process.execPath, args: [target, ...args] };
+}
+
+export function commandAdapter({ id, commands, versionArgs = ['--version'], versionPattern = /(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)/, parseVersion = null, capabilities = [], timeoutMs = 15_000 }) {
   return defineAdapter({
     id,
     capabilities,
+    commands: [...commands],
+    versionPattern,
     async detect(ctx) {
       const env = ctx.env ?? process.env;
       // Compared as real paths, since a home reached through a link (macOS /var -> /private/var)
@@ -142,19 +171,15 @@ export function commandAdapter({ id, commands, versionArgs = ['--version'], vers
         observation.ambiguities.push({ kind: 'inaccessible', detail: e.code ?? e.message });
         return observation;
       }
-      let executable = route.realPath;
-      let args = versionArgs;
-      if (/\.(cmd|bat)$/i.test(executable)) {
-        const target = await shimTarget(executable).catch(() => null);
-        if (!target) { observation.ambiguities.push({ kind: 'batch-shim', detail: executable }); return observation; }
-        args = [target, ...versionArgs];
-        executable = ctx.nodeExecutable ?? process.execPath;
-      }
+      const launch = await launchCommand(route.realPath, versionArgs, { ...ctx, env });
+      if (launch.ambiguity) { observation.ambiguities.push(launch.ambiguity); return observation; }
+      const { executable, args } = launch;
       const r = await probe(env, (scratchEnv) => run({ executable, args, env: scratchEnv, timeoutMs, cwd: ctx.cwd }));
       observation.executable = r.status === 'satisfied';
       if (!observation.executable) observation.ambiguities.push({ kind: 'not-executable', detail: r.error ?? 'exit ' + r.exit });
-      const m = (r.stdout.text + '\n' + r.stderr.text).match(versionPattern);
-      route.version = observation.executable && m ? m[1] : null;
+      const text = r.stdout.text + '\n' + r.stderr.text;
+      const m = text.match(versionPattern);
+      route.version = !observation.executable ? null : parseVersion ? parseVersion(text) : m ? m[1] : null;
       return observation;
     },
   });

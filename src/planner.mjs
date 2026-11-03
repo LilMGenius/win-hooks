@@ -51,8 +51,10 @@ export function compilePlan({ profileRevision, platform, desired, observed = {},
     parse('action', action);
     const cell = support ? supportCell(support, { adapter: d.adapterId, os: platform.os, arch: platform.arch, operation: d.operation }) : { status: 'unverified' };
     const missing = d.permissions.filter((p) => !approvedPermissions.includes(p)).sort();
-    const requires = ['unsupported', 'not-applicable'].includes(cell.status) ? 'unsupported' : missing.length ? 'consent' : 'none';
-    actions.set(d.id, { local: d, action, requires, permissions: [...d.permissions].sort(), support: cell.status });
+    // A preflight blocker (a missing manager, a copy another installer owns) is planned as a
+    // blocked action, so the person sees why before approving and nothing runs for it.
+    const requires = d.block ? 'blocked' : ['unsupported', 'not-applicable'].includes(cell.status) ? 'unsupported' : missing.length ? 'consent' : 'none';
+    actions.set(d.id, { local: d, action, requires, permissions: [...d.permissions].sort(), support: cell.status, blocked: d.block ?? null });
   }
   // Edges: an explicit after, and every reader of a resource after each writer of it.
   const edges = new Map(items.map((d) => [d.id, new Set()]));
@@ -82,7 +84,7 @@ export function compilePlan({ profileRevision, platform, desired, observed = {},
     platform: { os: platform.os, arch: platform.arch },
     actions: order.map((id) => {
       const a = actions.get(id);
-      return { action: a.action, dependsOn: [...edges.get(id)].map((dep) => actions.get(dep).action.actionId).sort(), requires: a.requires, permissions: a.permissions, support: a.support };
+      return { action: a.action, dependsOn: [...edges.get(id)].map((dep) => actions.get(dep).action.actionId).sort(), requires: a.requires, permissions: a.permissions, support: a.support, ...(a.blocked ? { blocked: { status: a.blocked.status, code: a.blocked.code, reason: a.blocked.reason } } : {}) };
     }),
     preserved: preserved.sort((x, y) => x.resourceKey.localeCompare(y.resourceKey)),
   };

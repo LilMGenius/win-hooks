@@ -81,6 +81,7 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
       const failedDep = e.dependsOn.find((d) => !['satisfied', 'changed'].includes(results.get(d).status));
       if (failedDep) { finish(e, result(e.action, 'failed', 'dependency ' + failedDep + ' did not complete')); return; }
       if (stopped) { finish(e, result(e.action, 'cancelled', 'not started: ' + stopped)); return; }
+      if (e.requires === 'blocked') { finish(e, result(e.action, e.blocked.status, e.blocked.code + ': ' + e.blocked.reason)); return; }
       if (e.requires === 'consent' && !consented) { finish(e, result(e.action, 'needs-consent', 'needs approval for ' + e.permissions.join(', '))); return; }
       if (e.requires === 'unsupported') { finish(e, result(e.action, 'unsupported', 'support cell is ' + e.support)); return; }
       if (conflicts(e) || running.size >= jobs) continue;
