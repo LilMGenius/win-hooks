@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.51.1",
+      "tag": "v0.51.1",
+      "at": "2026-11-04T07:58:37+09:00",
+      "through": "7d6236a368f0dd92b72ee0a9f508e6ecd2323162",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "platform",
+          "subject": "PowerShell probe progress hung agenv under PowerShell 5",
+          "breaking": false,
+          "sha": "7d6236a368f0dd92b72ee0a9f508e6ecd2323162"
+        }
+      ]
+    },
+    {
       "version": "0.51.0",
       "tag": "v0.51.0",
       "at": "2026-11-04T07:51:17+09:00",
