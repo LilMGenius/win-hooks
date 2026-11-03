@@ -2,6 +2,49 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.52.1",
+      "tag": "v0.52.1",
+      "at": "2026-11-04T08:41:01+09:00",
+      "through": "6966595888fffc5b632fd8448a6456e4f8c3ed6e",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "a Windows probe path threw on the Linux runner",
+          "breaking": false,
+          "sha": "6966595888fffc5b632fd8448a6456e4f8c3ed6e"
+        },
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "follow-conflict staged the shared working tree, not a commit",
+          "breaking": false,
+          "sha": "c83bab457e1c4dc04ac2e69606fb11a86f9c6b9c"
+        },
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "a profile's live path could write outside the home",
+          "breaking": false,
+          "sha": "066359327ea45a24372a0e56544d7efebc2074d9"
+        },
+        {
+          "type": "fix",
+          "scope": "lifecycle",
+          "subject": "a failed detection or offer read as absent or unpinnable",
+          "breaking": false,
+          "sha": "53f8169458dd614cacfc0ecda2150ca1402b1f28"
+        },
+        {
+          "type": "fix",
+          "scope": "executor",
+          "subject": "an action past its deadline freed its locks mid-write",
+          "breaking": false,
+          "sha": "70748923ac0eda751245eb56fbc5dd51bf97a0ab"
+        }
+      ]
+    },
+    {
       "version": "0.52.0",
       "tag": "v0.52.0",
       "at": "2026-11-04T08:39:24+09:00",
