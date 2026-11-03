@@ -51,7 +51,7 @@ jobs:
         run: |
           set -u
           rc=0
-          cases="repo-split qa-runner package-boundary schema runtime inventory plan executor recovery save load skill-links cli startup native-probe prerequisites vscode terminals desktop-ui cli-proxy-api opencodex claude-code codex lazycodex grok-build cursor win-hooks gajae-code performance agent-desktop release-candidate profiles follow openclaw contribute channels hermes kiro windows-terminal wsl architecture-evidence aside opencode gemini"
+          cases="repo-split qa-runner package-boundary schema runtime inventory plan executor recovery save load skill-links cli startup native-probe prerequisites vscode terminals desktop-ui cli-proxy-api opencodex claude-code codex lazycodex grok-build cursor win-hooks gajae-code performance agent-desktop release-candidate profiles follow openclaw contribute channels hermes kiro windows-terminal wsl architecture-evidence aside opencode gemini leak-canary"
           if [ "$RUNNER_OS" = Windows ]; then cases="$cases windows-path"; else cases="$cases posix-path"; fi
           for c in $cases; do
             for v in happy failure; do
