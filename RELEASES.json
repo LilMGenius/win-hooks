@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.22.0",
+      "tag": "v0.22.0",
+      "at": "2026-11-04T01:13:58+09:00",
+      "through": "9a140d220543726d2353267f6ef5e4ecf7ac8bb7",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "opencodex",
+          "subject": "provider selection lacked an owned adapter",
+          "breaking": false,
+          "sha": "9a140d220543726d2353267f6ef5e4ecf7ac8bb7"
+        }
+      ]
+    },
+    {
       "version": "0.21.2",
       "tag": "v0.21.2",
       "at": "2026-11-04T01:11:54+09:00",
