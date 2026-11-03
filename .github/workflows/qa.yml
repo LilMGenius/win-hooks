@@ -44,6 +44,7 @@ jobs:
       - name: node --test
         run: node --test "test/**/*.test.mjs"
       - name: scenario cases
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
