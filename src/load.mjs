@@ -7,7 +7,7 @@
 // rollback copy, a file that moved after planning is a conflict, and a second load of the same
 // profile has nothing to do. Credentials are never written unless explicitly included, and the
 // machine's own identity and local state are never touched (arcadia DaedalGames#5).
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { sha256 } from './canonical.mjs';
 import { execute } from './executor.mjs';
@@ -92,7 +92,7 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   return { ...compiled, files };
 }
 
-export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 1, signal, adapters = {}, runId }) {
+export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 1, signal, adapters = {}, runId, actionTimeoutMs }) {
   if (approval !== planned.digest) throw new LoadError('approval-mismatch', 'approval does not name this plan');
   const id = runId ?? 'load-' + planned.digest.slice(0, 12) + '-' + Date.now();
   const filesAdapter = {
@@ -104,6 +104,23 @@ export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 
       return { status: out.status, summary: 'wrote ' + action.inputs.repo, changedResources: out.status === 'changed' ? [key] : [], rollbackCapability: 'reversible' };
     },
   };
-  const run = await execute({ plan: planned.plan, adapters: { ...adapters, files: filesAdapter }, jobs, lockRoot: path.join(stateRoot, 'locks'), signal, consented: true });
+  const run = await execute({ plan: planned.plan, adapters: { ...adapters, files: filesAdapter }, jobs, lockRoot: path.join(stateRoot, 'locks'), signal, consented: true, ...(actionTimeoutMs ? { actionTimeoutMs } : {}), onEvent: runLog(stateRoot, id) });
   return { ...run, runId: id };
+}
+
+// One JSON line per action start and end, in a file per Seoul day under <state root>/logs, so a load
+// that stops or stalls names the step it was on and how long each step took. It carries ids,
+// adapters, operations, statuses and durations only, never file contents or settings values.
+function runLog(stateRoot, runId) {
+  const dir = path.join(stateRoot, 'logs');
+  return (e) => {
+    const day = new Date(e.at + 9 * 3600_000).toISOString().slice(0, 10);
+    try {
+      mkdirSync(dir, { recursive: true });
+      appendFileSync(path.join(dir, 'load-' + day + '.jsonl'), JSON.stringify({ runId, ...e, at: new Date(e.at).toISOString() }) + '\n');
+    } catch {
+      // A log that cannot be written never stops the load it describes; the journal and the
+      // results still carry every change.
+    }
+  };
 }

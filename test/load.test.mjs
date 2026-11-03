@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { applyLoad, planLoad, LoadError } from '../src/load.mjs';
@@ -61,6 +61,18 @@ test('a first load changes only the declared resources that differ', async (t) =
   assert.equal(second.plan.actions.length, 0);
   const again = await applyLoad({ planned: second, approval: second.digest, stateRoot: w.stateRoot, journal: w.journal });
   assert.deepEqual([again.results.length, again.exitCode], [0, 0]);
+});
+
+test('a load logs each action start and end with its duration under the state root', async (t) => {
+  const w = world(t);
+  const planned = plan(w);
+  const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
+  const dir = path.join(w.stateRoot, 'logs');
+  const [file] = readdirSync(dir);
+  assert.match(file, /^load-\d{4}-\d{2}-\d{2}\.jsonl$/);
+  const lines = readFileSync(path.join(dir, file), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(lines.filter((l) => l.type === 'end').map((l) => [l.runId, l.adapterId, l.status, typeof l.durationMs]), r.results.map(() => [r.runId, 'files', 'changed', 'number']));
+  assert.equal(lines.filter((l) => l.type === 'start').length, r.results.length);
 });
 
 test('drift after the plan is a conflict and the drifted file is kept', async (t) => {

@@ -6,12 +6,17 @@
 // Cancellation or a lost lock stops scheduling: what was running finishes, nothing new starts.
 // A failed action fails its dependents and leaves independent actions to complete. Retrying a
 // write needs the adapter to declare that operation idempotent; otherwise it runs once.
+// Every action runs against a deadline: an apply that has not settled by then is reported failed
+// with its adapter and operation named, its locks are released and the run goes on, so one step
+// that never returns cannot hold a load open (measured 2026-11-03: a load on the clean Windows
+// guest sat 75 minutes with no child, no socket and no journal growth after its 34th action).
 import PQueue from 'p-queue';
 import { digest } from './canonical.mjs';
 import { acquire } from './locks.mjs';
 import { exitCodeFor, parse } from './schema.mjs';
 
 const blank = { installed: null, executable: null, reachable: null, authenticated: null, inferenceVerified: null };
+const span = (ms) => (ms < 60_000 ? ms / 1000 + ' s' : Math.round(ms / 60_000) + ' min');
 
 function result(action, status, summary, extra = {}) {
   return parse('result', {
@@ -28,12 +33,14 @@ function result(action, status, summary, extra = {}) {
 
 // consented means the person approved this exact plan, permissions included, so its consent
 // actions run; without it they report needs-consent.
-export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxRetries = 2, consented = false, onEvent = () => {} }) {
+export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxRetries = 2, consented = false, actionTimeoutMs = 30 * 60_000, onEvent = () => {} }) {
   if (!Number.isInteger(jobs) || jobs < 1 || jobs > 16) throw new Error('jobs must be an integer from 1 to 16');
+  if (!Number.isInteger(actionTimeoutMs) || actionTimeoutMs <= 0) throw new Error('actionTimeoutMs must be a positive integer');
   const entries = plan.actions.map((e) => ({ ...e, id: e.action.actionId }));
   const byId = new Map(entries.map((e) => [e.id, e]));
   const results = new Map();
   const running = new Set();
+  const startedAt = new Map();
   let stopped = null;
   const queue = new PQueue({ concurrency: jobs });
   const conflicts = (e) => [...running].some((r) => byId.get(r).action.resourceKeys.some((k) => e.action.resourceKeys.includes(k)));
@@ -44,8 +51,21 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
   const finish = (e, r) => {
     results.set(e.id, r);
     running.delete(e.id);
-    onEvent({ type: 'end', actionId: e.id, status: r.status, at: Date.now() });
+    const at = Date.now();
+    onEvent({ type: 'end', actionId: e.id, adapterId: e.action.adapterId, operation: e.action.operation, status: r.status, durationMs: startedAt.has(e.id) ? at - startedAt.get(e.id) : 0, at });
     schedule();
+  };
+
+  // The apply raced against the action's deadline; the abort tells an adapter that honors its
+  // signal to stop, and the rejection ends the wait for one that does not.
+  const applyWithin = async (adapter, e) => {
+    const ac = new AbortController();
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => { ac.abort(); reject(Object.assign(new Error(e.action.adapterId + ' ' + e.action.operation + ' did not finish within ' + span(actionTimeoutMs)), { code: 'deadline' })); }, actionTimeoutMs);
+    });
+    try { return await Promise.race([adapter.apply(e.action, { signal: signal ? AbortSignal.any([signal, ac.signal]) : ac.signal }), deadline]); }
+    finally { clearTimeout(timer); }
   };
 
   const runOne = async (e) => {
@@ -56,11 +76,12 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
       release = await acquire(e.action.resourceKeys, { lockRoot, onCompromised: (err) => { stopped ??= 'lock lost on ' + err.resourceKey; onEvent({ type: 'lock-lost', actionId: e.id, at: Date.now() }); } });
       const state = await adapter.observe(e.action.resourceKeys);
       if (digest(state) !== e.action.expectedStateDigest) return finish(e, result(e.action, 'conflict', 'state of ' + e.action.resourceKeys.join(', ') + ' changed after the plan was made'));
-      onEvent({ type: 'start', actionId: e.id, at: Date.now() });
+      startedAt.set(e.id, Date.now());
+      onEvent({ type: 'start', actionId: e.id, adapterId: e.action.adapterId, operation: e.action.operation, at: startedAt.get(e.id) });
       const retryable = adapter.idempotent?.[e.action.operation] === true;
       for (let attempt = 0; ; attempt++) {
         try {
-          const out = await adapter.apply(e.action, { signal });
+          const out = await applyWithin(adapter, e);
           return finish(e, result(e.action, out.status ?? 'changed', out.summary ?? e.action.operation + ' done', out));
         } catch (err) {
           if (err.transient && retryable && attempt < maxRetries && !signal?.aborted && !stopped) continue;
@@ -87,6 +108,13 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
       if (conflicts(e) || running.size >= jobs) continue;
       running.add(e.id);
       queue.add(() => runOne(e));
+    }
+    // Nothing running and actions left means each waits on an action that will never finish (an id
+    // no action in the plan provides, or a cycle); they fail here instead of holding the run open.
+    if (running.size === 0 && results.size < entries.length) {
+      const e = entries.find((x) => !results.has(x.id));
+      const d = e.dependsOn.find((x) => !results.has(x));
+      return finish(e, result(e.action, 'failed', 'never started: it depends on ' + String(d).slice(0, 12) + (byId.has(d) ? ', which never finished' : ', which no action in this plan provides')));
     }
     if (results.size === entries.length) settle();
   }

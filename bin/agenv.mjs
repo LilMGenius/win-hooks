@@ -82,6 +82,7 @@ export async function main(argv, env = process.env) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { exitCode, text } = await main(process.argv.slice(2));
-  (exitCode === EXIT.invalidInput ? process.stderr : process.stdout).write(text + '\n');
-  process.exitCode = exitCode;
+  // The process ends once its answer is written: a step that outlived its deadline may still hold a
+  // handle, and it must not keep a finished command running.
+  (exitCode === EXIT.invalidInput ? process.stderr : process.stdout).write(text + '\n', () => process.exit(exitCode));
 }

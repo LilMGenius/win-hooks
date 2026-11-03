@@ -48,6 +48,25 @@ function entry(name, keys, { dependsOn = [], requires = 'none', state } = {}) {
 }
 const overlap = (a, b) => a.start < b.end && b.start < a.end;
 
+test('an action whose apply never settles ends at its deadline and the run still finishes', { timeout: 15_000 }, async (t) => {
+  const dir = tmp(t, 'deadline');
+  const files = fileAdapter(dir, { delay: 10 });
+  const stuck = { idempotent: {}, async observe(keys) { return Object.fromEntries(keys.map((k) => [k, null])); }, apply: () => new Promise(() => {}) };
+  const hung = { ...entry('hung', ['pkg:hung']), action: { ...entry('hung', ['pkg:hung']).action, adapterId: 'stuck', operation: 'install' } };
+  const events = [];
+  const r = await execute({ plan: { actions: [hung, entry('after', ['file:after'])] }, adapters: { files, stuck }, jobs: 1, lockRoot: path.join(dir, 'locks'), actionTimeoutMs: 300, onEvent: (e) => events.push(e) });
+  assert.deepEqual(r.results.map((x) => x.status), ['failed', 'changed']);
+  assert.match(r.results[0].evidence[0].summary, /deadline: stuck install did not finish within/);
+  assert.ok(events.some((e) => e.type === 'start' && e.adapterId === 'stuck' && e.operation === 'install'), 'events name the action that started');
+});
+
+test('an action waiting on a dependency no action provides fails instead of waiting forever', { timeout: 15_000 }, async (t) => {
+  const dir = tmp(t, 'orphan');
+  const r = await execute({ plan: { actions: [entry('a', ['file:a']), entry('b', ['file:b'], { dependsOn: ['0'.repeat(64)] })] }, adapters: { files: fileAdapter(dir, { delay: 10 }) }, jobs: 1, lockRoot: path.join(dir, 'locks') });
+  assert.deepEqual(r.results.map((x) => x.status), ['changed', 'failed']);
+  assert.match(r.results[1].evidence[0].summary, /never started: it depends on 0{12}/);
+});
+
 test('independent actions overlap and actions sharing a resource never do', async (t) => {
   const dir = tmp(t, 'overlap');
   const adapter = fileAdapter(dir);
