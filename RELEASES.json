@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.19.0",
+      "tag": "v0.19.0",
+      "at": "2026-11-04T00:47:47+09:00",
+      "through": "ddf3c8d7d68351ec59ebf2ccb5566a86bf2e3d04",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "ui",
+          "subject": "environment actions required terminal knowledge",
+          "breaking": false,
+          "sha": "ddf3c8d7d68351ec59ebf2ccb5566a86bf2e3d04"
+        }
+      ]
+    },
+    {
       "version": "0.18.1",
       "tag": "v0.18.1",
       "at": "2026-11-04T00:43:45+09:00",
