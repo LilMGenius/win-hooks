@@ -183,7 +183,10 @@ test('version strings: pins match at component boundaries and each manager is re
 test('a folder inside the temp directory is never written to the real PATH', async () => {
   const { runSteps } = await import('../src/lifecycle.mjs');
   const dir = path.join(os.tmpdir(), 'agenv-path-guard', 'bin');
-  await assert.rejects(runSteps([{ pathAdd: dir }], { env: process.env, platform: process.platform, home: os.homedir() }), (e) => e.code === 'temp-path');
+  const writes = [];
+  const windowsPath = { readPath: () => ({ user: { value: '' } }), writePath: (...a) => writes.push(a), planPath: ({ current, entries }) => ({ changed: true, value: [...entries, current].join(';') }) };
+  await assert.rejects(runSteps([{ pathAdd: dir }], { env: process.env, platform: 'win32', home: os.homedir(), windowsPath }), (e) => e.code === 'temp-path');
+  assert.deepEqual(writes, []);
 });
 
 
@@ -199,3 +202,15 @@ test('npm 11 npm.cmd, which names its script in a variable, starts that script u
   assert.deepEqual([l.executable, l.args], [path.join(dir, 'node.exe'), [path.join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js'), '--version']]);
 });
 
+// Safe while red: the registry is a stub that records writes, so a missing guard fails the test
+// without touching this user's PATH.
+test('a Windows run acting on another home never writes the user PATH', async (t) => {
+  const { runSteps } = await import('../src/lifecycle.mjs');
+  const home = mkdtempSync(path.join(os.tmpdir(), 'agenv-foreign-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const writes = [];
+  const windowsPath = { readPath: () => ({ user: { value: '' } }), writePath: (...a) => writes.push(a), planPath: ({ current, entries }) => ({ changed: true, value: [...entries, current].join(';') }) };
+  const dir = path.join(path.parse(os.homedir()).root, 'agenv-never-on-path', 'bin');
+  await assert.rejects(runSteps([{ pathAdd: dir }], { env: process.env, platform: 'win32', home, windowsPath }), (e) => e.code === 'foreign-home');
+  assert.deepEqual(writes, []);
+});

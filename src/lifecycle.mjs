@@ -232,7 +232,12 @@ async function addToPath(dir, ctx) {
   const at = path.resolve(dir).toLowerCase();
   if (at === tmp || at.startsWith(tmp + path.sep) || at.startsWith(os.tmpdir().toLowerCase() + path.sep)) throw new LifecycleError('temp-path', 'refusing to put ' + dir + ' on PATH: it is inside the temp directory');
   if (ctx.platform === 'win32') {
-    const { planPath, readPath, writePath } = await import('./platform/windows-path.mjs');
+    // The Windows user PATH is one registry value for the user this process runs as, so a run
+    // acting on another home (a test's disposable home) never writes it.
+    const { realpathSync } = await import('node:fs');
+    const real = (p) => { try { return realpathSync.native(p).toLowerCase(); } catch { return path.resolve(p).toLowerCase(); } };
+    if (ctx.home && real(ctx.home) !== real(os.homedir())) throw new LifecycleError('foreign-home', 'refusing to change the user PATH for a run acting on another home: ' + ctx.home);
+    const { planPath, readPath, writePath } = ctx.windowsPath ?? (await import('./platform/windows-path.mjs'));
     const p = planPath({ current: readPath().user.value, entries: [dir] });
     if (p.changed) writePath('User', p.value);
     return { changed: p.changed };
