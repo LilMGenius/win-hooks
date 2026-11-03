@@ -112,7 +112,7 @@ async function repairApply(ctx, inputs, { runSteps }) {
 }
 
 const ALL = ['windows', 'macos', 'linux'];
-const pinnedRoute = route({ os: ALL, manager: 'codex', managerHint: 'LazyCodex runs inside Codex; select the codex adapter first', requires: ['codex'], permissions: ['network', 'write-home'], installRoot: 'CODEX_HOME/plugins/cache/sisyphuslabs', integrity: 'Codex fetches the marketplace at the pinned Git tag', source: SOURCES.readme, plan: () => [], apply: installApply, verify: (d, { version }) => d.installed === true && d.marketplace?.ref === 'v' + version && d.versions.includes(version) });
+const pinnedRoute = route({ os: ALL, manager: 'codex', managerHint: 'LazyCodex runs inside Codex; select the codex adapter first', managerFrom: 'codex', requires: ['codex'], permissions: ['network', 'write-home'], installRoot: 'CODEX_HOME/plugins/cache/sisyphuslabs', integrity: 'Codex fetches the marketplace at the pinned Git tag', source: SOURCES.readme, plan: () => [], apply: installApply, verify: (d, { version }) => d.installed === true && d.marketplace?.ref === 'v' + version && d.versions.includes(version) });
 
 export const adapters = [
   lifecycleAdapter({
@@ -129,7 +129,7 @@ export const adapters = [
       repair: route({ os: ALL, source: SOURCES.readme, permissions: ['write-home'], plan: () => [], apply: repairApply, verify: (d) => d.shims.every((s) => !s.dangling), idempotent: true }),
       auth: notApplicable('LazyCodex uses the sign-in of the Codex it augments, which the codex adapter reports', SOURCES.docs),
       service: unsupported('LazyCodex runs inside Codex sessions and ships no background service', SOURCES.readme),
-      uninstall: route({ os: ALL, manager: 'codex', requires: ['codex'], permissions: ['write-home'], source: SOURCES.readme, plan: () => [codex('plugin', 'remove', PLUGIN), codex('plugin', 'marketplace', 'remove', MARKETPLACE)], verify: (d) => d.installed === false && d.marketplace === null }),
+      uninstall: route({ os: ALL, manager: 'codex', managerFrom: 'codex', requires: ['codex'], permissions: ['write-home'], source: SOURCES.readme, plan: () => [codex('plugin', 'remove', PLUGIN), codex('plugin', 'marketplace', 'remove', MARKETPLACE)], verify: (d) => d.installed === false && d.marketplace === null }),
     },
   }),
 ];

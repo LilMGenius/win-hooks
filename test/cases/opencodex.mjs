@@ -40,7 +40,8 @@ async function install(ctx) {
   // A fresh launch here is the prefix itself: tier F never edits the host's login PATH. A shim the
   // launcher cannot read is reported with its first lines, so the receipt shows which shim form it was.
   const { readFileSync: read } = await import("node:fs")
-  const lctx = { platform: process.platform, home: ctx.home, env, freshLaunch: async (command) => {
+  const { whichAll } = await mod("src/adapters.mjs")
+  const lctx = { platform: process.platform, home: ctx.home, env, freshWhich: async (command) => (await whichAll(command, { env, platform: process.platform }))[0] ?? null, freshLaunch: async (command) => {
     const shim = path.join(bin, command + (win ? ".cmd" : ""))
     try {
       const r = await L.runArgv([shim, "--version"], { platform: process.platform, env })

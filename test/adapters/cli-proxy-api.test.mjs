@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import path from "node:path"
 import { test } from "node:test"
-import { adapter, assetName, classifyPort, configPort, launcherText, parseChecksums, parseListener } from "../../adapters/cli-proxy-api/adapter.mjs"
+import { adapter, assetName, classifyPort, configPort, launcherText, parseChecksums, parseListener, resolveInputs } from "../../adapters/cli-proxy-api/adapter.mjs"
 import { planOperation } from "../../src/lifecycle.mjs"
 
 const root = path.resolve("/agenv-owned/cli-proxy-api")
@@ -24,9 +24,20 @@ test("install plans a verified download extracted into its own version directory
   assert.match(plan.steps.find((s) => s.write?.path.endsWith("app")).write.text, /^"\$\(dirname "\$0"\)\/cli-proxy-api" -config '.*config\.yaml'$/m)
 })
 
-test("install without a digest or outside an owned root is refused before anything runs", () => {
+test("a profile that pins only a version resolves the asset and digest from that release's checksums.txt", async () => {
+  const sums = "96bdc1ec195adc23baae6eb0413a9dce2fdccf03c0d3fd290e91aa8812e2a70d  CLIProxyAPI_8.0.53_linux_amd64.tar.gz\n"
+  const fetchImpl = async (url) => ({ ok: url.endsWith("/v8.0.53/checksums.txt"), status: url.endsWith("/v8.0.53/checksums.txt") ? 200 : 404, text: async () => sums })
+  const ctx = { platform: "linux", arch: "x64", home: path.resolve("/srv/agenv-test"), env: { CLI_PROXY_API_HOME: path.resolve("/srv/agenv-test/cpa") }, fetchImpl }
+  const full = await resolveInputs(ctx, { version: "8.0.53" })
+  assert.equal(full.download.sha256, release.download.sha256)
+  assert.equal(full.config, path.join(path.resolve("/srv/agenv-test/cpa"), "config.yaml"))
+  await assert.rejects(resolveInputs(ctx, { version: "8.0.52" }), /checksums\.txt answered 404/)
+  // A version alone plans no steps: the release must be read before anything is written.
+  assert.deepEqual(planOperation(adapter, "install", { platform: "linux", home: ctx.home }, { version: "8.0.53" }).steps, [])
+})
+
+test("a write planned outside the owned root is refused before anything runs", () => {
   assert.throws(() => planOperation(adapter, "install", { platform: "linux", installRoot: root }, { ...release, download: { ...release.download, sha256: undefined } }), /digest/)
-  assert.throws(() => planOperation(adapter, "install", { platform: "linux" }, release), /installRoot/)
 })
 
 test("authentication, configuration and the macOS startup entry are explicit, not guessed", () => {

@@ -10,5 +10,7 @@ export function npmRoute({ pkg, verb, source, oses = ['windows', 'macos', 'linux
   const plan = verb === 'uninstall'
     ? () => [{ run: ['npm', 'uninstall', '-g', pkg] }]
     : (ctx, { version }) => [{ run: ['npm', 'install', '-g', pkg + '@' + version] }];
-  return route({ os: oses, manager: 'npm', managerHint: NPM_HINT, owner: 'npm', pin: 'exact', requires, permissions, installRoot: 'the npm global prefix, for this user', integrity: 'npm checks each tarball against the registry integrity hash', source, plan, ...extra });
+  // npm arrives with the node prerequisite, so a machine without it yet is not blocked at planning.
+  const managerFrom = requires.includes('node') ? 'node' : null;
+  return route({ os: oses, manager: 'npm', managerHint: NPM_HINT, managerFrom, owner: 'npm', pin: 'exact', requires, permissions, installRoot: 'the npm global prefix, for this user', integrity: 'npm checks each tarball against the registry integrity hash', source, plan, ...extra });
 }

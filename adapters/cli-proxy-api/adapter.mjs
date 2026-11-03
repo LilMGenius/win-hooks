@@ -64,7 +64,17 @@ export async function resolveRelease({ platform, arch, tag = null, fetchImpl = f
 
 const exeName = (platform) => (platform === 'win32' ? 'cli-proxy-api.exe' : 'cli-proxy-api');
 const tarPath = (platform) => (platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar');
-export const layoutFor = (ctx) => layout({ root: ctx.installRoot, name: NAME, platform: ctx.platform });
+// The owned root a caller names, else the agenv tools folder in the home, so a profile that pins
+// only a version (load passes no installRoot) still has one place for versions, pointer and shim.
+export const rootOf = (ctx) => ctx.installRoot ?? (ctx.home ? path.join(ctx.home, '.local', 'share', 'agenv', 'tools', ID) : null);
+export const layoutFor = (ctx) => layout({ root: rootOf(ctx), name: NAME, platform: ctx.platform });
+
+// The selected config when the caller names none: the file the profile restores under
+// CLI_PROXY_API_HOME, else the default home the binary itself reads.
+export function defaultConfig(ctx) {
+  const env = ctx.env ?? process.env;
+  return env.CLI_PROXY_API_HOME ? path.join(env.CLI_PROXY_API_HOME, 'config.yaml') : path.join(ctx.home, '.cli-proxy-api', 'config.yaml');
+}
 
 // The launcher a version directory carries. It starts the binary as a child rather than exec'ing
 // it, so the owner flag the shim passes stays on the parent's command line and stop can find the tree.
@@ -102,11 +112,11 @@ export function readPointer(ctx) {
 export async function detect(ctx) {
   const obs = { id: ID, installed: false, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [], owned: null };
   for (const p of await whichAll('cli-proxy-api', { env: ctx.env ?? process.env, platform: ctx.platform })) obs.candidates.push({ path: p, owned: false });
-  if (ctx.installRoot) {
+  if (rootOf(ctx)) {
     const l = layoutFor(ctx);
     const pointer = readPointer(ctx);
     const versions = ownedVersions(ctx);
-    obs.owned = { root: ctx.installRoot, pointer, versions, shim: existsSync(l.shim) };
+    obs.owned = { root: rootOf(ctx), pointer, versions, shim: existsSync(l.shim) };
     if (pointer && !versions.some((v) => v.version === pointer && v.executable)) obs.ambiguities.push({ kind: 'stale-pointer', detail: pointer });
     const current = versions.find((v) => v.version === pointer && v.executable);
     if (current) {
@@ -129,12 +139,13 @@ export async function detect(ctx) {
 }
 
 function installSteps(ctx, inputs) {
-  if (!ctx.installRoot) throw new Error('cli-proxy-api installs into an owned root; ctx.installRoot is required');
+  const root = rootOf(ctx);
+  if (!root) throw new Error('cli-proxy-api installs into an owned root; ctx.installRoot or ctx.home is required');
   if (!inputs.version || !inputs.download?.sha256) throw new Error('cli-proxy-api install needs a resolved version and digest');
   if (!inputs.config || !path.isAbsolute(inputs.config)) throw new Error('cli-proxy-api needs the absolute path of the selected config');
   const l = layoutFor(ctx);
   const dir = path.join(l.versionsDir, inputs.version);
-  const archive = path.join(ctx.installRoot, 'downloads', inputs.download.file);
+  const archive = path.join(root, 'downloads', inputs.download.file);
   return [
     { fetch: { url: inputs.download.url, sha256: inputs.download.sha256, to: archive } },
     { mkdir: { path: dir } },
@@ -264,6 +275,7 @@ async function serviceApply(ctx, inputs, { runSteps }) {
 
 async function updateApply(ctx, inputs, { runSteps }) {
   const l = layoutFor(ctx);
+  inputs = await resolveInputs(ctx, inputs);
   const records = await runSteps(installSteps(ctx, inputs), ctx);
   // A running owned session keeps the version it started with until it is restarted through the
   // stable entry; only owned processes are stopped, an external one is reported.
@@ -294,7 +306,7 @@ async function uninstallApply(ctx, inputs, { runSteps }) {
   const l = layoutFor(ctx);
   // Only what this adapter put in its root goes: version directories, pointer, shim, definition.
   // The selected config and the auth directory are the person's and are never touched.
-  const records = [...stop.records, ...(await runSteps([l.versionsDir, l.shim, l.definitionFile, path.join(ctx.installRoot, 'downloads')].map((p) => ({ remove: { path: p } })), ctx))];
+  const records = [...stop.records, ...(await runSteps([l.versionsDir, l.shim, l.definitionFile, path.join(rootOf(ctx), 'downloads')].map((p) => ({ remove: { path: p } })), ctx))];
   return { status: 'changed', records };
 }
 
@@ -307,8 +319,8 @@ export const adapter = lifecycleAdapter({
   sources: Object.values(SOURCES),
   detect,
   operations: {
-    install: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home', 'network'], plan: installSteps, verify: (d, i) => d.executable === true && d.route?.version === i.version }),
-    update: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home', 'network'], plan: installSteps, apply: updateApply, verify: (d, i) => d.executable === true && d.route?.version === i.version }),
+    install: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home', 'network'], plan: planInstall, apply: installApply, verify: (d, i) => d.executable === true && d.route?.version === i.version }),
+    update: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home', 'network'], plan: planInstall, apply: updateApply, verify: (d, i) => d.executable === true && d.route?.version === i.version }),
     repair: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home'], plan: () => [], apply: repairApply, verify: (d) => d.executable === true, idempotent: true }),
     configure: notApplicable('the selected config.yaml is profile data that load restores; every launcher passes it with -config', SOURCES.configExample),
     auth: userAuth({ instruction: 'sign in to each provider yourself with cli-proxy-api -<provider>-login (for example -codex-login); credentials stay in the configured auth-dir and are never copied by agenv', source: SOURCES.readme }),
@@ -318,3 +330,21 @@ export const adapter = lifecycleAdapter({
 });
 
 export const adapters = [adapter];
+// A profile pins only { id, version }: the asset and its digest come from that release's own
+// checksums.txt, read before anything is written, and the config defaults to the profile's file.
+export async function resolveInputs(ctx, inputs) {
+  let out = { ...inputs };
+  if (!out.download) out = { ...out, ...(await resolveRelease({ platform: ctx.platform, arch: ctx.arch ?? process.arch, tag: 'v' + String(out.version).replace(/^v/, ''), fetchImpl: ctx.fetchImpl })) };
+  if (!out.config) out.config = defaultConfig(ctx);
+  return out;
+}
+
+async function installApply(ctx, inputs, { runSteps }) {
+  const full = await resolveInputs(ctx, inputs);
+  return { records: await runSteps(installSteps(ctx, full), ctx) };
+}
+
+// Planning stays pure: with a resolved download and an owned root the steps are listed; otherwise
+// apply resolves them, since the release must be read first.
+function planInstall(ctx, inputs) { return inputs.download && inputs.config && ctx.installRoot ? installSteps(ctx, inputs) : []; }
+

@@ -30,7 +30,10 @@ async function setup(ctx, { withCodex }) {
     const npmCli = path.join(path.dirname(process.execPath), win ? "" : "../lib", "node_modules", "npm", "bin", "npm-cli.js")
     await ctx.run(process.execPath, [npmCli, "install", "-g", "@openai/codex@" + CODEX], { env, timeoutMs: 300_000 })
   }
-  return { env, lctx: { platform: process.platform, home: ctx.home, env } }
+  // freshWhich: a command missing from this PATH is looked up on the PATH a new terminal would get,
+  // which on a developer machine is the person's own tools; tier F answers from this PATH only.
+  const { whichAll: which } = await mod("src/adapters.mjs")
+  return { env, lctx: { platform: process.platform, home: ctx.home, env, freshWhich: async (command) => (await which(command, { env, platform: process.platform }))[0] ?? null } }
 }
 
 function shim(env, version) {
@@ -76,9 +79,12 @@ export async function failure(ctx) {
   const L = await mod("src/lifecycle.mjs")
   const { builtinRegistry } = await mod("src/inventory.mjs")
   const a = adapters[0]
+  // Codex arrives with the codex prerequisite (managerFrom), so planning does not block; run on its
+  // own without Codex, the install stops at the first codex step and names it.
   const pf = await L.preflight(a, "install", lctx, { version: "5.1.59" }, await a.detect(lctx))
-  ctx.check("blocked-before-running", pf.status === "blocked" && pf.blocked.code === "missing-manager" && /codex/.test(pf.blocked.reason), pf.blocked)
+  ctx.check("planned-with-codex-to-come", pf.status === "planned" && pf.requires.includes("codex"), pf.blocked ?? null)
   const out = await L.applyOperation(a, "install", lctx, { version: "5.1.59" })
+  ctx.check("missing-codex-named", out.status === "failed" && /codex/.test(out.summary), out)
   ctx.check("installed-pinned-ref", out.status === "changed", out)
   const entries = await L.planTools({ registry: await builtinRegistry(), profile: { tools: [{ id: "lazycodex", version: "5.1.59" }] }, inventory: null, ctx: lctx })
   ctx.check("plan-adds-codex-first", entries.some((e) => e.id === "codex") && entries.find((e) => e.id === "lazycodex")?.after.includes("codex"), entries.map((e) => [e.id, e.operation, e.after]))
