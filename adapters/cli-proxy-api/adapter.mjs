@@ -307,13 +307,13 @@ export const adapter = lifecycleAdapter({
   sources: Object.values(SOURCES),
   detect,
   operations: {
-    install: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-owned-root', 'network'], plan: installSteps, verify: (d, i) => d.executable === true && d.route?.version === i.version }),
-    update: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-owned-root', 'network'], plan: installSteps, apply: updateApply, verify: (d, i) => d.executable === true && d.route?.version === i.version }),
-    repair: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-owned-root'], plan: () => [], apply: repairApply, verify: (d) => d.executable === true, idempotent: true }),
+    install: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home', 'network'], plan: installSteps, verify: (d, i) => d.executable === true && d.route?.version === i.version }),
+    update: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home', 'network'], plan: installSteps, apply: updateApply, verify: (d, i) => d.executable === true && d.route?.version === i.version }),
+    repair: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home'], plan: () => [], apply: repairApply, verify: (d) => d.executable === true, idempotent: true }),
     configure: notApplicable('the selected config.yaml is profile data that load restores; every launcher passes it with -config', SOURCES.configExample),
     auth: userAuth({ instruction: 'sign in to each provider yourself with cli-proxy-api -<provider>-login (for example -codex-login); credentials stay in the configured auth-dir and are never copied by agenv', source: SOURCES.readme }),
-    service: route({ os: ['windows', 'linux'], source: SOURCES.quickStart, absentReason: 'agenv registers its stable entry through Task Scheduler and systemd user units only; src/platform/startup.mjs has no launchd commands yet', permissions: ['register-startup-entry'], plan: () => [], apply: serviceApply, verify: () => true }),
-    uninstall: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-owned-root', 'register-startup-entry'], plan: () => [], apply: uninstallApply, verify: (d) => (d.owned?.versions.length ?? 0) === 0 }),
+    service: route({ os: ['windows', 'linux'], source: SOURCES.quickStart, absentReason: 'agenv registers its stable entry through Task Scheduler and systemd user units only; src/platform/startup.mjs has no launchd commands yet', permissions: ['service'], plan: () => [], apply: serviceApply, verify: () => true }),
+    uninstall: route({ os: ownedPlatforms, source: SOURCES.releases, permissions: ['write-home', 'service'], plan: () => [], apply: uninstallApply, verify: (d) => (d.owned?.versions.length ?? 0) === 0 }),
   },
 });
 

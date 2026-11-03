@@ -13,6 +13,16 @@ import { declaredCells } from "../../src/lifecycle.mjs"
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 const has = (d, f) => existsSync(path.join(ROOT, "adapters", d, f))
 const folders = readdirSync(path.join(ROOT, "adapters"), { withFileTypes: true }).filter((d) => d.isDirectory() && has(d.name, "adapter.mjs") && has(d.name, "support.json")).map((d) => d.name)
+// The permission names a plan may carry, read from the schema compilePlan validates against.
+const planSchema = JSON.parse(readFileSync(path.join(ROOT, "schemas", "plan.schema.json"), "utf8"))
+const PERMISSIONS = (function find(node) {
+  if (!node || typeof node !== "object") return null
+  if (node.permissions?.items?.enum) return node.permissions.items.enum
+  for (const v of Object.values(node)) { const hit = find(v); if (hit) return hit }
+  return null
+})(planSchema)
+
+test("the plan schema names its permissions", () => assert.ok(Array.isArray(PERMISSIONS) && PERMISSIONS.includes("network")))
 
 for (const folder of folders) {
   test(folder + ": cells are its own, sourced, agree with its declarations and name their evidence", async () => {
@@ -22,6 +32,7 @@ for (const folder of folders) {
     const ids = new Set(mod.adapters.map((a) => a.id))
     for (const a of mod.adapters) {
       for (const d of Object.values(a.operations).flat()) assert.match(d.source ?? "", /^https:\/\//, a.id + " has an operation without an https source")
+      for (const d of Object.values(a.operations).flat()) for (const p of d.permissions ?? []) assert.ok(PERMISSIONS.includes(p), a.id + " asks for permission " + p + ", which plan.schema.json does not allow")
       const closed = (s) => ["unsupported", "not-applicable"].includes(s)
       for (const want of declaredCells(a)) {
         const got = supportCell(support, { adapter: a.id, os: want.os, arch: "x64", operation: want.operation })
