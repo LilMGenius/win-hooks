@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.27.3",
+      "tag": "v0.27.3",
+      "at": "2026-11-04T01:38:19+09:00",
+      "through": "5a79f0a542491122922be28e6ecc6b81bde49d04",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "shim script paths kept backslashes off Windows",
+          "breaking": false,
+          "sha": "5a79f0a542491122922be28e6ecc6b81bde49d04"
+        }
+      ]
+    },
+    {
       "version": "0.27.2",
       "tag": "v0.27.2",
       "at": "2026-11-04T01:31:55+09:00",
