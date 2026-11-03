@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.29.1",
+      "tag": "v0.29.1",
+      "at": "2026-11-04T02:13:16+09:00",
+      "through": "97bc2ffdf7b90a9f7e1a07910208e03ab2a8c266",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "its install check started a heal on every host",
+          "breaking": false,
+          "sha": "97bc2ffdf7b90a9f7e1a07910208e03ab2a8c266"
+        }
+      ]
+    },
+    {
       "version": "0.29.0",
       "tag": "v0.29.0",
       "at": "2026-11-04T02:12:57+09:00",
