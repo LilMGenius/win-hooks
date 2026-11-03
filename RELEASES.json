@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.35.1",
+      "tag": "v0.35.1",
+      "at": "2026-11-04T02:45:14+09:00",
+      "through": "fd2dd01fb1e74145d78ffaf7b69ae8dd32b8dd21",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "ui",
+          "subject": "ignoring dist/ dropped the window's built page from HEAD",
+          "breaking": false,
+          "sha": "fd2dd01fb1e74145d78ffaf7b69ae8dd32b8dd21"
+        }
+      ]
+    },
+    {
       "version": "0.35.0",
       "tag": "v0.35.0",
       "at": "2026-11-04T02:44:36+09:00",
