@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "$comment": "The settings files each adapter owns, which a profile captures with agenv save and writes back with agenv load. A path here is a profile file only for a tool the profile selects. secret: true files are credentials: they are left out unless the person includes secrets and confirms, and are represented as a sign-in to repeat on the target machine. rewritePaths turns the home path into a portable token. Every entry is optional: a tool can run without its settings file, and save then records nothing for it.",
+  "adapters": {
+    "codex": {
+      "files": [
+        {
+          "repo": "configs/codex/config.toml",
+          "live": "{HOME}/.codex/config.toml",
+          "rewritePaths": true,
+          "optional": true
+        },
+        {
+          "repo": "configs/codex/lsp-client.json",
+          "live": "{HOME}/.codex/lsp-client.json",
+          "rewritePaths": true,
+          "optional": true
+        }
+      ],
+      "dirs": [
+        {
+          "repo": "configs/codex/agents",
+          "live": "{HOME}/.codex/agents",
+          "optional": true
+        },
+        {
+          "repo": "configs/codex/rules",
+          "live": "{HOME}/.codex/rules",
+          "optional": true
+        },
+        {
+          "repo": "configs/codex/lsp-runtime",
+          "live": "{HOME}/.codex/lsp-runtime",
+          "optional": true
+        }
+      ]
+    },
+    "opencodex": {
+      "files": [
+        {
+          "repo": "configs/codex/opencodex.config.toml",
+          "live": "{HOME}/.codex/opencodex.config.toml",
+          "rewritePaths": true,
+          "optional": true
+        },
+        {
+          "repo": "configs/opencodex/config.json",
+          "live": "{HOME}/.opencodex/config.json",
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "claude-code": {
+      "files": [
+        {
+          "repo": "configs/claude/CLAUDE.md",
+          "live": "{HOME}/.claude/CLAUDE.md",
+          "optional": true
+        },
+        {
+          "repo": "configs/claude/CASES.md",
+          "live": "{HOME}/.claude/CASES.md",
+          "optional": true
+        },
+        {
+          "repo": "configs/claude/settings.json",
+          "live": "{HOME}/.claude/settings.json",
+          "rewritePaths": true,
+          "optional": true
+        },
+        {
+          "repo": "configs/claude/plugins/installed_plugins.json",
+          "live": "{HOME}/.claude/plugins/installed_plugins.json",
+          "rewritePaths": true,
+          "optional": true
+        },
+        {
+          "repo": "configs/claude/plugins/known_marketplaces.json",
+          "live": "{HOME}/.claude/plugins/known_marketplaces.json",
+          "rewritePaths": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "lazycodex": {
+      "files": [
+        {
+          "repo": "configs/omo/omo.jsonc",
+          "live": "{HOME}/.omo/omo.jsonc",
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "cli-proxy-api": {
+      "files": [
+        {
+          "repo": "configs/cli-proxy-api/config.yaml",
+          "live": "{CLI_PROXY_API_HOME}/config.yaml",
+          "optional": true
+        }
+      ],
+      "dirs": [
+        {
+          "repo": "secrets/cli-proxy-api-auth",
+          "live": "{HOME}/.cli-proxy-api",
+          "secret": true,
+          "optional": true
+        }
+      ]
+    },
+    "gpg": {
+      "files": [
+        {
+          "repo": "configs/gnupg/gpg-agent.conf",
+          "live": "{HOME}/.gnupg/gpg-agent.conf",
+          "windowsOnly": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "vscode": {
+      "files": [
+        {
+          "repo": "configs/ide/vscode/settings.json",
+          "live": "{HOME}/AppData/Roaming/Code/User/settings.json",
+          "windowsOnly": true,
+          "rewritePaths": true,
+          "optional": true
+        },
+        {
+          "repo": "configs/ide/vscode/keybindings.json",
+          "live": "{HOME}/AppData/Roaming/Code/User/keybindings.json",
+          "windowsOnly": true,
+          "rewritePaths": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "gh": {
+      "files": [
+        {
+          "repo": "configs/gh/config.yml",
+          "live": "{HOME}/AppData/Roaming/GitHub CLI/config.yml",
+          "windowsOnly": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "pwsh": {
+      "files": [
+        {
+          "repo": "configs/shell/powershell-profile.ps1",
+          "live": "{HOME}/Documents/PowerShell/Microsoft.PowerShell_profile.ps1",
+          "windowsOnly": true,
+          "rewritePaths": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "node": {
+      "files": [
+        {
+          "repo": "secrets/npm/.npmrc",
+          "live": "{HOME}/.npmrc",
+          "secret": true,
+          "rewritePaths": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
+    }
+  }
+}

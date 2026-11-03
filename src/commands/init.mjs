@@ -6,11 +6,26 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { builtinRegistry, inspect } from '../inventory.mjs';
+import { profileEntries } from '../profiles/files.mjs';
 import { explainChoices, recommend } from '../recommend.mjs';
 import { EXIT } from '../schema.mjs';
 import { UsageError } from './context.mjs';
 
 const PREREQUISITES = ['git'];
+
+// A new profile manifest: the selected tools at the versions this machine runs, the settings files
+// their adapters own (adapters/profile-files.json), and CLI_PROXY_API_HOME as this machine sets it,
+// with the home path as a token.
+export function writeProfile({ dataRoot, select, inventory, env, home }) {
+  const versions = Object.fromEntries(inventory.tools.filter((t) => t.route?.version).map((t) => [t.id, t.route.version]));
+  const tools = select.map((id) => (versions[id] ? { id, version: versions[id] } : { id }));
+  const { files, dirs } = profileEntries(select);
+  const proxy = env.CLI_PROXY_API_HOME && select.includes('cli-proxy-api') ? { env: { CLI_PROXY_API_HOME: env.CLI_PROXY_API_HOME.split(home).join('{HOME}') } } : {};
+  mkdirSync(dataRoot, { recursive: true });
+  const file = path.join(dataRoot, 'manifest.json');
+  writeFileSync(file, JSON.stringify({ files, dirs, tools, ...proxy }, null, 2) + '\n');
+  return file;
+}
 
 export async function init(values, m) {
   const select = values.select ? values.select.split(',').map((s) => s.trim()).filter(Boolean) : [];
@@ -33,9 +48,6 @@ export async function init(values, m) {
   const dataRoot = path.resolve(values['data-root']);
   const manifest = path.join(dataRoot, 'manifest.json');
   if (existsSync(manifest)) return { status: 'satisfied', exitCode: EXIT.ok, dataRoot, recommendations, ...extra, lines: ['a profile already exists at ' + dataRoot, ...notes] };
-  const versions = Object.fromEntries(inventory.tools.filter((t) => t.route?.version).map((t) => [t.id, t.route.version]));
-  const tools = select.map((id) => (versions[id] ? { id, version: versions[id] } : { id }));
-  mkdirSync(dataRoot, { recursive: true });
-  writeFileSync(manifest, JSON.stringify({ files: [], dirs: [], tools }, null, 2) + '\n');
+  writeProfile({ dataRoot, select, inventory, env: m.env, home: m.home });
   return { status: 'changed', exitCode: EXIT.ok, dataRoot, recommendations, ...extra, lines: ['created ' + manifest, ...notes] };
 }
