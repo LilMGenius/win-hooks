@@ -10,7 +10,7 @@
 // Folded from adapter_ecosystem's draft (plan tasks 25-33) with three changes: a batch shim runs
 // its script under Node through launchCommand instead of through cmd.exe, which task 3 refuses;
 // the preflight above; and the fresh-launch postcondition.
-import { mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { OPERATIONS, defineAdapter, launchCommand, whichAll } from './adapters.mjs';
@@ -44,24 +44,43 @@ export class LifecycleError extends Error {
 //                         route carries a digest per version and refuses any other
 //   requires              adapter ids that must be installed first
 //   installRoot, integrity  where the bytes land and how they are verified, for the report
-export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null }) {
+//   apply(ctx, inputs, helpers)  for an operation whose later steps depend on what earlier ones
+//                         observed (a service start that first reads who holds its port); returns
+//                         { status, summary, detail, records } and replaces runSteps
+//   verify(after, inputs, ctx)  the postcondition read from a fresh detection, used instead of a
+//                         fresh launch for tools agenv keeps off PATH (an owned versioned install)
+//   absentReason          why the OSes the route omits have none, when that gap is agenv's
+export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null }) {
   if (!Array.isArray(oses) || !oses.length) throw new Error('a route names the OSes it applies to');
   if (typeof plan !== 'function') throw new Error('a route needs plan()');
   if (!source) throw new Error('a route cites its official source');
   if (!PIN_MODES.includes(pin)) throw new Error('pin is one of ' + PIN_MODES.join(', '));
   if (pin === 'prefix' && typeof available !== 'function') throw new Error('a prefix-pinned route reports the version its manager offers through available()');
-  return Object.freeze({ supported: true, os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, owner, pin, available, installRoot, integrity });
+  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
 }
 
 export function unsupported(reason, source) {
   if (!reason || !source) throw new Error('an unsupported operation names its reason and source');
-  return Object.freeze({ supported: false, reason, source });
+  return Object.freeze({ supported: false, kind: 'unsupported', reason, source });
+}
+
+// Another owner carries the operation (settings restored by load, an app that updates itself).
+export function notApplicable(reason, source) {
+  if (!reason || !source) throw new Error('a not-applicable operation names its reason and source');
+  return Object.freeze({ supported: false, kind: 'not-applicable', reason, source });
+}
+
+// A step only a person can take (an interactive app installer, enabling WSL, a reboot): planned
+// as needs-consent with the instruction, never run by agenv.
+export function userAction({ os: oses = ['windows', 'macos', 'linux'], instruction, source }) {
+  if (!instruction || !source) throw new Error('a user action names its instruction and source');
+  return Object.freeze({ supported: true, kind: 'user-action', userConsent: true, os: [...oses], instruction, source, permissions: [], requires: [], plan: () => [] });
 }
 
 // Authentication is the person's own step with the provider; the adapter says how to start it and
 // never stores or copies a credential.
 export function userAuth({ instruction, source, probe = null }) {
-  return Object.freeze({ supported: true, userAction: true, os: ['windows', 'macos', 'linux'], instruction, source, probe, permissions: [], requires: [], plan: () => [] });
+  return Object.freeze({ supported: true, kind: 'user-auth', userAction: true, os: ['windows', 'macos', 'linux'], instruction, source, probe, permissions: [], requires: [], plan: () => [] });
 }
 
 const asList = (decl) => (Array.isArray(decl) ? decl : [decl]);
@@ -84,7 +103,8 @@ export function declarationFor(adapter, operation, platform) {
   if (hit) return hit;
   const declined = list.find((d) => !d.supported);
   if (declined) return declined;
-  return { supported: false, reason: adapter.id + ' ' + operation + ' has no official route on ' + where, source: list[0]?.source ?? null };
+  const explained = list.find((d) => d.absentReason);
+  return { supported: false, kind: 'unsupported', reason: explained?.absentReason ?? adapter.id + ' ' + operation + ' has no official route on ' + where, source: list[0]?.source ?? null };
 }
 
 // A pin matches a version it equals or prefixes at a component boundary: 2.47 matches 2.47.1.
@@ -96,14 +116,24 @@ export function versionMatches(version, pin) {
 // What an operation would do on this platform, without doing it or reading anything.
 export function planOperation(adapter, operation, ctx, inputs = {}) {
   const decl = declarationFor(adapter, operation, ctx.platform);
-  if (!decl.supported) return { status: 'unsupported', reason: decl.reason, source: decl.source };
+  if (!decl.supported) return { status: decl.kind === 'not-applicable' ? 'not-applicable' : 'unsupported', reason: decl.reason, source: decl.source };
   if (decl.userAction) return { status: 'needs-auth', reason: decl.instruction, source: decl.source, steps: [] };
+  if (decl.userConsent) return { status: 'needs-consent', reason: decl.instruction, source: decl.source, steps: [] };
   const steps = decl.plan(ctx, inputs);
   for (const s of steps) {
     if (s.run && (!Array.isArray(s.run) || !s.run.length || s.run.some((a) => typeof a !== 'string'))) throw new LifecycleError('bad-step', adapter.id + ' produced a run step that is not an argument array');
     if ((s.script || s.fetch) && !/^[0-9a-f]{64}$/.test((s.script ?? s.fetch).sha256 ?? '')) throw new LifecycleError('missing-digest', adapter.id + ' would fetch bytes without their sha256');
+    // A file the route writes or removes stays inside the root this adapter owns.
+    for (const target of [s.write?.path, s.remove?.path, s.fetch?.to].filter(Boolean)) {
+      if (!ctx.installRoot || !inside(ctx.installRoot, target)) throw new LifecycleError('outside-owned-root', adapter.id + ' would write or remove ' + target + ' outside its owned root');
+    }
   }
   return { status: 'planned', route: decl, steps, permissions: decl.permissions, requires: decl.requires, source: decl.source };
+}
+
+function inside(root, p) {
+  const rel = path.relative(path.resolve(root), path.resolve(p));
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
 const blocked = (status, code, reason, source = null, extra = {}) => ({ status: 'blocked', blocked: { status, code, reason }, source, ...extra });
@@ -115,9 +145,11 @@ export async function preflight(adapter, operation, ctx, inputs = {}, observatio
   try { planned = planOperation(adapter, operation, ctx, inputs); }
   catch (e) { return blocked(e.status ?? 'failed', e.code ?? 'bad-route', e.message); }
   if (planned.status === 'unsupported') return blocked('unsupported', 'unsupported', planned.reason, planned.source);
+  if (planned.status === 'not-applicable') return blocked('unsupported', 'not-applicable', planned.reason, planned.source);
   if (planned.status === 'needs-auth') return blocked('needs-auth', 'user-auth', planned.reason, planned.source);
+  if (planned.status === 'needs-consent') return blocked('needs-consent', 'user-action', planned.reason, planned.source);
   const r = planned.route;
-  const facts = { permissions: r.permissions, requires: r.requires, source: r.source, installRoot: r.installRoot, integrity: r.integrity, pin: r.pin };
+  const facts = { route: r, permissions: r.permissions, requires: r.requires, source: r.source, installRoot: r.installRoot, integrity: r.integrity, pin: r.pin };
   if (r.manager) {
     const found = await whichAll(r.manager, { env: ctx.env ?? process.env, platform: ctx.platform });
     if (!found.length) return blocked('failed', 'missing-manager', r.manager + ' is not on PATH, and ' + adapter.id + ' ' + operation + ' on ' + osOf(ctx.platform) + ' goes through it' + (r.managerHint ? '; ' + r.managerHint : ''), r.source, facts);
@@ -173,11 +205,19 @@ export async function runSteps(steps, ctx, { timeoutMs = 900_000 } = {}) {
   for (const s of steps) {
     if (s.fetch) {
       const got = await download({ url: s.fetch.url, sha256: s.fetch.sha256, cacheDir: ctx.cacheDir ?? path.join(os.tmpdir(), 'agenv-downloads'), fetchImpl: ctx.fetchImpl });
-      vars[s.fetch.as ?? 'file'] = got.path;
-      records.push({ fetched: s.fetch.url, sha256: got.sha256 });
+      if (s.fetch.to) { mkdirSync(path.dirname(s.fetch.to), { recursive: true }); copyFileSync(got.path, s.fetch.to); }
+      vars[s.fetch.as ?? 'file'] = s.fetch.to ?? got.path;
+      records.push({ fetched: s.fetch.url, sha256: got.sha256, ...(s.fetch.to ? { to: s.fetch.to } : {}) });
       continue;
     }
-    if (s.mkdir) { mkdirSync(s.mkdir, { recursive: true }); records.push({ mkdir: s.mkdir }); continue; }
+    if (s.mkdir) { const dir = s.mkdir.path ?? s.mkdir; mkdirSync(dir, { recursive: true }); records.push({ mkdir: dir }); continue; }
+    if (s.write) {
+      mkdirSync(path.dirname(s.write.path), { recursive: true });
+      writeFileSync(s.write.path, s.write.text, s.write.mode ? { mode: s.write.mode } : undefined);
+      records.push({ write: s.write.path });
+      continue;
+    }
+    if (s.remove) { rmSync(s.remove.path, { recursive: true, force: true, maxRetries: 3 }); records.push({ remove: s.remove.path }); continue; }
     if (s.pathAdd) { records.push({ pathAdd: s.pathAdd, ...(await addToPath(s.pathAdd, ctx)) }); continue; }
     let exe;
     let args;
@@ -192,13 +232,21 @@ export async function runSteps(steps, ctx, { timeoutMs = 900_000 } = {}) {
     } else throw new LifecycleError('bad-step', 'unknown step ' + JSON.stringify(s));
     const r = await run({ executable: exe, args, env: { ...(ctx.env ?? process.env), ...(s.env ?? {}) }, timeoutMs: s.timeoutMs ?? timeoutMs, cwd: ctx.cwd });
     records.push({ executable: exe, args, exit: r.exit, status: r.status, error: r.error, stdout: r.stdout.sha256, stderr: r.stderr.sha256 });
-    if (r.status !== 'satisfied') {
+    if (r.status !== 'satisfied' && !s.allowFailure) {
       const tail = (r.stderr.text || r.stdout.text).slice(-400);
       const code = PRIVILEGE.test(tail) ? 'privilege-denied' : 'step-failed';
       throw Object.assign(new LifecycleError(code, path.basename(exe) + ' exited ' + (r.exit ?? r.error) + (code === 'privilege-denied' ? ' without the rights it needs' : '') + ': ' + tail.trim()), { records });
     }
   }
   return records;
+}
+
+// Runs one argument array the way a run step does and returns the runtime's record, for routes
+// whose apply() reads a command's output before deciding the next step.
+export async function runArgv(argv, ctx, { timeoutMs = 600_000, env = {} } = {}) {
+  const launch = await launchCommand(await resolveCommand(argv[0], ctx), argv.slice(1), ctx);
+  if (launch.ambiguity) throw new LifecycleError('batch-shim', launch.ambiguity.detail);
+  return run({ executable: launch.executable, args: launch.args, env: { ...(ctx.env ?? process.env), ...env }, timeoutMs, cwd: ctx.cwd });
 }
 
 // What a new terminal or shortcut would start for command: Windows reads PATH from the registry
@@ -234,6 +282,8 @@ function versionOf(adapter, text) {
 export async function applyOperation(adapter, operation, ctx, inputs = {}, { observation = null } = {}) {
   const ready = await preflight(adapter, operation, ctx, inputs, observation ?? (await adapter.detect(ctx)));
   if (ready.status === 'blocked') return { status: ready.blocked.status, code: ready.blocked.code, summary: ready.blocked.reason, records: [] };
+  const r = ready.route;
+  if (r.apply || r.verify) return applyVerified(adapter, operation, ctx, inputs, ready);
   let records;
   try { records = await runSteps(ready.steps, ctx); }
   catch (e) { return { status: 'failed', code: e.code, summary: (e.code ? e.code + ': ' : '') + e.message, records: e.records ?? [] }; }
@@ -247,6 +297,40 @@ export async function applyOperation(adapter, operation, ctx, inputs = {}, { obs
   const version = versionOf(adapter, launch.versionText);
   if (inputs.version && !versionMatches(version, inputs.version)) return { status: 'failed', code: 'version-mismatch', summary: 'a fresh launch starts ' + adapter.id + ' ' + (version ?? 'of unknown version') + ' from ' + launch.selected + ', not ' + inputs.version, records, launch };
   return { status: 'changed', summary: adapter.id + ' ' + version + ' starts from a fresh launch at ' + launch.selected, records, launch: { ...launch, version } };
+}
+
+// A route with its own apply or verify: the apply's own non-changed outcome (satisfied, conflict,
+// failed) is the result as it stands; otherwise the postcondition is read from a fresh detection.
+async function applyVerified(adapter, operation, ctx, inputs, ready) {
+  const r = ready.route;
+  let records = [];
+  let outcome = null;
+  try {
+    if (r.apply) ({ records = [], ...outcome } = (await r.apply(ctx, inputs, { runSteps, runArgv, steps: ready.steps })) ?? {});
+    else records = await runSteps(ready.steps, ctx);
+  } catch (e) {
+    return { status: 'failed', code: e.code, summary: (e.code ? e.code + ': ' : '') + e.message, records: e.records ?? [] };
+  }
+  if (outcome?.status && outcome.status !== 'changed') return { records, ...outcome };
+  const after = await adapter.detect(ctx);
+  const ok = r.verify ? (await r.verify(after, inputs, ctx)) === true : operation === 'uninstall' ? after.installed === false : true;
+  if (!ok) return { status: 'failed', code: 'postcondition', summary: operation + ' ran but a fresh detection does not show its postcondition', records, after };
+  return { status: 'changed', summary: outcome?.summary ?? operation + ' verified by a fresh detection', records, after, ...(outcome?.detail ? { detail: outcome.detail } : {}) };
+}
+
+// The cells an adapter's declarations imply on each OS before any evidence: a closed operation
+// (unsupported, not-applicable) is that status with its reason; an operation only a person can
+// take stays unverified with the reason why. Routes are left to the adapter's receipts.
+export function declaredCells(adapter) {
+  const cells = [];
+  for (const operation of Object.keys(adapter.operations)) {
+    for (const [os, platform] of Object.entries({ windows: 'win32', macos: 'darwin', linux: 'linux' })) {
+      const d = declarationFor(adapter, operation, platform);
+      if (!d.supported) cells.push({ adapter: adapter.id, os, arch: '*', operation, status: d.kind === 'not-applicable' ? 'not-applicable' : 'unsupported', reason: d.reason, source: d.source });
+      else if (d.userAction || d.userConsent) cells.push({ adapter: adapter.id, os, arch: '*', operation, status: 'unverified', reason: (d.userAction ? 'the person signs in themselves; agenv reports needs-auth and stores no credential: ' : 'only the person can take this step; agenv reports needs-consent: ') + d.instruction, source: d.source });
+    }
+  }
+  return cells;
 }
 
 // The state an action is planned against: what detection saw, reduced to the facts the

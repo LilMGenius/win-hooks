@@ -121,7 +121,8 @@
                   "failed",
                   "unsupported",
                   "conflict",
-                  "needs-auth"
+                  "needs-auth",
+                  "needs-consent"
                 ]
               },
               "code": {
