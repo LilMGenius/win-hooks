@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.51.0",
+      "tag": "v0.51.0",
+      "at": "2026-11-04T07:51:17+09:00",
+      "through": "2cffb2468e0a05fca7b4ea6a5ba593f882c5f62c",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "install",
+          "subject": "a new terminal did not find agenv after install.ps1",
+          "breaking": false,
+          "sha": "1f44f2e2aabf10c616591b5a6863aff727e31bbf"
+        },
+        {
+          "type": "feat",
+          "scope": "lab",
+          "subject": "a guest's display could not be captured as evidence",
+          "breaking": false,
+          "sha": "b690609665a9fc2d294d442b76d775ed2ac739c7"
+        }
+      ]
+    },
+    {
       "version": "0.50.1",
       "tag": "v0.50.1",
       "at": "2026-11-04T07:42:45+09:00",
