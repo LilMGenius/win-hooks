@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.11.1",
+      "tag": "v0.11.1",
+      "at": "2026-11-03T22:54:40+09:00",
+      "through": "af97e42a7b61ea7c0c285ad41f52a43cb38c0902",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "path",
+          "subject": "POSIX launch contexts were conflated",
+          "breaking": false,
+          "sha": "af97e42a7b61ea7c0c285ad41f52a43cb38c0902"
+        }
+      ]
+    },
+    {
       "version": "0.11.0",
       "tag": "v0.11.0",
       "at": "2026-11-03T22:48:38+09:00",
