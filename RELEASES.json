@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.2.1",
+      "tag": "v0.2.1",
+      "at": "2026-11-03T21:56:24+09:00",
+      "through": "a11efb842eb7b05b60f8d324d73186eb2307ac5a",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "one GitHub 504 made the repository-split case inconclusive",
+          "breaking": false,
+          "sha": "a11efb842eb7b05b60f8d324d73186eb2307ac5a"
+        }
+      ]
+    },
+    {
       "version": "0.2.0",
       "tag": "v0.2.0",
       "at": "2026-11-03T21:50:14+09:00",
