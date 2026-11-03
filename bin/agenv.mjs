@@ -37,7 +37,7 @@ const HELP = [
   "  --state-root <dir>    Where agenv keeps this machine's journal and rollback copies",
   "  --approve <digest>    Approve the exact preview or plan printed by the previous run",
   "  --jobs <1-16>         How many independent changes load may run at once (default 1)",
-  "  --select <ids>        init: tools to record in a new profile, comma separated",
+  "  --select <ids>        init and save: tools to record in the profile, comma separated",
   "  --role <roles>        init: suggest a tool per role for this platform (terminal, session)",
   "  --gaps                doctor: inspect every known tool, not only the profile's",
   "  --profile <id>        adopt and follow: the catalog profile",
