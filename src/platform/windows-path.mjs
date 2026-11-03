@@ -54,10 +54,16 @@ export function encodedInvocation(params) {
   return Buffer.from("& {\n" + readFileSync(SCRIPT, "utf8") + "\n} " + args, "utf16le").toString("base64")
 }
 
-function invoke(params, timeoutMs = 90_000) {
-  const out = execFileSync(POWERSHELL, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedInvocation(params)], { windowsHide: true, encoding: "utf8", timeout: timeoutMs })
+// stderr is captured: Windows PowerShell started with -EncodedCommand writes its progress there as
+// CLIXML, and passed through to agenv's own stderr it made a Windows PowerShell caller that
+// redirects stderr stop reading, so agenv blocked forever on its next write (measured 2026-11-03,
+// a load on the clean Windows guest hung in WriteFile at the claude-code install).
+export function runEncoded(encoded, timeoutMs = 90_000) {
+  const out = execFileSync(POWERSHELL, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded], { windowsHide: true, encoding: "utf8", timeout: timeoutMs, stdio: ["ignore", "pipe", "pipe"] })
   return JSON.parse(out.trim())
 }
+
+const invoke = (params, timeoutMs) => runEncoded(encodedInvocation(params), timeoutMs)
 
 export const readPath = () => invoke({ Mode: "read" })
 export const writePath = (scope, value) => invoke({ Mode: "write", Scope: scope, Value: value })
