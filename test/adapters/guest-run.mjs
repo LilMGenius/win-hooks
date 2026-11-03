@@ -58,10 +58,28 @@ export async function stage(ctx, guest, { driver, extra = [] }) {
   return {
     base, join, url, nodeExe, win,
     async run(args) {
-      const r = await guestRun(ctx, guest, [nodeExe, join("driver.mjs"), ...args])
-      let out = null
-      try { out = JSON.parse(String(r?.stdout ?? "").trim().split("\n").pop()) } catch {}
-      return { exit: r?.exit, out, stderr: String(r?.stderr ?? "").slice(-600) }
+      if (win) {
+        const r = await guestRun(ctx, guest, [nodeExe, join("driver.mjs"), ...args])
+        let out = null
+        try { out = JSON.parse(String(r?.stdout ?? "").trim().split("\n").pop()) } catch {}
+        return { exit: r?.exit, out, stderr: String(r?.stderr ?? "").slice(-600) }
+      }
+      // A Linux lab run ends after 80 s, shorter than an npm install, so the driver runs detached and
+      // its result file is polled; the watchdog in the case bounds the whole run.
+      const q = (s) => "'" + String(s).replaceAll("'", "'\\''") + "'"
+      const res = join("driver.out")
+      await guestRun(ctx, guest, ["/bin/sh", "-c", "rm -f " + res + " " + res + ".done; (" + [nodeExe, join("driver.mjs"), ...args].map(q).join(" ") + " > " + res + " 2> " + res + ".err; echo $? > " + res + ".done) </dev/null >/dev/null 2>&1 &"])
+      for (let i = 0; i < 240; i++) {
+        const done = await guestRun(ctx, guest, ["/bin/sh", "-c", "cat " + res + ".done 2>/dev/null"])
+        if (String(done?.stdout ?? "").trim()) {
+          const o = await guestRun(ctx, guest, ["/bin/sh", "-c", "tail -n 1 " + res + "; echo; tail -c 600 " + res + ".err >&2"])
+          let out = null
+          try { out = JSON.parse(String(o?.stdout ?? "").trim().split("\n")[0]) } catch {}
+          return { exit: Number(String(done.stdout).trim()), out, stderr: String(o?.stderr ?? "") }
+        }
+        await new Promise((r) => setTimeout(r, 5000))
+      }
+      return { exit: null, out: null, stderr: "driver did not finish within 20 minutes" }
     },
     sh: (argv) => guestRun(ctx, guest, argv),
   }
