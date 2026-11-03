@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.23.0",
+      "tag": "v0.23.0",
+      "at": "2026-11-04T01:15:18+09:00",
+      "through": "6948c55a1b63a3f9bda8c881c7a430c366b2235f",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "codex",
+          "subject": "runtime readiness was conflated with installation",
+          "breaking": false,
+          "sha": "6948c55a1b63a3f9bda8c881c7a430c366b2235f"
+        }
+      ]
+    },
+    {
       "version": "0.22.0",
       "tag": "v0.22.0",
       "at": "2026-11-04T01:13:58+09:00",
