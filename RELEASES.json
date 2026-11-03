@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.21.2",
+      "tag": "v0.21.2",
+      "at": "2026-11-04T01:11:54+09:00",
+      "through": "77d4c4ead4a7121fe1a2b53e9dcae20709471775",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "desktop-ui hung the Windows runner after a busy port file",
+          "breaking": false,
+          "sha": "77d4c4ead4a7121fe1a2b53e9dcae20709471775"
+        }
+      ]
+    },
+    {
       "version": "0.21.1",
       "tag": "v0.21.1",
       "at": "2026-11-04T01:11:26+09:00",
