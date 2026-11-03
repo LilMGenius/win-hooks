@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.46.1",
+      "tag": "v0.46.1",
+      "at": "2026-11-04T07:06:43+09:00",
+      "through": "d9b6a29364feff71f579d173dc364bef1b7ed94a",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "ui",
+          "subject": "wide and mid-width windows misplaced their content",
+          "breaking": false,
+          "sha": "d9b6a29364feff71f579d173dc364bef1b7ed94a"
+        }
+      ]
+    },
+    {
       "version": "0.46.0",
       "tag": "v0.46.0",
       "at": "2026-11-04T07:05:35+09:00",
