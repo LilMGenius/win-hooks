@@ -61,16 +61,19 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
   const applyWithin = async (adapter, e) => {
     const ac = new AbortController();
     let timer;
+    const work = Promise.resolve().then(() => adapter.apply(e.action, { signal: signal ? AbortSignal.any([signal, ac.signal]) : ac.signal }));
     const deadline = new Promise((_, reject) => {
-      timer = setTimeout(() => { ac.abort(); reject(Object.assign(new Error(e.action.adapterId + ' ' + e.action.operation + ' did not finish within ' + span(actionTimeoutMs)), { code: 'deadline' })); }, actionTimeoutMs);
+      // lingering carries the apply that is still running, so its locks stay held until it ends.
+      timer = setTimeout(() => { ac.abort(); reject(Object.assign(new Error(e.action.adapterId + ' ' + e.action.operation + ' did not finish within ' + span(actionTimeoutMs)), { code: 'deadline', lingering: work })); }, actionTimeoutMs);
     });
-    try { return await Promise.race([adapter.apply(e.action, { signal: signal ? AbortSignal.any([signal, ac.signal]) : ac.signal }), deadline]); }
+    try { return await Promise.race([work, deadline]); }
     finally { clearTimeout(timer); }
   };
 
   const runOne = async (e) => {
     const adapter = adapters[e.action.adapterId];
     let release = null;
+    let lingering = null;
     try {
       if (!adapter) return finish(e, result(e.action, 'unsupported', 'no adapter ' + e.action.adapterId + ' is installed'));
       release = await acquire(e.action.resourceKeys, { lockRoot, onCompromised: (err) => { stopped ??= 'lock lost on ' + err.resourceKey; onEvent({ type: 'lock-lost', actionId: e.id, at: Date.now() }); } });
@@ -84,6 +87,7 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
           const out = await applyWithin(adapter, e);
           return finish(e, result(e.action, out.status ?? 'changed', out.summary ?? e.action.operation + ' done', out));
         } catch (err) {
+          if (err.lingering) lingering = err.lingering;
           if (err.transient && retryable && attempt < maxRetries && !signal?.aborted && !stopped) continue;
           return finish(e, result(e.action, 'failed', (err.code ? err.code + ': ' : '') + err.message));
         }
@@ -91,7 +95,10 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
     } catch (err) {
       finish(e, result(e.action, 'failed', (err.code ? err.code + ': ' : '') + err.message));
     } finally {
-      if (release) await release();
+      // An apply abandoned at its deadline may still be writing: its resources stay locked until it
+      // ends, so no other writer takes them mid-change.
+      if (release && lingering) lingering.catch(() => {}).finally(() => release());
+      else if (release) await release();
     }
   };
 

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { digest } from '../src/canonical.mjs';
 import { execute } from '../src/executor.mjs';
 import { download } from '../src/download.mjs';
-import { lockPath } from '../src/locks.mjs';
+import { acquire, lockPath } from '../src/locks.mjs';
 import { run } from '../src/runtime.mjs';
 
 function tmp(t, label) {
@@ -58,6 +58,24 @@ test('an action whose apply never settles ends at its deadline and the run still
   assert.deepEqual(r.results.map((x) => x.status), ['failed', 'changed']);
   assert.match(r.results[0].evidence[0].summary, /deadline: stuck install did not finish within/);
   assert.ok(events.some((e) => e.type === 'start' && e.adapterId === 'stuck' && e.operation === 'install'), 'events name the action that started');
+});
+
+// Found by adapter_ecosystem's review: the deadline released the locks while the abandoned apply
+// kept writing, so another process could take the same resource mid-write.
+test('an action past its deadline keeps its resource locked until its apply really ends', { timeout: 15_000 }, async (t) => {
+  const dir = tmp(t, 'linger');
+  const lockRoot = path.join(dir, 'locks');
+  let done = false;
+  const slow = { idempotent: {}, async observe(keys) { return Object.fromEntries(keys.map((k) => [k, null])); }, apply: () => sleep(600).then(() => { done = true; return { status: 'changed' }; }) };
+  const e = entry('slow', ['pkg:slow']);
+  const r = await execute({ plan: { actions: [{ ...e, action: { ...e.action, adapterId: 'slow', operation: 'install' } }] }, adapters: { slow }, jobs: 1, lockRoot, actionTimeoutMs: 100 });
+  assert.equal(r.results[0].status, 'failed');
+  assert.equal(done, false, 'the apply is still running');
+  await assert.rejects(acquire(['pkg:slow'], { lockRoot, retries: 0 }), 'another writer cannot take the resource while the abandoned apply runs');
+  await sleep(900);
+  assert.equal(done, true);
+  const release = await acquire(['pkg:slow'], { lockRoot, retries: 0 });
+  await release();
 });
 
 test('an action waiting on a dependency no action provides fails instead of waiting forever', { timeout: 15_000 }, async (t) => {
