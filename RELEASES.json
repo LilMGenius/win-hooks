@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.27.0",
+      "tag": "v0.27.0",
+      "at": "2026-11-04T01:26:43+09:00",
+      "through": "a362503597ab473efa08a90ecf8caa79497a0eea",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "cursor",
+          "subject": "CLI and desktop capabilities were conflated",
+          "breaking": false,
+          "sha": "a362503597ab473efa08a90ecf8caa79497a0eea"
+        }
+      ]
+    },
+    {
       "version": "0.26.0",
       "tag": "v0.26.0",
       "at": "2026-11-04T01:25:10+09:00",
