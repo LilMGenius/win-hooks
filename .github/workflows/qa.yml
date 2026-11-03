@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      - name: npm ci
+        run: npm ci --ignore-scripts
       - name: node --test
         run: node --test "test/**/*.test.mjs"
       - name: scenario cases
@@ -33,7 +35,7 @@ jobs:
         run: |
           set -u
           rc=0
-          for c in repo-split qa-runner package-boundary; do
+          for c in repo-split qa-runner package-boundary schema; do
             for v in happy failure; do
               node scripts/qa.mjs --case "$c" --variant "$v" --evidence-dir "$RUNNER_TEMP/qa/$c" || rc=1
             done
