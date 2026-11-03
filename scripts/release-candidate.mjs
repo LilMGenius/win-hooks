@@ -95,15 +95,17 @@ export async function assemble({ out, targets, downloads, ref = "HEAD" }) {
   }
   writeFileSync(path.join(dir, "THIRD-PARTY-NOTICES.txt"), notices(sea, downloads))
   files.push({ file: "THIRD-PARTY-NOTICES.txt", sha256: sha256(readFileSync(path.join(dir, "THIRD-PARTY-NOTICES.txt"))) })
-  // The installers come from the same commit as the binaries, so a candidate is one commit throughout.
+  // The installers are always the current ones (HEAD), so a candidate of an older commit installs the
+  // same way; the manifest names the commit they came from.
+  const installerCommit = execFileSync("git", ["-C", ROOT, "rev-parse", "HEAD"]).toString().trim()
   for (const [name, target] of [["install.ps1", "win-x64"], ["install.sh", "linux-x64"]]) {
     if (!built.some((b) => b.target === target)) continue
-    const bytes = execFileSync("git", ["-C", ROOT, "show", commit + ":packaging/" + name])
+    const bytes = execFileSync("git", ["-C", ROOT, "show", installerCommit + ":packaging/" + name])
     writeFileSync(path.join(dir, name), bytes)
     files.push({ file: name, sha256: sha256(bytes) })
   }
   files.sort((a, b) => a.file.localeCompare(b.file))
-  const manifest = { schema: SCHEMA, commit, runtime: sea.runtime, createdAt: new Date().toISOString(), published: false, artifacts: files, blocked }
+  const manifest = { schema: SCHEMA, commit, installerCommit, runtime: sea.runtime, createdAt: new Date().toISOString(), published: false, artifacts: files, blocked }
   writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
   writeFileSync(path.join(dir, "SHA256SUMS"), sumsText(files))
   rmSync(work, { recursive: true, force: true })
