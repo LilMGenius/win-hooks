@@ -1,0 +1,161 @@
+// Saving a person's environment into their data root, in two steps so nothing lands unseen.
+// prepareSave reads every selected file into a staging directory under the state root: each
+// file is read twice with its size and modification time compared around the reads, a file that
+// keeps changing is retried twice and then reported as a conflict, and any conflict, refused
+// secret or failed read means the save cannot be committed at all, so a torn snapshot is never
+// produced. Credentials under secrets/ stay out unless explicitly included and become
+// authentication requirements instead; a nonsecret file that carries a token or a planted canary
+// is refused rather than quietly scrubbed. Session records join only under an enabled local
+// policy and inside the profile's window. The result is a preview with a digest; commitSave
+// writes the data root only when given that digest as approval, and nothing here pushes
+// anywhere, so no profile content leaves the machine (arcadia thingsflow#3).
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { digest, sha256 } from './canonical.mjs';
+import { collectRecords } from './collect.mjs';
+import { TEXT_EXTENSIONS, toPortable } from './portable.mjs';
+import { redactString } from './redact.mjs';
+import { writeAtomic } from './rollback.mjs';
+import { expandTokens } from './runtime.mjs';
+
+export class SaveError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+
+function readStable(file, retries) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const s1 = statSync(file);
+    const first = readFileSync(file);
+    const second = readFileSync(file);
+    const s2 = statSync(file);
+    if (s1.size === s2.size && s1.mtimeMs === s2.mtimeMs && first.equals(second) && first.length === s2.size) return { bytes: first, attempts: attempt + 1 };
+  }
+  return null;
+}
+
+const matchesInclude = (name, include) => !include || [].concat(include).some((p) => (p.startsWith('*') ? name.endsWith(p.slice(1)) : name === p));
+
+function listTree(root, include, rel = '') {
+  const out = [];
+  for (const e of readdirSync(path.join(root, rel), { withFileTypes: true })) {
+    const r = path.join(rel, e.name);
+    if (e.isDirectory()) out.push(...listTree(root, include, r));
+    else if (e.isFile() && matchesInclude(e.name, include)) out.push(r);
+  }
+  return out.sort();
+}
+
+// The person's file in the data root, followed through a link so the link itself survives.
+function targetIn(dataRoot, repo) {
+  const p = path.join(dataRoot, repo);
+  try { if (lstatSync(p).isSymbolicLink()) return realpathSync(p); } catch {}
+  return p;
+}
+
+export async function prepareSave(options) {
+  return withRecords(capture(options));
+}
+
+function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, platform = process.platform, cliProxyApiHome, retries = 2, policy, records }) {
+  const entries = [];
+  const conflicts = [];
+  const refused = [];
+  const failures = [];
+  const authRequirements = [];
+  const skipped = [];
+  const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
+  const take = (repo, live, rewrite) => {
+    const got = readStable(live, retries);
+    if (!got) { conflicts.push({ repo, reason: 'kept changing while it was read' }); return; }
+    let bytes = got.bytes;
+    if (rewrite) bytes = Buffer.from(toPortable(bytes.toString('utf8'), home));
+    if (!repo.startsWith('secrets/')) {
+      const text = bytes.toString('latin1');
+      if (redactString(text) !== text) { refused.push({ repo, reason: 'carries a credential or planted canary' }); return; }
+    }
+    entries.push({ repo, bytes, attempts: got.attempts });
+  };
+  for (const f of profile.files ?? []) {
+    if (f.windowsOnly && platform !== 'win32') { skipped.push({ repo: f.repo, reason: 'windows only' }); continue; }
+    if (f.repo.startsWith('secrets/') && !includeSecrets) { authRequirements.push({ repo: f.repo, adapterId: f.repo.split('/')[1], kind: 'login' }); continue; }
+    const live = expand(f.live);
+    if (!existsSync(live)) {
+      if (f.optional) { entries.push({ repo: f.repo, bytes: null }); continue; }
+      failures.push({ repo: f.repo, reason: 'missing live source ' + f.live });
+      continue;
+    }
+    try { take(f.repo, live, Boolean(f.rewritePaths)); } catch (e) { failures.push({ repo: f.repo, reason: e.code ?? e.message }); }
+  }
+  for (const d of profile.dirs ?? []) {
+    if (d.repo.startsWith('secrets/') && !includeSecrets) { authRequirements.push({ repo: d.repo, adapterId: d.repo.split('/')[1], kind: 'login' }); continue; }
+    const live = expand(d.live);
+    if (!existsSync(live)) { if (!d.optional) failures.push({ repo: d.repo, reason: 'missing live directory ' + d.live }); continue; }
+    try {
+      for (const rel of listTree(live, d.include)) take(path.posix.join(d.repo, rel.split(path.sep).join('/')), path.join(live, rel), TEXT_EXTENSIONS.has(path.extname(rel).toLowerCase()));
+    } catch (e) { failures.push({ repo: d.repo, reason: e.code ?? e.message }); }
+  }
+  return { entries, conflicts, refused, failures, authRequirements, skipped, lists, dataRoot, home, records, policy };
+}
+
+async function withRecords(prepared) {
+  const { records, policy } = prepared;
+  if (records && policy?.collection === 'enabled') {
+    const collected = await collectRecords({ ...records, policy });
+    for (const f of collected.failures) prepared.failures.push({ repo: 'records/' + f.source, reason: f.code });
+    for (const r of collected.records) prepared.entries.push({ repo: path.posix.join('records', r.source, path.basename(r.file)), bytes: readFileSync(r.file) });
+  }
+  return preview(prepared);
+}
+
+function currentManifest(dataRoot) {
+  return JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8'));
+}
+
+// The diff against the data root and its digest; the digest is what a person approves.
+export function preview(prepared) {
+  const changes = [];
+  for (const e of prepared.entries) {
+    const target = targetIn(prepared.dataRoot, e.repo);
+    const before = existsSync(target) ? sha256(readFileSync(target)) : null;
+    const after = e.bytes === null ? null : sha256(e.bytes);
+    if (before !== after) changes.push({ path: e.repo, before, after });
+  }
+  const manifest = currentManifest(prepared.dataRoot);
+  const listChanges = [];
+  for (const [key, values] of Object.entries(prepared.lists)) {
+    const next = [...new Set(values)].sort();
+    const now = Array.isArray(manifest[key]) ? manifest[key] : [];
+    if (JSON.stringify(now) !== JSON.stringify(next)) listChanges.push({ key, removed: now.filter((v) => !next.includes(v)), added: next.filter((v) => !now.includes(v)) });
+  }
+  const blocked = prepared.conflicts.length + prepared.refused.length + prepared.failures.length > 0;
+  const body = { changes: changes.sort((a, b) => a.path.localeCompare(b.path)), listChanges, authRequirements: prepared.authRequirements, blocked };
+  prepared.preview = { ...body, digest: digest(body), conflicts: prepared.conflicts, refused: prepared.refused, failures: prepared.failures };
+  prepared.status = blocked ? (prepared.conflicts.length ? 'conflict' : 'failed') : changes.length + listChanges.length ? 'needs-consent' : 'satisfied';
+  return prepared;
+}
+
+export function commitSave(prepared, { approval }) {
+  if (prepared.preview.blocked) throw new SaveError('blocked', 'the save has conflicts or refused files and cannot be committed');
+  if (approval !== prepared.preview.digest) throw new SaveError('approval-mismatch', 'approval does not name this preview');
+  const now = preview({ ...prepared, preview: null });
+  if (now.preview.digest !== prepared.preview.digest) throw new SaveError('stale-preview', 'the data root changed since the preview; prepare again');
+  const written = [];
+  for (const e of prepared.entries) {
+    const target = targetIn(prepared.dataRoot, e.repo);
+    const want = e.bytes === null ? null : sha256(e.bytes);
+    const have = existsSync(target) ? sha256(readFileSync(target)) : null;
+    if (want === have) continue;
+    if (e.bytes === null) rmSync(target, { force: true });
+    else writeAtomic(target, e.bytes);
+    written.push(e.repo);
+  }
+  if (prepared.preview.listChanges.length) {
+    const file = path.join(prepared.dataRoot, 'manifest.json');
+    const manifest = currentManifest(prepared.dataRoot);
+    for (const { key } of prepared.preview.listChanges) manifest[key] = [...new Set(prepared.lists[key])].sort();
+    writeAtomic(file, JSON.stringify(manifest, null, 2) + '\n');
+    written.push('manifest.json');
+  }
+  return { status: written.length ? 'changed' : 'satisfied', written };
+}
