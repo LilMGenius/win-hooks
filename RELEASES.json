@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.39.2",
+      "tag": "v0.39.2",
+      "at": "2026-11-04T03:14:25+09:00",
+      "through": "6e2cc61e45381fa432aae818b2ca55cbe7154ec2",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "key stores and identity records could enter a snapshot",
+          "breaking": false,
+          "sha": "6e2cc61e45381fa432aae818b2ca55cbe7154ec2"
+        }
+      ]
+    },
+    {
       "version": "0.39.1",
       "tag": "v0.39.1",
       "at": "2026-11-04T03:12:16+09:00",
