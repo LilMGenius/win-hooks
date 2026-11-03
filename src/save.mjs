@@ -23,16 +23,20 @@ export class SaveError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 
-function fingerprint(file) {
-  try { const s = statSync(file); return s.size + ':' + s.mtimeMs + ':' + sha256(readFileSync(file)); } catch { return 'gone'; }
+// Live files are read through io (node:fs by default), so a test can play a writer that changes
+// a file between any two reads without depending on how a scheduler shares the CPU.
+const nodeIo = { statSync, readFileSync };
+
+function fingerprint(file, io) {
+  try { const s = io.statSync(file); return s.size + ':' + s.mtimeMs + ':' + sha256(io.readFileSync(file)); } catch { return 'gone'; }
 }
 
-function readStable(file, retries) {
+function readStable(file, retries, io) {
   for (let attempt = 0; attempt <= retries; attempt++) {
-    const s1 = statSync(file);
-    const first = readFileSync(file);
-    const second = readFileSync(file);
-    const s2 = statSync(file);
+    const s1 = io.statSync(file);
+    const first = io.readFileSync(file);
+    const second = io.readFileSync(file);
+    const s2 = io.statSync(file);
     if (s1.size === s2.size && s1.mtimeMs === s2.mtimeMs && first.equals(second) && first.length === s2.size) return { bytes: first, attempts: attempt + 1, seen: s2.size + ':' + s2.mtimeMs + ':' + sha256(first) };
   }
   return null;
@@ -61,7 +65,7 @@ export async function prepareSave(options) {
   return withRecords(capture(options));
 }
 
-function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, platform = process.platform, cliProxyApiHome, retries = 2, policy, records }) {
+function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, platform = process.platform, cliProxyApiHome, retries = 2, policy, records, io = nodeIo }) {
   const entries = [];
   const conflicts = [];
   const refused = [];
@@ -70,7 +74,7 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
   const skipped = [];
   const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
   const take = (repo, live, rewrite) => {
-    const got = readStable(live, retries);
+    const got = readStable(live, retries, io);
     if (!got) { conflicts.push({ repo, reason: 'kept changing while it was read' }); return; }
     let bytes = got.bytes;
     if (rewrite) bytes = Buffer.from(toPortable(bytes.toString('utf8'), home));
@@ -103,7 +107,7 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
   // them have been read. A file that moved is read again, at most retries times, then it is a
   // conflict and leaves the snapshot.
   for (let round = 0; ; round++) {
-    const moved = entries.filter((e) => e.live && fingerprint(e.live) !== e.seen);
+    const moved = entries.filter((e) => e.live && fingerprint(e.live, io) !== e.seen);
     if (!moved.length) break;
     for (const e of moved) entries.splice(entries.indexOf(e), 1);
     if (round >= retries) { for (const e of moved) conflicts.push({ repo: e.repo, reason: 'changed while the save was taken' }); break; }

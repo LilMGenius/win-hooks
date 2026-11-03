@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,15 +109,26 @@ test('a file that keeps changing never yields a successful save', async (t) => {
   const { home, dataRoot } = machine(t, { '.tool/settings.json': '{}', '.tool/rules/a.rules': 'x' });
   writeManifest(dataRoot);
   const target = path.join(home, '.tool/settings.json');
-  const writer = run({ executable: process.execPath, args: ['-e', 'const fs = require("fs"); const end = Date.now() + 4000; let i = 0; while (Date.now() < end) { try { fs.writeFileSync(' + JSON.stringify(target) + ', "{\\"n\\":" + (i++) + "}" + " ".repeat(i % 97)); } catch {} }'], timeoutMs: 20_000 });
-  for (let i = 0; i < 100 && readFileSync(target, 'utf8') === '{}'; i++) await new Promise((r) => setTimeout(r, 50));
-  assert.notEqual(readFileSync(target, 'utf8'), '{}', 'the writer never started');
-  const prepared = await prepareSave({ dataRoot, profile, home, retries: 2 });
-  await writer;
-  assert.notEqual(prepared.status, 'needs-consent');
-  assert.notEqual(prepared.status, 'satisfied');
-  assert.equal(prepared.preview.blocked, true);
-  assert.ok(prepared.preview.conflicts.length + prepared.preview.failures.length > 0);
+  // A writer that lands between every pair of reads of the file, as a busy process would.
+  let n = 0;
+  const io = { statSync, readFileSync: (f, ...rest) => { if (f === target) writeFileSync(target, '{"n":' + n++ + '}'); return readFileSync(f, ...rest); } };
+  const prepared = await prepareSave({ dataRoot, profile, home, retries: 2, io });
+  assert.equal(prepared.status, 'conflict');
+  assert.deepEqual(prepared.preview.conflicts.map((c) => c.repo), ['configs/tool/settings.json']);
+  assert.throws(() => commitSave(prepared, { approval: prepared.preview.digest }), (e) => e.code === 'blocked');
+  assert.equal(existsSync(path.join(dataRoot, 'configs')), false);
+});
+
+test('a file changed once during a save is read again and the save is coherent', async (t) => {
+  const { home, dataRoot } = machine(t, { '.tool/settings.json': '{}', '.tool/rules/a.rules': 'x' });
+  writeManifest(dataRoot);
+  const target = path.join(home, '.tool/settings.json');
+  let changed = false;
+  const io = { statSync, readFileSync: (f, ...rest) => { const out = readFileSync(f, ...rest); if (f.endsWith('a.rules') && !changed) { changed = true; writeFileSync(target, '{"late":true}'); } return out; } };
+  const prepared = await prepareSave({ dataRoot, profile, home, retries: 2, io });
+  assert.equal(prepared.status, 'needs-consent');
+  commitSave(prepared, { approval: prepared.preview.digest });
+  assert.equal(readFileSync(path.join(dataRoot, 'configs/tool/settings.json'), 'utf8'), '{"late":true}');
 });
 
 test('an optional file gone from the machine leaves the saved profile too', async (t) => {
