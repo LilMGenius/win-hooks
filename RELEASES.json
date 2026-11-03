@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.4.0",
+      "tag": "v0.4.0",
+      "at": "2026-11-03T22:05:44+09:00",
+      "through": "719e815e1e66a60a2e32b806e86888108b5cf1da",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "lab",
+          "subject": "the lab had no clean Linux guest to restore and run",
+          "breaking": false,
+          "sha": "719e815e1e66a60a2e32b806e86888108b5cf1da"
+        }
+      ]
+    },
+    {
       "version": "0.3.0",
       "tag": "v0.3.0",
       "at": "2026-11-03T21:56:50+09:00",
