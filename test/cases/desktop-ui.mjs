@@ -17,7 +17,8 @@ export const tier = "F"
 
 const BIN = path.join(ROOT, "bin", "agenv.mjs")
 const WIDTHS = [320, 768, 1280, 1920]
-// A catalog tool the bare PATH below cannot reach on any runner.
+// A catalog tool the bare PATH below (System32 on Windows, an empty directory elsewhere) cannot reach;
+// GitHub's Ubuntu runners keep gh in /usr/bin, so no system directory may stand in for it there.
 const MISSING = "gh"
 const READS = ["/api/status", "/api/recommendations", "/api/save/preview", "/api/load/plan", "/api/journal"]
 const put = (root, rel, text) => { mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); writeFileSync(path.join(root, rel), text) }
@@ -49,7 +50,7 @@ function setup(ctx, { tools = [], bare = false } = {}) {
   delete env.AGENV_DATA_ROOT
   if (bare) {
     for (const k of Object.keys(env)) if (k.toUpperCase() === "PATH") delete env[k]
-    env.PATH = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32") : "/usr/bin:/bin"
+    env.PATH = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32") : ctx.tmp("empty-bin")
   }
   const trees = () => [treeDigest(home), treeDigest(dataRoot), treeDigest(stateRoot, [path.join(stateRoot, "logs")])].join(" ")
   return { home, dataRoot, stateRoot, env, trees, logDir: path.join(stateRoot, "logs", "ui") }
