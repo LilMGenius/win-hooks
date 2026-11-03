@@ -5,6 +5,13 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Monday 00:00 Seoul: the weekly macOS run, since macOS minutes bill at 10x and its cells stay unverified without a guest.
+    - cron: "0 15 * * 0"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -14,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # Pushes run Windows and Ubuntu, the schedule runs macOS, and a manual run covers all three.
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["windows-latest","macos-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
