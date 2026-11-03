@@ -4,17 +4,24 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Monday 00:00 Seoul: weekly macOS run (10x minutes; macOS cells stay unverified without a guest)
+    - cron: "0 15 * * 0"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     # Repo mode is the only mode CI can run: Live mode compares a profile against an
     # installed machine, which a runner is not. This repository holds no profile, so
     # the bootstrap dry run reads the synthetic one under test/fixtures/profile.
-    # Running on all three OSes proves the scripts are portable.
+    # Pushes run Windows and Ubuntu; macOS runs weekly and on a manual dispatch, which runs all three.
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["windows-latest","macos-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
