@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.2.0",
+      "tag": "v0.2.0",
+      "at": "2026-11-03T21:50:14+09:00",
+      "through": "ef5a1f2cc7163b57af2aec55c99992c3f451df31",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "schema",
+          "subject": "environment actions lacked a typed boundary",
+          "breaking": false,
+          "sha": "ef5a1f2cc7163b57af2aec55c99992c3f451df31"
+        }
+      ]
+    },
+    {
       "version": "0.1.2",
       "tag": "v0.1.2",
       "at": "2026-11-03T21:49:41+09:00",
