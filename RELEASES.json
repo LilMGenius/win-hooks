@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.53.0",
+      "tag": "v0.53.0",
+      "at": "2026-11-04T08:54:55+09:00",
+      "through": "4e05dd8d477f22855f06819153ed539c838a680a",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "save",
+          "subject": "a profile made before an adapter existed could not take it",
+          "breaking": false,
+          "sha": "4e05dd8d477f22855f06819153ed539c838a680a"
+        }
+      ]
+    },
+    {
       "version": "0.52.2",
       "tag": "v0.52.2",
       "at": "2026-11-04T08:54:53+09:00",
