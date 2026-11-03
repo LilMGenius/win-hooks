@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "$comment": "Cells for openclaw: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "cells": [
+    {
+      "adapter": "openclaw",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.openclaw/openclaw.json is profile data, which load restores; onboarding is openclaw onboard, run by the person",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "openclaw doctor --fix repairs state and config interactively; agenv does not run it on the person's behalf",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model providers and channels yourself with openclaw onboard; agenv copies no token",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.openclaw/openclaw.json is profile data, which load restores; onboarding is openclaw onboard, run by the person",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "openclaw doctor --fix repairs state and config interactively; agenv does not run it on the person's behalf",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model providers and channels yourself with openclaw onboard; agenv copies no token",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "verified",
+      "reason": "openclaw --version read and Gateway health read separately: installed but not running reported unreachable",
+      "evidence": "task-30/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "npm installed openclaw 2026.10.10 after the node prerequisite; an unpublished version failed and left nothing behind",
+      "evidence": "task-30/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.openclaw/openclaw.json is profile data, which load restores; onboarding is openclaw onboard, run by the person",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "openclaw doctor --fix repairs state and config interactively; agenv does not run it on the person's behalf",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model providers and channels yourself with openclaw onboard; agenv copies no token",
+      "source": "https://docs.openclaw.ai/install/installer"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "service",
+      "status": "verified",
+      "reason": "openclaw gateway install/start wrote a systemd user unit and openclaw health reported ok; gateway stop ended health",
+      "evidence": "task-30/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "openclaw",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "uninstall",
+      "status": "verified",
+      "reason": "openclaw uninstall --service removed the unit, npm removed the CLI, ~/.openclaw kept; an unrelated user unit survived",
+      "evidence": "task-30/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    }
+  ]
+}
