@@ -3,11 +3,13 @@
 // binaries scripts/build-native.mjs makes from HEAD (their payload carries ui/dist, so the window
 // ships too), the third-party notices they embed, a manifest naming the commit, runtime and every
 // file's sha256, and a SHA256SUMS in sha256sum's format. Nothing here tags, uploads or publishes.
-//   node scripts/release-candidate.mjs assemble --out <dir> [--targets win-x64,linux-x64,darwin-arm64] [--downloads <dir>]
+//   node scripts/release-candidate.mjs assemble --out <dir> [--ref <commit>] [--targets win-x64,linux-x64,darwin-arm64] [--downloads <dir>]
+// A person installs from the folder with its install.ps1 (Windows PowerShell) or install.sh (sh),
+// which need no Node: they check SHA256SUMS before writing anything.
 //   node scripts/release-candidate.mjs verify --dir <candidate dir> [--smoke]
 // verify recomputes every digest before anything else and fails on a changed, missing or unlisted
 // file; --smoke then starts this host's binary, reads --native-info and loads the window's page.
-import { spawn } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
@@ -70,13 +72,13 @@ function notices(sea, downloads) {
   return parts.join("\n\n")
 }
 
-export async function assemble({ out, targets, downloads }) {
+export async function assemble({ out, targets, downloads, ref = "HEAD" }) {
   const sea = JSON.parse(readFileSync(path.join(ROOT, "packaging", "sea.json"), "utf8"))
   const work = path.join(out, ".work")
   const built = []
   const blocked = []
   for (const target of targets) {
-    const r = await build({ out: work, target, downloads })
+    const r = await build({ out: work, target, downloads, ref })
     if (r.status === "built") built.push(r); else blocked.push({ target, reason: r.reason })
   }
   if (!built.length) return { status: "blocked", blocked }
@@ -93,6 +95,13 @@ export async function assemble({ out, targets, downloads }) {
   }
   writeFileSync(path.join(dir, "THIRD-PARTY-NOTICES.txt"), notices(sea, downloads))
   files.push({ file: "THIRD-PARTY-NOTICES.txt", sha256: sha256(readFileSync(path.join(dir, "THIRD-PARTY-NOTICES.txt"))) })
+  // The installers come from the same commit as the binaries, so a candidate is one commit throughout.
+  for (const [name, target] of [["install.ps1", "win-x64"], ["install.sh", "linux-x64"]]) {
+    if (!built.some((b) => b.target === target)) continue
+    const bytes = execFileSync("git", ["-C", ROOT, "show", commit + ":packaging/" + name])
+    writeFileSync(path.join(dir, name), bytes)
+    files.push({ file: name, sha256: sha256(bytes) })
+  }
   files.sort((a, b) => a.file.localeCompare(b.file))
   const manifest = { schema: SCHEMA, commit, runtime: sea.runtime, createdAt: new Date().toISOString(), published: false, artifacts: files, blocked }
   writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
@@ -140,12 +149,12 @@ export async function smoke(dir) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [mode, ...rest] = process.argv.slice(2)
-  const { values } = parseArgs({ args: rest, options: { out: { type: "string" }, dir: { type: "string" }, targets: { type: "string" }, downloads: { type: "string" }, smoke: { type: "boolean" } }, strict: true })
+  const { values } = parseArgs({ args: rest, options: { out: { type: "string" }, dir: { type: "string" }, targets: { type: "string" }, downloads: { type: "string" }, smoke: { type: "boolean" }, ref: { type: "string" } }, strict: true })
   let r
   if (mode === "assemble" && values.out) {
     const downloads = path.resolve(values.downloads ?? process.env.AGENV_NODE_DOWNLOADS ?? path.join(os.tmpdir(), "agenv-node-dist"))
     await rerunUnderPinned(import.meta.url, downloads)
-    r = await assemble({ out: path.resolve(values.out), targets: (values.targets ?? "win-x64,linux-x64,darwin-arm64").split(","), downloads })
+    r = await assemble({ out: path.resolve(values.out), targets: (values.targets ?? "win-x64,linux-x64,darwin-arm64").split(","), downloads, ref: values.ref ?? "HEAD" })
     process.exitCode = r.status === "assembled" ? 0 : 1
   } else if (mode === "verify" && values.dir) {
     const v = verifyCandidate(path.resolve(values.dir))

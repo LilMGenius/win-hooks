@@ -39,11 +39,11 @@ function walk(dir, rel, out) {
   return out
 }
 
-// The payload: what npm would publish from the commit, read from HEAD so edits other writers hold
-// in the working tree never ship, plus the dependencies the lockfile marks for production.
-export function payloadFiles(root = ROOT) {
-  const include = JSON.parse(execFileSync("git", ["-C", root, "show", "HEAD:packaging/allowlist.json"]).toString()).include
-  const tree = execFileSync("git", ["-C", root, "-c", "core.quotepath=false", "ls-tree", "-r", "-z", "HEAD"], { maxBuffer: 1 << 28 }).toString().split("\0").filter(Boolean)
+// The payload: what npm would publish from one commit (HEAD unless named), read from git so edits
+// other writers hold in the working tree never ship, plus the production dependencies.
+export function payloadFiles(root = ROOT, ref = "HEAD") {
+  const include = JSON.parse(execFileSync("git", ["-C", root, "show", ref + ":packaging/allowlist.json"]).toString()).include
+  const tree = execFileSync("git", ["-C", root, "-c", "core.quotepath=false", "ls-tree", "-r", "-z", ref], { maxBuffer: 1 << 28 }).toString().split("\0").filter(Boolean)
   const modes = {}
   for (const line of tree) { const [meta, file] = line.split("\t"); modes[file] = meta.split(" ")[0] }
   const tracked = Object.keys(modes).filter((f) => modes[f] !== "120000" && (f === "package.json" || matchesAllowlist(f, include)))
@@ -119,21 +119,21 @@ async function runtimeBinary(sea, target, downloads) {
   return extractMember(archive, t.member, path.join(downloads, "extracted"))
 }
 
-export async function build({ out, target, downloads, root = ROOT }) {
+export async function build({ out, target, downloads, root = ROOT, ref = "HEAD" }) {
   const sea = JSON.parse(readFileSync(path.join(root, "packaging/sea.json"), "utf8"))
   const host = hostTarget()
   const result = { target, runtime: sea.runtime, host: process.platform + "-" + process.arch, status: "blocked" }
   if (!sea.targets[target]) return { ...result, reason: "no pinned runtime for target " + target }
   if (!host) return { ...result, reason: "no pinned runtime runs on this host (" + result.host + ")" }
-  const { files, tracked, modes, missing } = payloadFiles(root)
+  const { files, tracked, modes, missing } = payloadFiles(root, ref)
   if (missing.length) return { ...result, reason: "production dependencies are not installed (run npm ci): " + missing.join(", ") }
-  const commit = execFileSync("git", ["-C", root, "rev-parse", "HEAD"]).toString().trim()
+  const commit = execFileSync("git", ["-C", root, "rev-parse", "--verify", ref + "^{commit}"]).toString().trim()
   const work = path.join(out, "work-" + target)
   rmSync(work, { recursive: true, force: true })
   const stage = path.join(work, "commit")
   mkdirSync(stage, { recursive: true })
   const tar = path.join(work, "commit.tar")
-  execFileSync("git", ["-C", root, "archive", "--format=tar", "-o", tar, "HEAD", "--", "packaging/native-main.mjs", ...tracked], { maxBuffer: 1 << 28 })
+  execFileSync("git", ["-C", root, "archive", "--format=tar", "-o", tar, commit, "--", "packaging/native-main.mjs", ...tracked], { maxBuffer: 1 << 28 })
   execFileSync(TAR, ["-xf", tar, "-C", stage])
   const trackedSet = new Set(tracked)
   const sourceOf = (rel) => path.join(trackedSet.has(rel) ? stage : root, rel)
