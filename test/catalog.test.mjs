@@ -108,6 +108,6 @@ test('export reads only allowlisted facts, so paths, endpoints, accounts and sec
   const text = JSON.stringify(profile);
   for (const needle of ['127.0.0.1', 'example.com', 'Profiles', 'sk-', 'secrets', 'acct-', 'private-tool', '.gitconfig']) assert.ok(!text.includes(needle), needle);
   assert.deepEqual(omitted, []);
-  assert.deepEqual(scanPublic({ a: 'C:\\Users\\x', b: '{HOME}/y', c: 'http://localhost:1', d: 'AGENV_CANARY_' + 'Q' }).map((f) => f.kind), ['absolute-path', 'home-token', 'private-endpoint', 'canary']);
+  assert.deepEqual(scanPublic({ a: 'E:\\Data\\x', b: '{HOME}/y', c: 'http://localhost:1', d: 'AGENV_CANARY_' + 'Q' }).map((f) => f.kind), ['absolute-path', 'home-token', 'private-endpoint', 'canary']);
 });
 
