@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "The settings files each adapter owns, which a profile captures with agenv save and writes back with agenv load. A path here is a profile file only for a tool the profile selects. secret: true files are credentials: they are left out unless the person includes secrets and confirms, and are represented as a sign-in to repeat on the target machine. rewritePaths turns the home path into a portable token. Every entry is optional: a tool can run without its settings file, and save then records nothing for it. The Codex LSP runtime keeps only its own scripts; its node_modules are installed again from package.json. No entry may point into the GnuPG key store, which save refuses by rule.",
+  "$comment": "The settings files each adapter owns, which a profile captures with agenv save and writes back with agenv load. A path here is a profile file only for a tool the profile selects. secret: true files are credentials: they are left out unless the person includes secrets and confirms, and are represented as a sign-in to repeat on the target machine. rewritePaths turns the home path into a portable token. omit names, as dotted JSON paths, the fields of a settings file that belong to the machine or the person (a device id, payment cards): save leaves them out, and load keeps the machine's own values there. Every entry is optional: a tool can run without its settings file, and save then records nothing for it. The Codex LSP runtime keeps only its own scripts; its node_modules are installed again from package.json. No entry may point into the GnuPG key store, which save refuses by rule.",
   "adapters": {
     "codex": {
       "files": [
@@ -215,6 +215,24 @@
           "live": "{HOME}/.wslconfig",
           "windowsOnly": true,
           "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "aside": {
+      "files": [
+        {
+          "repo": "configs/aside/settings.json",
+          "live": "{HOME}/.aside/u/0/settings.json",
+          "optional": true,
+          "omit": [
+            "routineDeviceId",
+            "paymentUse.cards",
+            "paymentUse.defaultCardId",
+            "paymentUse.cardPrefs",
+            "communication.identities",
+            "externalPasswordManagers"
+          ]
         }
       ],
       "dirs": []

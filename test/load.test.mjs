@@ -63,6 +63,21 @@ test('a first load changes only the declared resources that differ', async (t) =
   assert.deepEqual([again.results.length, again.exitCode], [0, 0]);
 });
 
+// The fields a profile leaves out (a device id, payment cards) belong to the machine: a load
+// writes the profile's values and keeps the machine's own at those paths.
+test('a load keeps the machine\'s own values at the fields a settings file omits', async (t) => {
+  const w = world(t);
+  mkdirSync(path.join(w.dataRoot, 'configs/app'), { recursive: true });
+  writeFileSync(path.join(w.dataRoot, 'configs/app/settings.json'), JSON.stringify({ theme: 'dark', paymentUse: { enabled: true } }, null, 2) + '\n');
+  mkdirSync(path.join(w.home, '.app'), { recursive: true });
+  writeFileSync(path.join(w.home, '.app/settings.json'), JSON.stringify({ theme: 'light', routineDeviceId: 'dev-0002', paymentUse: { cards: [{ last4: '1111' }], enabled: false } }));
+  const p = { ...profile, files: [{ repo: 'configs/app/settings.json', live: '{HOME}/.app/settings.json', omit: ['routineDeviceId', 'paymentUse.cards'] }], dirs: [] };
+  const planned = planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() });
+  await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(w.home, '.app/settings.json'), 'utf8')), { theme: 'dark', paymentUse: { enabled: true, cards: [{ last4: '1111' }] }, routineDeviceId: 'dev-0002' });
+  assert.equal(planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() }).plan.actions.length, 0, 'a second load has nothing to do');
+});
+
 test('a load logs each action start and end with its duration under the state root', async (t) => {
   const w = world(t);
   const planned = plan(w);

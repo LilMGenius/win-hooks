@@ -75,6 +75,20 @@ test('a save previews, commits only with its approval, and restores the captured
   assert.equal(again.status, 'satisfied');
 });
 
+// An adapter names fields of a settings file that belong to this machine or person (a device id,
+// payment cards): save leaves them out of the profile.
+test('fields a settings file marks omitted never reach the profile', async (t) => {
+  const { home, dataRoot } = machine(t, { '.app/settings.json': JSON.stringify({ theme: 'dark', routineDeviceId: 'dev-0001', paymentUse: { cards: [{ last4: '4242' }], enabled: true } }) });
+  const p = { files: [{ repo: 'configs/app/settings.json', live: '{HOME}/.app/settings.json', omit: ['routineDeviceId', 'paymentUse.cards'] }], dirs: [] };
+  writeFileSync(path.join(dataRoot, 'manifest.json'), JSON.stringify(p, null, 2) + '\n');
+  const prepared = await prepareSave({ dataRoot, profile: p, home });
+  commitSave(prepared, { approval: prepared.preview.digest });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dataRoot, 'configs/app/settings.json'), 'utf8')), { theme: 'dark', paymentUse: { enabled: true } });
+  writeFileSync(path.join(home, '.app/settings.json'), 'not json');
+  const broken = await prepareSave({ dataRoot, profile: p, home });
+  assert.deepEqual(broken.preview.refused.map((r) => r.repo), ['configs/app/settings.json'], 'a file whose omitted fields cannot be found is refused');
+});
+
 test('a preview made stale by a data root change cannot be committed', async (t) => {
   const { home, dataRoot } = machine(t, { '.tool/settings.json': '{}', '.tool/rules/a.rules': 'x' });
   writeManifest(dataRoot);

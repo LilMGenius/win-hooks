@@ -13,8 +13,43 @@ export function readProfileFiles(file = TABLE) {
     if (Boolean(e.secret) !== e.repo.startsWith('secrets/')) throw new Error(id + ': ' + e.repo + ' must sit under secrets/ exactly when it is a secret');
     if (!/^(configs|secrets)\/[A-Za-z0-9._/-]+$/.test(e.repo) || e.repo.includes('..')) throw new Error(id + ': not a profile path: ' + e.repo);
     if (!/^\{(HOME|CLI_PROXY_API_HOME)\}\//.test(e.live)) throw new Error(id + ': a live path starts at {HOME} or {CLI_PROXY_API_HOME}: ' + e.live);
+    if (e.omit !== undefined && !(Array.isArray(e.omit) && e.omit.every((p) => /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(p)))) throw new Error(id + ': omit lists dotted JSON field paths: ' + e.repo);
   }
   return t.adapters;
+}
+
+// omit names the fields of a JSON settings file that belong to the machine or the person (a
+// device id, payment cards), as dotted paths. Save removes them; load writes the profile's values
+// and puts the machine's own back at those paths, so they never travel and are never overwritten.
+const at = (p) => p.split('.');
+
+export function stripPaths(text, paths) {
+  const o = JSON.parse(text);
+  for (const p of paths) {
+    const k = at(p);
+    let n = o;
+    for (const s of k.slice(0, -1)) n = n !== null && typeof n === 'object' ? n[s] : undefined;
+    if (n !== null && typeof n === 'object') delete n[k.at(-1)];
+  }
+  return JSON.stringify(o, null, 2) + '\n';
+}
+
+export function keepPaths(profileText, liveText, paths) {
+  let live;
+  try { live = JSON.parse(liveText); } catch { return profileText; }
+  const o = JSON.parse(profileText);
+  let kept = false;
+  for (const p of paths) {
+    const k = at(p);
+    let v = live;
+    for (const s of k) v = v !== null && typeof v === 'object' ? v[s] : undefined;
+    if (v === undefined) continue;
+    let n = o;
+    for (const s of k.slice(0, -1)) { if (n[s] === null || typeof n[s] !== 'object') n[s] = {}; n = n[s]; }
+    n[k.at(-1)] = v;
+    kept = true;
+  }
+  return kept ? JSON.stringify(o, null, 2) + '\n' : profileText;
 }
 
 // The files and dirs a profile selecting these tools captures; the secret flag stays implied by

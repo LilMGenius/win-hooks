@@ -15,6 +15,7 @@ import path from 'node:path';
 import { digest, sha256 } from './canonical.mjs';
 import { collectRecords } from './collect.mjs';
 import { TEXT_EXTENSIONS, toPortable } from './portable.mjs';
+import { stripPaths } from './profiles/files.mjs';
 import { redactString } from './redact.mjs';
 import { writeAtomic } from './rollback.mjs';
 import { expandTokens } from './runtime.mjs';
@@ -88,13 +89,17 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
   const authRequirements = [];
   const skipped = [];
   const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
-  const take = (repo, live, rewrite) => {
+  const take = (repo, live, rewrite, omit = []) => {
     const never = neverSaved(live, repo);
     if (never) { refused.push({ repo, reason: never + ' is never saved' }); return; }
     const got = readStable(live, retries, io);
     if (!got) { conflicts.push({ repo, reason: 'kept changing while it was read' }); return; }
     let bytes = got.bytes;
     if (rewrite) bytes = Buffer.from(toPortable(bytes.toString('utf8'), home));
+    if (omit.length) {
+      try { bytes = Buffer.from(stripPaths(bytes.toString('utf8'), omit)); }
+      catch { refused.push({ repo, reason: 'is not JSON, so the fields it omits cannot be left out' }); return; }
+    }
     if (!repo.startsWith('secrets/')) {
       const text = bytes.toString('latin1');
       if (redactString(text) !== text) { refused.push({ repo, reason: 'carries a credential or planted canary' }); return; }
@@ -110,7 +115,7 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
       failures.push({ repo: f.repo, reason: 'missing live source ' + f.live });
       continue;
     }
-    try { take(f.repo, live, Boolean(f.rewritePaths)); } catch (e) { failures.push({ repo: f.repo, reason: e.code ?? e.message }); }
+    try { take(f.repo, live, Boolean(f.rewritePaths), f.omit); } catch (e) { failures.push({ repo: f.repo, reason: e.code ?? e.message }); }
   }
   for (const d of profile.dirs ?? []) {
     if (d.repo.startsWith('secrets/') && !includeSecrets) { authRequirements.push({ repo: d.repo, adapterId: d.repo.split('/')[1], kind: 'login' }); continue; }
