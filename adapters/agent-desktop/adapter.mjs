@@ -17,7 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { LifecycleError, lifecycleAdapter, notApplicable, route, runArgv, unsupported, userAction, userAuth } from '../../src/lifecycle.mjs';
 import { APT_HINT, asRoot } from '../../src/managers.mjs';
-import { probeFailed, readIfPresent } from '../probes.mjs';
+import { probeExists, probeFailed, readIfPresent } from '../probes.mjs';
 
 export const SOURCES = Object.freeze({
   claude: 'https://support.claude.com/en/articles/10065433-install-claude-desktop',
@@ -55,9 +55,9 @@ function parseDpkg(stdout) {
 // The OS's own install records, read-only. ctx.appRecords replaces them in fixtures.
 const records = {
   async msix(ctx, name) {
-    const r = await runArgv(ps(ctx, "Get-AppxPackage -Name '" + name + "' | Select-Object Name,Version,InstallLocation,PackageFamilyName | ConvertTo-Json -Compress"), ctx, { timeoutMs: 60_000 });
-    // No powershell.exe means no MSIX store to hold the package; one that started and failed answered nothing.
-    if (r.error === 'ENOENT') return null;
+    const argv = ps(ctx, "Get-AppxPackage -Name '" + name + "' | Select-Object Name,Version,InstallLocation,PackageFamilyName | ConvertTo-Json -Compress");
+    if (!probeExists(argv[0])) return null;
+    const r = await runArgv(argv, ctx, { timeoutMs: 60_000 });
     if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + name, r);
     return parseAppx(r.stdout.text)[0] ?? null;
   },

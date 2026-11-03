@@ -8,7 +8,7 @@
 // never runs it.
 import path from 'node:path';
 import { lifecycleAdapter, notApplicable, runArgv, unsupported, userAction } from '../../src/lifecycle.mjs';
-import { probeFailed } from '../probes.mjs';
+import { probeExists, probeFailed } from '../probes.mjs';
 import { settingsFiles } from '../settings-files.mjs';
 
 export const SOURCES = Object.freeze({ install: 'https://learn.microsoft.com/en-us/windows/wsl/install', config: 'https://learn.microsoft.com/en-us/windows/wsl/wsl-config' });
@@ -26,6 +26,7 @@ export async function detect(ctx) {
   const obs = { id: 'wsl', installed: false, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [], settings: [] };
   if (ctx.platform !== 'win32') return obs;
   obs.settings = settingsFiles(FILES, ctx);
+  if (!ctx.wslVersion && !probeExists(wslExe(ctx))) return obs;
   const r = ctx.wslVersion ? await ctx.wslVersion() : await runArgv([wslExe(ctx), '--version'], ctx, { timeoutMs: 30_000 });
   // A missing wsl.exe or the inbox usage error is an absent WSL; a query that timed out or could
   // not start answered nothing.

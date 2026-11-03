@@ -50,6 +50,17 @@ test("windows probes: a missing powershell.exe or wsl.exe reads as absent", asyn
   assert.equal((await wsl.detect(ctx)).installed, false)
 })
 
+// On a Linux runner simulating win32 the probe's Windows path is not even absolute, so starting it
+// throws before anything runs; a relative SystemRoot reproduces that throw on any host.
+test("windows probes: a probe path that is not a file here reads as absent, never as a throw", async (t) => {
+  const home = scratch(t, "home")
+  const ctx = { platform: "win32", home, env: { SystemRoot: "no-such-root", LOCALAPPDATA: path.join(home, "AppData", "Local"), PATH: scratch(t, "empty-path") } }
+  for (const [file, call] of [["windows-terminal", (m) => m.detect(ctx)], ["agent-desktop", (m) => m.detectApp("claude-desktop", ctx)], ["wsl", (m) => m.detect(ctx)]]) {
+    const m = await import("../../adapters/" + file + "/adapter.mjs")
+    assert.equal((await call(m)).installed, false, file)
+  }
+})
+
 test("wsl: a timed-out wsl --version is a detection failure, while the inbox usage error still reads as absent", async (t) => {
   const { detect } = await import("../../adapters/wsl/adapter.mjs")
   const home = scratch(t, "home")

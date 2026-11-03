@@ -6,7 +6,7 @@
 import path from 'node:path';
 import { lifecycleAdapter, notApplicable, route, runArgv, unsupported } from '../../src/lifecycle.mjs';
 import { WINGET_HINT, winget, wingetOffers } from '../../src/managers.mjs';
-import { probeFailed } from '../probes.mjs';
+import { probeExists, probeFailed } from '../probes.mjs';
 import { settingsFiles } from '../settings-files.mjs';
 
 export const SOURCES = Object.freeze({ install: 'https://learn.microsoft.com/en-us/windows/terminal/install', releases: 'https://github.com/microsoft/terminal/releases' });
@@ -24,9 +24,9 @@ export async function detect(ctx) {
   if (ctx.platform !== 'win32') return obs;
   obs.settings = settingsFiles(FILES, ctx);
   const pkg = ctx.msixRecord ? await ctx.msixRecord(PACKAGE) : await (async () => {
-    const r = await runArgv(ps(ctx, "Get-AppxPackage -Name '" + PACKAGE + "' | Select-Object Version,InstallLocation | ConvertTo-Json -Compress"), ctx, { timeoutMs: 60_000 });
-    // No powershell.exe means no MSIX store to hold the package; one that started and failed answered nothing.
-    if (r.error === 'ENOENT') return null;
+    const argv = ps(ctx, "Get-AppxPackage -Name '" + PACKAGE + "' | Select-Object Version,InstallLocation | ConvertTo-Json -Compress");
+    if (!probeExists(argv[0])) return null;
+    const r = await runArgv(argv, ctx, { timeoutMs: 60_000 });
     if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + PACKAGE, r);
     const text = String(r.stdout.text ?? '').trim();
     return text ? JSON.parse(text) : null;
