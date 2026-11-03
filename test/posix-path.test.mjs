@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { after, test } from "node:test"
@@ -62,4 +62,16 @@ test("an unreadable source is a named failure while the others are still planned
   assert.equal(plan.status, "failed")
   assert.equal(plan.failures[0].file, path.join(h, ".profile"))
   assert.ok(byFile(plan, h)[".config/environment.d/995-agenv-path.conf"])
+})
+
+test("directories agenv creates in a fresh home are private even under umask 0002, and existing ones keep their mode", { skip: process.platform === "win32" && "POSIX modes" }, () => {
+  const h = home()
+  mkdirSync(path.join(h, ".local"))
+  chmodSync(path.join(h, ".local"), 0o755)
+  const previous = process.umask(0o002)
+  try { applyPlan(planPosixPath({ platform: "linux", home: h, dir: dir(h), shell: "/bin/bash" })) } finally { process.umask(previous) }
+  const mode = (rel) => statSync(path.join(h, rel)).mode & 0o777
+  assert.equal(mode(".config"), 0o700)
+  assert.equal(mode(".config/environment.d"), 0o700)
+  assert.equal(mode(".local"), 0o755)
 })

@@ -5,7 +5,7 @@
 // The startup file is never rewritten: one marked block is appended, found anywhere in the file
 // (Arcadia PR #1: a read capped at 8 KiB missed content further in), and a guard keeps PATH free
 // of duplicates when several files source each other.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
 export const BLOCK_BEGIN = "# >>> agenv path >>>"
@@ -83,11 +83,19 @@ export function planPosixPath({ platform, home, dir, shell }) {
 export function applyPlan(plan) {
   const written = []
   for (const a of plan.actions) {
-    mkdirSync(path.dirname(a.file), { recursive: true })
+    // A directory agenv creates is private: under Ubuntu's umask 0002 a new ~/.config would be
+    // group-writable, and systemd user-service installers refuse a unit path below one.
+    for (const d of missingDirs(path.dirname(a.file))) { mkdirSync(d, { mode: 0o700 }); chmodSync(d, 0o700) }
     writeFileSync(a.file, a.content, a.kind === "append" ? { flag: "a" } : undefined)
     written.push(a.file)
   }
   return { written, failures: plan.failures, status: plan.failures.length ? "failed" : "changed" }
+}
+
+function missingDirs(dir) {
+  const out = []
+  for (let d = dir; !existsSync(d); d = path.dirname(d)) out.unshift(d)
+  return out
 }
 
 // The command lines that observe each launch context. A fresh terminal is a login shell started
