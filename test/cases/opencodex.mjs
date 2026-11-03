@@ -37,10 +37,19 @@ async function install(ctx) {
   const system = win ? [process.env.SystemRoot + "\\System32"] : ["/usr/bin", "/bin"]
   const env = { ...ctx.env(), npm_config_prefix: prefix, PATH: [bin, path.dirname(process.execPath), ...system].join(path.delimiter) }
   delete env.Path
-  // A fresh launch here is the prefix itself: tier F never edits the host's login PATH.
+  // A fresh launch here is the prefix itself: tier F never edits the host's login PATH. A shim the
+  // launcher cannot read is reported with its first lines, so the receipt shows which shim form it was.
+  const { readFileSync: read } = await import("node:fs")
   const lctx = { platform: process.platform, home: ctx.home, env, freshLaunch: async (command) => {
-    const r = await L.runArgv([path.join(bin, command + (win ? ".cmd" : "")), "--version"], { platform: process.platform, env })
-    return r.status === "satisfied" ? { status: "satisfied", selected: path.join(bin, command), versionText: r.stdout.text } : { status: "failed", reason: "ocx --version exited " + r.exit }
+    const shim = path.join(bin, command + (win ? ".cmd" : ""))
+    try {
+      const r = await L.runArgv([shim, "--version"], { platform: process.platform, env })
+      return r.status === "satisfied" ? { status: "satisfied", selected: shim, versionText: r.stdout.text } : { status: "failed", reason: "ocx --version exited " + r.exit }
+    } catch (e) {
+      let head = ""
+      try { head = read(shim, "utf8").split(/\r?\n/).slice(0, 12).join(" | ") } catch {}
+      return { status: "failed", reason: (e.code ?? "error") + " " + e.message + " :: " + head }
+    }
   } }
   const out = await L.applyOperation(adapters[0], "install", lctx, { version: VERSION })
   const after = await adapters[0].detect(lctx)
