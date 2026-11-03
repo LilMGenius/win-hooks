@@ -140,7 +140,7 @@ test('catalog lists the founder profile, and adopt and follow change nothing wit
 test('contribute drafts without sending, and a send needs the exact preview', async (t) => {
   const { cli } = world(t);
   const drafted = await cli('contribute', '--adapter', 'ghostty', '--os', 'linux', '--operation', 'install', '--kind', 'gap', '--json');
-  assert.equal(drafted.exit, 3);
+  assert.equal(drafted.exit, 0, 'a written draft is done; sending is its own step');
   assert.equal(drafted.json.draft.kind, 'issue');
   const wrong = await cli('contribute', '--send', drafted.json.draft.id, '--approve', '0'.repeat(64), '--json');
   assert.equal(wrong.exit, 3, 'a wrong preview sends nothing');

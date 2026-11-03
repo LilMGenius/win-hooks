@@ -45,7 +45,9 @@ export async function contribute(values, m) {
     if (draft.kind === 'doctor') return { status: 'satisfied', exitCode: EXIT.ok, route: draft, lines: [draft.reason] };
     const item = saveDraft(m.stateRoot, draft);
     if (item.refused) return { status: 'conflict', exitCode: EXIT.conflict, draft: { id: item.id, state: item.state }, lines: [item.id + ' was withdrawn; it will not be drafted again'] };
-    return { status: 'needs-consent', exitCode: EXIT.userAction, draft: { id: item.id, ...draft }, lines: [draft.kind + ' for ' + draft.target + ': ' + draft.title, '', draft.body, '', 'nothing was sent. To send it: agenv contribute --send ' + item.id + ' --approve ' + draft.preview + (draft.kind === 'pull-request' ? ' --head <your branch>' : '')] };
+    // Drafting is the whole request and it is done; sending is a separate command with its own
+    // approval, so a written draft exits 0 (the plan's contribution-preview journey).
+    return { status: 'changed', exitCode: EXIT.ok, draft: { id: item.id, ...draft }, lines: [draft.kind + ' for ' + draft.target + ': ' + draft.title, '', draft.body, '', 'nothing was sent. To send it: agenv contribute --send ' + item.id + ' --approve ' + draft.preview + (draft.kind === 'pull-request' ? ' --head <your branch>' : '')] };
   } catch (e) {
     if (e instanceof ContributeError) return { status: 'failed', exitCode: e.exitCode, error: e.code, lines: [e.message] };
     throw e;
