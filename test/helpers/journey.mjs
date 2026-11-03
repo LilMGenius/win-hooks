@@ -56,11 +56,11 @@ export async function onGuest(ctx, target, { rc } = {}) {
   const g = { guest, win, home, exe, join, base, run, ps, sh, commit: built.commit, captures: [], transcript: [] }
   g.push = async (src, dest) => { const p = await lab(ctx, ["push", "--name", guest.name, "--src", src, "--dest", dest], { timeoutMs: 1_200_000 }); return p.record.exit === 0 }
   g.install = async (dir) => (win
-    ? ps("& " + psq(join(dir, "install.ps1")) + "; exit $LASTEXITCODE", { timeoutMs: 600_000 })
+    ? run([PS, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(dir, "install.ps1")], { timeoutMs: 600_000 })
     : sh("sh " + shq(join(dir, "install.sh")), { timeoutMs: 600_000 }))
-  // A journey step: the installed binary with --json, its exit and parsed output.
+  // A journey step: the installed binary itself with --json, its exit and parsed output.
   g.agenv = async (args, opts) => {
-    const r = win ? await ps("& " + psq(exe) + " " + args.map(psq).join(" ") + " --json; exit $LASTEXITCODE", { timeoutMs: 600_000, ...opts }) : await run([exe, ...args, "--json"], { timeoutMs: 600_000, ...opts })
+    const r = await run([exe, ...args, "--json"], { timeoutMs: 600_000, ...opts })
     const out = { ...r, json: json(r.stdout.trim()) }
     const tilde = (s) => String(s).replaceAll(home, "~")
     const j = out.json ?? {}
@@ -109,7 +109,8 @@ export async function onGuest(ctx, target, { rc } = {}) {
     if (!win) return sh("printf '\\033[2J\\033[H' | sudo -n tee /dev/tty1 >/dev/null; printf %s " + shq(b64(text)) + " | base64 -d | sudo -n tee /dev/tty1 >/dev/null")
     const file = join(base, "transcript.txt")
     await g.write(file, text)
-    await g.write(join(base, "show.ps1"), "$Host.UI.RawUI.WindowTitle = 'agenv journey'\nGet-Content -LiteralPath " + psq(file) + "\n")
+    // The base snapshot was taken with the Start menu open; Escape from the new window closes it.
+    await g.write(join(base, "show.ps1"), "$Host.UI.RawUI.WindowTitle = 'agenv journey'\nStart-Sleep -Milliseconds 800\n(New-Object -ComObject WScript.Shell).SendKeys('{ESC}')\nClear-Host\nGet-Content -LiteralPath " + psq(file) + "\n")
     const tr = PS + " -NoExit -NoProfile -ExecutionPolicy Bypass -File " + join(base, "show.ps1")
     await run(["C:\\Windows\\System32\\schtasks.exe", "/Create", "/TN", "agenv-journey-show", "/TR", tr, "/SC", "ONCE", "/ST", "23:59", "/IT", "/F"])
     await run(["C:\\Windows\\System32\\schtasks.exe", "/Run", "/TN", "agenv-journey-show"])
