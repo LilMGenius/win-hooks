@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.13.6",
+      "tag": "v0.13.6",
+      "at": "2026-11-03T23:44:10+09:00",
+      "through": "cdd7cffaed02d808822adf9c5a36e533b936b786",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "packaging",
+          "subject": "the Linux binary could not start on a clean Ubuntu guest",
+          "breaking": false,
+          "sha": "cdd7cffaed02d808822adf9c5a36e533b936b786"
+        }
+      ]
+    },
+    {
       "version": "0.13.5",
       "tag": "v0.13.5",
       "at": "2026-11-03T23:19:48+09:00",
