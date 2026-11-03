@@ -135,7 +135,9 @@ export async function launchCommand(file, args, ctx = {}) {
   return { executable: node ?? process.execPath, args: [target, ...args] };
 }
 
-export function commandAdapter({ id, commands, versionArgs = ['--version'], versionPattern = /(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)/, parseVersion = null, capabilities = [], timeoutMs = 15_000 }) {
+// launcher(file, args, ctx) lets an adapter start a launcher file it knows better than the generic
+// rules (VS Code's code.cmd runs Code.exe as Node); it returns { executable, args, env } or null.
+export function commandAdapter({ id, commands, versionArgs = ['--version'], versionPattern = /(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)/, parseVersion = null, launcher = null, capabilities = [], timeoutMs = 15_000 }) {
   return defineAdapter({
     id,
     capabilities,
@@ -171,10 +173,10 @@ export function commandAdapter({ id, commands, versionArgs = ['--version'], vers
         observation.ambiguities.push({ kind: 'inaccessible', detail: e.code ?? e.message });
         return observation;
       }
-      const launch = await launchCommand(route.realPath, versionArgs, { ...ctx, env });
+      const launch = (launcher && (await launcher(route.realPath, versionArgs, { ...ctx, env }))) || (await launchCommand(route.realPath, versionArgs, { ...ctx, env }));
       if (launch.ambiguity) { observation.ambiguities.push(launch.ambiguity); return observation; }
       const { executable, args } = launch;
-      const r = await probe(env, (scratchEnv) => run({ executable, args, env: scratchEnv, timeoutMs, cwd: ctx.cwd }));
+      const r = await probe(env, (scratchEnv) => run({ executable, args, env: { ...scratchEnv, ...(launch.env ?? {}) }, timeoutMs, cwd: ctx.cwd }));
       observation.executable = r.status === 'satisfied';
       if (!observation.executable) observation.ambiguities.push({ kind: 'not-executable', detail: r.error ?? 'exit ' + r.exit });
       const text = r.stdout.text + '\n' + r.stderr.text;

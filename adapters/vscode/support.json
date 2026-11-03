@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "reads the application package.json; tier F fixtures, no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-20"
+    },
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "winget Microsoft.VisualStudioCode route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "winget Microsoft.VisualStudioCode route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings and extensions are profile files the files adapter writes when selected"
+    },
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "the owning installer does this; agenv keeps the editor and its extensions"
+    },
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "the owning installer does this; agenv keeps the editor and its extensions"
+    },
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "Settings Sync sign-in is made inside the editor"
+    },
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "the editor runs no background service"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "runs code --version (code.cmd as Code.exe on its cli.js on Windows); tier F fixtures",
+      "evidence": ".omo/evidence/agenv-execution/task-20"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unverified",
+      "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "the command has the application version; update vscode"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "the command goes with the application"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "reads the application package.json; tier F fixtures, no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-20"
+    },
+    {
+      "adapter": "vscode",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "Homebrew cask visual-studio-code route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "vscode",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "Homebrew cask visual-studio-code route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "vscode",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings and extensions are profile files the files adapter writes when selected"
+    },
+    {
+      "adapter": "vscode",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "the owning installer does this; agenv keeps the editor and its extensions"
+    },
+    {
+      "adapter": "vscode",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "the owning installer does this; agenv keeps the editor and its extensions"
+    },
+    {
+      "adapter": "vscode",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "Settings Sync sign-in is made inside the editor"
+    },
+    {
+      "adapter": "vscode",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "the editor runs no background service"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "runs code --version (code.cmd as Code.exe on its cli.js on Windows); tier F fixtures",
+      "evidence": ".omo/evidence/agenv-execution/task-20"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unverified",
+      "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "the command has the application version; update vscode"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "the command goes with the application"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "reads the application package.json; tier F fixtures, no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-20"
+    },
+    {
+      "adapter": "vscode",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "snap code route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "vscode",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "snap code route declared; no run on this OS yet"
+    },
+    {
+      "adapter": "vscode",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "settings and extensions are profile files the files adapter writes when selected"
+    },
+    {
+      "adapter": "vscode",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "the owning installer does this; agenv keeps the editor and its extensions"
+    },
+    {
+      "adapter": "vscode",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "the owning installer does this; agenv keeps the editor and its extensions"
+    },
+    {
+      "adapter": "vscode",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "Settings Sync sign-in is made inside the editor"
+    },
+    {
+      "adapter": "vscode",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "the editor runs no background service"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "runs code --version (code.cmd as Code.exe on its cli.js on Windows); tier F fixtures",
+      "evidence": ".omo/evidence/agenv-execution/task-20"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unverified",
+      "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "the command has the application version; update vscode"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "the command goes with the application"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "the command has no settings, account or service of its own"
+    }
+  ]
+}
