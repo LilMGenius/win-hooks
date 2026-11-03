@@ -79,6 +79,8 @@ export async function live(ctx, target) {
   }
   if (!win) {
     await guestRun(ctx, guest, ["/bin/chmod", "0755", dest.agenv, dest.floor, dest.node, join(dest.electron, "electron"), join(dest.electron, "chrome-sandbox")])
+    // The base image ships without a package index, so it is fetched before the install.
+    await guestRun(ctx, guest, ["/usr/bin/sudo", "-n", "/usr/bin/apt-get", "update", "-q"], { timeoutMs: 600_000 })
     const libs = await guestRun(ctx, guest, ["/usr/bin/sudo", "-n", "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/apt-get", "install", "-y", "-q", "libatomic1", "libgtk-3-0t64", "libnss3", "libasound2t64", "libgbm1", "xvfb"], { timeoutMs: 1_200_000 })
     ctx.check("linux-window-prerequisites", libs?.exit === 0, { exit: libs?.exit, timedOut: libs?.timedOut, stderr: String(libs?.stderr ?? "").slice(-300) })
   }
