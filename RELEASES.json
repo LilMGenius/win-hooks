@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.41.6",
+      "tag": "v0.41.6",
+      "at": "2026-11-04T04:33:56+09:00",
+      "through": "3b57942c6cd19f58e5132883994abb057354fcc7",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "an npm shim for a native program read as ambiguous",
+          "breaking": false,
+          "sha": "3b57942c6cd19f58e5132883994abb057354fcc7"
+        }
+      ]
+    },
+    {
       "version": "0.41.5",
       "tag": "v0.41.5",
       "at": "2026-11-04T04:30:31+09:00",
