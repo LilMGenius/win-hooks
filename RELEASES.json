@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.48.0",
+      "tag": "v0.48.0",
+      "at": "2026-11-04T07:09:44+09:00",
+      "through": "8b11ff9645510e29cc59f6751570707d05b32073",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "profiles",
+          "subject": "opencode settings had no owner",
+          "breaking": false,
+          "sha": "8b11ff9645510e29cc59f6751570707d05b32073"
+        }
+      ]
+    },
+    {
       "version": "0.47.0",
       "tag": "v0.47.0",
       "at": "2026-11-04T07:08:32+09:00",
