@@ -26,11 +26,11 @@ export const SOURCES = Object.freeze({
   chatgptApp: 'https://learn.chatgpt.com/docs/app',
 });
 
-export const CLAUDE_KEY = Object.freeze({ url: SOURCES.claudeKey, sha256: 'bd70a5e4a268002704024ceba7f8446024114e94f3f0bdd11c23a9e592be81c6' });
-export const CLAUDE_REPO = 'deb [signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main';
+const CLAUDE_KEY = Object.freeze({ url: SOURCES.claudeKey, sha256: 'bd70a5e4a268002704024ceba7f8446024114e94f3f0bdd11c23a9e592be81c6' });
+const CLAUDE_REPO = 'deb [signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main';
 
 // Per app: MSIX package name, macOS bundle, Linux dpkg package and launcher.
-export const APPS = Object.freeze({
+const APPS = Object.freeze({
   'claude-desktop': { msix: 'Claude', bundle: 'Claude.app', deb: 'claude-desktop', alias: 'claude-desktop.exe' },
   'chatgpt-desktop': { msix: 'OpenAI.Codex', bundle: 'ChatGPT.app', deb: null, alias: 'chatgpt-desktop.exe' },
 });
@@ -38,7 +38,7 @@ export const APPS = Object.freeze({
 // The PowerShell of the environment the adapter acts in (ctx.env), so a probe reads that machine.
 const ps = (ctx, script) => [path.join((ctx.env ?? process.env).SystemRoot ?? process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
 
-export function parseAppx(stdout) {
+function parseAppx(stdout) {
   const j = JSON.parse(String(stdout).trim() || 'null');
   return j ? [].concat(j) : [];
 }
@@ -47,7 +47,7 @@ function plistVersion(file) {
   return readIfPresent(() => readFileSync(file, 'utf8'), '').match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1] ?? null;
 }
 
-export function parseDpkg(stdout) {
+function parseDpkg(stdout) {
   const [status, version] = String(stdout).trim().split('\t');
   return /install ok installed/.test(status ?? '') ? version ?? null : null;
 }

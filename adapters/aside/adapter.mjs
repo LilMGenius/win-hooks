@@ -19,25 +19,13 @@ export const SCRIPTS = Object.freeze({
     ps1: { url: SOURCES.ps1, sha256: '7c075f94516e91a52323edee93474e2a0e374cd1f6c4456c1874686db82cbcad' },
   },
 });
-export const OMIT = Object.freeze(['routineDeviceId', 'paymentUse.cards', 'paymentUse.defaultCardId', 'paymentUse.cardPrefs', 'communication.identities', 'externalPasswordManagers']);
+const OMIT = Object.freeze(['routineDeviceId', 'paymentUse.cards', 'paymentUse.defaultCardId', 'paymentUse.cardPrefs', 'communication.identities', 'externalPasswordManagers']);
 export const FILES = Object.freeze([
   { repo: 'configs/aside/settings.json', live: '{HOME}/.aside/u/0/settings.json', optional: true, secret: false, omit: OMIT },
   { live: '{HOME}/.aside/u/0/credentials.json', secret: true, reason: 'account credentials' },
   { live: '{HOME}/.aside/accounts.json', secret: true, reason: 'signed-in accounts' },
   { live: '{HOME}/.aside/console-state-key', secret: true, reason: 'a local encryption key' },
 ]);
-
-// Removes the omitted paths from a settings object, so a capture never carries them.
-export function stripOmitted(settings) {
-  const out = structuredClone(settings);
-  for (const p of OMIT) {
-    const keys = p.split('.');
-    let node = out;
-    for (const k of keys.slice(0, -1)) node = node?.[k];
-    if (node && typeof node === 'object') delete node[keys.at(-1)];
-  }
-  return out;
-}
 
 export const parseVersion = (text) => String(text ?? '').match(/\b(\d+\.\d+\.\d+\.\d+)\b/)?.[1] ?? null;
 const base = commandAdapter({ id: 'aside', commands: ['aside'], parseVersion });

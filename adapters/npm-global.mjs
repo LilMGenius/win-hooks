@@ -4,7 +4,7 @@
 // in its own home directory is not npm's and is never removed by uninstall.
 import { route } from '../src/lifecycle.mjs';
 
-export const NPM_HINT = 'npm comes with Node.js; select the node adapter to install it';
+const NPM_HINT = 'npm comes with Node.js; select the node adapter to install it';
 
 export function npmRoute({ pkg, verb, source, oses = ['windows', 'macos', 'linux'], requires = ['node'], permissions = ['network', 'write-home'], extra = {} }) {
   const plan = verb === 'uninstall'

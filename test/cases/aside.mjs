@@ -9,13 +9,15 @@ const VERSION = "1.26.1028.2335"
 async function run(ctx, { version }) {
   const A = await mod("adapters/aside/adapter.mjs")
   const L = await mod("src/lifecycle.mjs")
+  const P = await mod("src/profiles/files.mjs")
   const a = A.adapters[0]
   const extra = plantFiles(ctx, A.FILES, ctx.home)
   const c = { platform: process.platform, home: ctx.home, env: { ...ctx.env(), ...extra, PATH: "" }, freshWhich: async () => null }
   const d = await a.detect(c)
   checkSettings(ctx, d, A.FILES)
   const s = { routineDeviceId: "x", paymentUse: { cards: [1], defaultCardId: "y", keep: true }, communication: { identities: [1], other: 1 }, externalPasswordManagers: [1], timezone: "UTC" }
-  const stripped = A.stripOmitted(s)
+  // The omit list the adapter declares, applied by the function save itself strips with.
+  const stripped = JSON.parse(P.stripPaths(JSON.stringify(s), A.FILES[0].omit))
   ctx.check("account-paths-omitted", !("routineDeviceId" in stripped) && !("cards" in stripped.paymentUse) && stripped.paymentUse.keep === true && !("identities" in stripped.communication) && !("externalPasswordManagers" in stripped) && stripped.timezone === "UTC", stripped)
   for (const platform of ["win32", "darwin", "linux"]) {
     const p = L.planOperation(a, "install", { platform, home: ctx.home, env: c.env }, { version: VERSION })

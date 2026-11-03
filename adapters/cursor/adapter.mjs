@@ -25,7 +25,7 @@ export const SCRIPTS = Object.freeze({
   },
 });
 
-export function parseCliVersion(text) {
+function parseCliVersion(text) {
   return String(text ?? '').match(/\b(\d{4}\.\d{2}\.\d{2}-[0-9a-f]{7,})\b/)?.[1] ?? null;
 }
 
@@ -33,7 +33,7 @@ export function parseCliVersion(text) {
 // linked from ~/.local/bin elsewhere.
 const cursorRoot = /[\\/](cursor-agent)[\\/]/i;
 const cliBase = commandAdapter({ id: 'cursor-cli', commands: ['agent', 'cursor-agent'], parseVersion: parseCliVersion });
-export async function detectCli(ctx) {
+async function detectCli(ctx) {
   const d = await cliBase.detect(ctx);
   for (const c of d.candidates) if (!c.manager && cursorRoot.test(c.realPath)) c.manager = 'cursor-installer';
   if (d.route && !d.route.manager && cursorRoot.test(d.route.realPath)) {

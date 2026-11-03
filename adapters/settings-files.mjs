@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-export function livePath(live, ctx) {
+function livePath(live, ctx) {
   const env = ctx.env ?? process.env;
   const home = ctx.home ?? env.USERPROFILE ?? env.HOME;
   return path.normalize(live.replace('{HOME}', home).replace('{LOCALAPPDATA}', env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local')));

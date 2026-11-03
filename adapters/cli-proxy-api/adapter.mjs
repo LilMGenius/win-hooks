@@ -45,7 +45,7 @@ export function parseChecksums(text) {
 
 // Versions are resolved before a plan is approved: the latest tag is read from the releases/latest
 // redirect (no REST API quota) and the digest from that release's own checksums.txt.
-export async function resolveRelease({ platform, arch, tag = null, fetchImpl = fetch }) {
+async function resolveRelease({ platform, arch, tag = null, fetchImpl = fetch }) {
   if (!tag) {
     const res = await fetchImpl('https://github.com/' + REPO + '/releases/latest', { redirect: 'manual' });
     const loc = res.headers.get('location') ?? '';
@@ -67,12 +67,12 @@ const exeName = (platform) => (platform === 'win32' ? 'cli-proxy-api.exe' : 'cli
 const tarPath = (platform) => (platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar');
 // The owned root a caller names, else the agenv tools folder in the home, so a profile that pins
 // only a version (load passes no installRoot) still has one place for versions, pointer and shim.
-export const rootOf = (ctx) => ctx.installRoot ?? (ctx.home ? path.join(ctx.home, '.local', 'share', 'agenv', 'tools', ID) : null);
+const rootOf = (ctx) => ctx.installRoot ?? (ctx.home ? path.join(ctx.home, '.local', 'share', 'agenv', 'tools', ID) : null);
 export const layoutFor = (ctx) => layout({ root: rootOf(ctx), name: NAME, platform: ctx.platform });
 
 // The selected config when the caller names none: the file the profile restores under
 // CLI_PROXY_API_HOME, else the default home the binary itself reads.
-export function defaultConfig(ctx) {
+function defaultConfig(ctx) {
   const env = ctx.env ?? process.env;
   return env.CLI_PROXY_API_HOME ? path.join(env.CLI_PROXY_API_HOME, 'config.yaml') : path.join(ctx.home, '.cli-proxy-api', 'config.yaml');
 }
@@ -168,7 +168,7 @@ export function systemManager(ctx) {
   };
 }
 
-export function listenerCommand(platform, port) {
+function listenerCommand(platform, port) {
   if (platform === 'win32') {
     const ps = 'Get-NetTCPConnection -State Listen -LocalPort ' + Number(port) + ' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique';
     return [path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')];

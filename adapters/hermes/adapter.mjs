@@ -80,7 +80,7 @@ async function wslDistros(ctx) {
   return { available: true, distros: parseWslList(r.stdout.text) };
 }
 
-export async function detectWsl(ctx) {
+async function detectWsl(ctx) {
   const obs = { id: 'hermes-wsl', installed: false, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [], environment: null };
   if (ctx.platform !== 'win32') { obs.ambiguities.push({ kind: 'not-windows', detail: 'WSL exists only on Windows' }); return obs; }
   const w = await wslDistros(ctx);

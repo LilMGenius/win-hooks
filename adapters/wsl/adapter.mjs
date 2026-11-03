@@ -17,7 +17,7 @@ export const FILES = Object.freeze([
 ]);
 
 // wsl --version prints UTF-16 and localised labels; the first dotted four-part number is WSL's.
-export function parseWslVersion(text) {
+function parseWslVersion(text) {
   return String(text ?? '').replace(/\u0000/g, '').match(/(\d+\.\d+\.\d+\.\d+)/)?.[1] ?? null;
 }
 
