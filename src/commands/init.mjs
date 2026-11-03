@@ -16,9 +16,9 @@ const PREREQUISITES = ['git'];
 // A new profile manifest: the selected tools at the versions this machine runs, the settings files
 // their adapters own (adapters/profile-files.json), and CLI_PROXY_API_HOME as this machine sets it,
 // with the home path as a token.
-export function writeProfile({ dataRoot, select, inventory, env, home }) {
+export function writeProfile({ dataRoot, select, inventory, env, home, installable = () => true }) {
   const versions = Object.fromEntries(inventory.tools.filter((t) => t.route?.version).map((t) => [t.id, t.route.version]));
-  const tools = select.map((id) => (versions[id] ? { id, version: versions[id] } : { id }));
+  const tools = select.filter(installable).map((id) => (versions[id] ? { id, version: versions[id] } : { id }));
   const { files, dirs } = profileEntries(select);
   const proxy = env.CLI_PROXY_API_HOME && select.includes('cli-proxy-api') ? { env: { CLI_PROXY_API_HOME: env.CLI_PROXY_API_HOME.split(home).join('{HOME}') } } : {};
   mkdirSync(dataRoot, { recursive: true });

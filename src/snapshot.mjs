@@ -49,7 +49,9 @@ export async function ensureSnapshot(m, { create = false } = {}) {
   const inventory = await inspect({ registry, select: owned, ctx: { env: m.env, platform: m.platform, home: m.home } });
   // A tool counts when it runs here at a known version, since a profile pins every tool it names.
   const select = inventory.tools.filter((t) => t.installed && t.route?.version).map((t) => t.id).sort();
-  writeProfile({ dataRoot: d.localPath, select, inventory, env: m.env, home: m.home });
+  // Detection-only tools still bring their settings files, but only tools agenv can install are
+  // pinned as tools, so a load never plans an install no adapter can run.
+  writeProfile({ dataRoot: d.localPath, select, inventory, env: m.env, home: m.home, installable: (id) => Boolean(registry.get(id)?.lifecycle) });
   for (const args of [['init', '-q', '-b', 'main'], ['config', 'core.autocrlf', 'false']]) { const r = await call(git, args, m, d.localPath); if (!r.ok) throw new SnapshotError('git-failed', 'git ' + args[0] + ' failed: ' + r.err); }
   const visibility = d.visibility === 'public' ? '--public' : '--private';
   let name = null;

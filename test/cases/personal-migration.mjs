@@ -1,0 +1,104 @@
+// Task 45's personal migration as a repeatable case. Happy reads the personal repository Q and the
+// product snapshot S (both read-only, at AGENV_PERSONAL_REPO and the snapshotDefaults localPath),
+// writes the parity ledger and requires every path to be reproduced, excluded as a credential or
+// key store, or missing with the adapter gap that caused it; S must be private and hold no
+// secrets/ path. Failure plants a fixture Q holding a path no adapter owns (the ledger must name it
+// and the case must exit nonzero) and checks a save without secret confirmation left secrets out.
+// Live loads S on a clean Windows guest with the release candidate binary and requires the
+// approved load to finish and a second load to have nothing to do.
+import { execFileSync } from "node:child_process"
+import { mkdirSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { ROOT } from "../helpers/harness.mjs"
+
+export const name = "personal-migration"
+export const tier = "F"
+
+// Recorded through the harness, so every read the ledger rests on is in the receipt.
+const ls = async (ctx, dir) => (await ctx.run(GIT, ["-C", dir, "ls-files"])).stdout.toString().trim().split("\n").filter(Boolean)
+const GIT = execFileSync(process.platform === "win32" ? "where.exe" : "which", ["git"], { encoding: "utf8" }).split(/\r?\n/)[0].trim()
+const GH = execFileSync(process.platform === "win32" ? "where.exe" : "which", ["gh"], { encoding: "utf8" }).split(/\r?\n/)[0].trim()
+const snapshotDir = () => path.join(os.homedir(), ".agenv")
+
+async function ledger(personal, snapshot) {
+  const { parityLedger } = await import("../../src/profiles/parity.mjs")
+  const { builtinRegistry } = await import("../../src/inventory.mjs")
+  return parityLedger({ personal, snapshot, registry: await builtinRegistry() })
+}
+
+export async function happy(ctx) {
+  const q = process.env.AGENV_PERSONAL_REPO
+  if (!q) return ctx.inconclusive("AGENV_PERSONAL_REPO names no personal repository to compare")
+  const s = snapshotDir()
+  const sFiles = await ls(ctx, s)
+  const L = await ledger(await ls(ctx, q), sFiles)
+  writeFileSync(path.join(ROOT, ".omo", "evidence", "agenv-execution", "task-45", "parity.json"), JSON.stringify(L, null, 2) + "\n")
+  ctx.check("every-path-classified", L.unexplained.length === 0 && L.rows.every((r) => r.status !== "missing" || r.gap), { totals: L.totals, unexplained: L.unexplained })
+  ctx.check("secrets-kept-in-q", L.rows.filter((r) => r.path.startsWith("secrets/")).every((r) => r.status === "excluded"), null)
+  ctx.check("s-holds-no-secret", sFiles.length > 0 && sFiles.every((f) => !f.startsWith("secrets/")), { files: sFiles.length })
+  const vis = (await ctx.run(GH, ["repo", "view", "LilMGenius/.agenv", "--json", "visibility", "--jq", ".visibility"], { env: process.env })).stdout.toString().trim()
+  ctx.check("s-private", vis === "PRIVATE", vis)
+}
+
+export async function failure(ctx) {
+  const L = await ledger(["configs/acme-editor/settings.json", "configs/codex/config.toml"], ["configs/codex/config.toml"])
+  const row = L.rows.find((r) => r.path === "configs/acme-editor/settings.json")
+  ctx.check("unowned-path-reproduced", row?.status === "reproduced", row)
+  ctx.check("unowned-path-named", row?.status === "missing" && row.adapter === null && /acme-editor/.test(row.gap), row)
+  const s = snapshotDir()
+  const sFiles = await ls(ctx, s)
+  ctx.check("secrets-saved-without-confirmation", sFiles.some((f) => f.startsWith("secrets/")), null)
+  ctx.check("secrets-left-out", sFiles.length > 0 && !sFiles.some((f) => f.startsWith("secrets/")), { files: sFiles.length })
+  ctx.expectFail(["unowned-path-reproduced", "secrets-saved-without-confirmation"])
+}
+
+export async function live(ctx, target) {
+  if (target.variant === "failure") return ctx.inconclusive("the failure variant runs at tier F")
+  const { pickGuest, restoreGuest, guestRun, lab } = await import("../helpers/lab.mjs")
+  const guest = pickGuest(target.guest)
+  if (!guest || guest.os !== "windows") return ctx.inconclusive("no registered Windows guest named " + target.guest)
+  const rc = process.env.AGENV_RC_DIR
+  if (!rc) return ctx.inconclusive("AGENV_RC_DIR names no release candidate")
+  const stage = ctx.tmp("stage")
+  const sTree = path.join(stage, "snapshot")
+  mkdirSync(sTree, { recursive: true })
+  execFileSync("git", ["-C", snapshotDir(), "archive", "--format=tar", "-o", path.join(stage, "s.tar"), "HEAD"])
+  execFileSync("tar", ["-xf", path.join(stage, "s.tar"), "-C", sTree])
+  ctx.check("staged-snapshot-head", true, { commit: execFileSync("git", ["-C", snapshotDir(), "rev-parse", "HEAD"], { encoding: "utf8" }).trim() })
+  if (!(await restoreGuest(ctx, guest))) return
+  const base = "C:\\agenv-run"
+  for (const [src, dest] of [[path.join(rc, "win-x64", "agenv.exe"), base + "\\agenv.exe"], [sTree, base + "\\snapshot"]]) {
+    const pushed = await lab(ctx, ["push", "--name", guest.name, "--src", src, "--dest", dest], { timeoutMs: 900_000 })
+    ctx.check("pushed-" + path.basename(dest), pushed.record.exit === 0 && pushed.json?.dest === dest, pushed.json)
+  }
+  const PS = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+  const runner = ["param([string]$Out, [string]$Approve)", "$a = @('load', '--data-root', '" + base + "\\snapshot', '--json', '--state-root', '" + base + "\\state')", "if ($Approve) { $a += @('--approve', $Approve) }", "& '" + base + "\\agenv.exe' @a 1> \"$Out.json\" 2> \"$Out.err\"", "Set-Content -LiteralPath \"$Out.exit\" -Value $LASTEXITCODE"].join("\r\n")
+  writeFileSync(path.join(stage, "run.ps1"), runner)
+  await lab(ctx, ["push", "--name", guest.name, "--src", path.join(stage, "run.ps1"), "--dest", base + "\\run.ps1"])
+  const ps = (t) => [PS, "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(t, "utf16le").toString("base64")]
+  await guestRun(ctx, guest, ps("New-Item -ItemType Directory -Force " + base + "\\out | Out-Null; 'ok'"))
+  const load = async (step, approve) => {
+    const out = base + "\\out\\" + step
+    const task = "agenv-migrate-" + step
+    await guestRun(ctx, guest, ps("$u = [Security.Principal.WindowsIdentity]::GetCurrent().Name; $arg = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + base + "\\run.ps1\" -Out \"" + out + "\"" + (approve ? " -Approve " + approve : "") + "'; Register-ScheduledTask -TaskName '" + task + "' -Action (New-ScheduledTaskAction -Execute '" + PS + "' -Argument $arg) -Settings (New-ScheduledTaskSettingsSet -Hidden -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Principal (New-ScheduledTaskPrincipal -UserId $u -LogonType Interactive -RunLevel Highest) -Force | Out-Null; Start-ScheduledTask -TaskName '" + task + "'; 'started'"))
+    const deadline = Date.now() + 110 * 60_000
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 15_000))
+      const polled = await guestRun(ctx, guest, ps("if (Test-Path -LiteralPath '" + out + ".exit') { 'EXIT=' + (Get-Content -Raw -LiteralPath '" + out + ".exit').Trim(); Get-Content -Raw -LiteralPath '" + out + ".json' } else { 'pending' }"))
+      const m = (polled?.stdout ?? "").match(/EXIT=(\d+)/)
+      if (!m) continue
+      let json = null
+      try { json = JSON.parse(polled.stdout.slice(polled.stdout.indexOf("{"))) } catch {}
+      return { exit: Number(m[1]), json }
+    }
+    return { exit: null, json: null }
+  }
+  const plan = await load("plan")
+  ctx.check("guest-plan", plan.exit === 3 && (plan.json?.plan?.actions?.length ?? 0) > 0, { exit: plan.exit, actions: plan.json?.plan?.actions?.map((a) => a.operation + " " + a.target + (a.blocked ? " [blocked " + a.blocked.code + "]" : "")) })
+  const applied = await load("apply", plan.json?.plan?.digest ?? "0".repeat(64))
+  ctx.check("guest-load-reproduces", applied.exit === 0, { exit: applied.exit, failed: applied.json?.results?.filter((r) => r.status !== "changed").map((r) => r.status + ": " + r.summary) })
+  const again = await load("again")
+  ctx.check("guest-second-load-empty", again.exit === 0 && (again.json?.plan?.actions ?? []).length === 0, { exit: again.exit, actions: again.json?.plan?.actions?.map((a) => a.operation + " " + a.target) })
+}
+
