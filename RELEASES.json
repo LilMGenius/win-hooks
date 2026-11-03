@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.15.0",
+      "tag": "v0.15.0",
+      "at": "2026-11-04T00:04:46+09:00",
+      "through": "59dceb0ce1a92c548f3228aa8a65f6c1b1fbd8ca",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "lifecycle",
+          "subject": "owned installs and person-only steps had no route",
+          "breaking": false,
+          "sha": "59dceb0ce1a92c548f3228aa8a65f6c1b1fbd8ca"
+        }
+      ]
+    },
+    {
       "version": "0.14.1",
       "tag": "v0.14.1",
       "at": "2026-11-04T00:03:17+09:00",
