@@ -4,7 +4,8 @@
 // on the revision they approved. No shipped adapter with a settings route detects as installed on
 // a bare guest (public profiles carry only tool settings, and win-hooks needs its hosts and the
 // network), so the journey stages the package source with one fixture adapter, settingtool
-// (test/helpers/journey-follow), and runs the real agenv CLI from it under the pinned Node.
+// (test/helpers/journey-follow, kept as .fixture files so node --test never imports them in
+// place), and runs the real agenv CLI from it under the pinned Node.
 // happy and failure run on this host in a temp home; failure leaves the setting as adopted, so the
 // update applies and every conflict check must break. live runs the happy steps on a clean guest.
 import { createHash } from "node:crypto"
@@ -33,8 +34,8 @@ async function stage(ctx) {
   cpSync(path.join(ROOT, "node_modules"), path.join(app, "node_modules"), { recursive: true })
   ctx.check("staged-committed-source", existsSync(path.join(app, "bin", "agenv.mjs")), { commit: head })
   mkdirSync(path.join(app, "adapters", "settingtool"), { recursive: true })
-  cpSync(path.join(FIXTURES, "adapter.mjs"), path.join(app, "adapters", "settingtool", "adapter.mjs"))
-  cpSync(path.join(FIXTURES, "publish.mjs"), path.join(app, "publish.mjs"))
+  cpSync(path.join(FIXTURES, "adapter.mjs.fixture"), path.join(app, "adapters", "settingtool", "adapter.mjs"))
+  cpSync(path.join(FIXTURES, "publish.mjs.fixture"), path.join(app, "publish.mjs"))
   return app
 }
 
