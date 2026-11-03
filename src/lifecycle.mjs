@@ -442,7 +442,9 @@ export function executorAdapter(adapter, ctx) {
     idempotent: Object.fromEntries(Object.entries(adapter.operations).map(([k, v]) => [k, v.every((d) => d.idempotent === true)])),
     async observe(keys) {
       const state = toolState(await adapter.detect(ctx));
-      return Object.fromEntries(keys.map((k) => [k, state]));
+      // A settings key is judged by the configure route at plan time (satisfied), so only the
+      // package carries the detected state.
+      return Object.fromEntries(keys.map((k) => [k, k.startsWith('config:') ? null : state]));
     },
     async apply(action) {
       const out = await applyOperation(adapter, action.operation, ctx, action.inputs);

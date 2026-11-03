@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { digest, sha256 } from '../canonical.mjs';
-import { executorAdapter, planTools } from '../lifecycle.mjs';
+import { declarationFor, executorAdapter, planTools } from '../lifecycle.mjs';
 import { applyLoad, planLoad } from '../load.mjs';
 import { parse } from '../schema.mjs';
 
@@ -95,6 +95,17 @@ export async function planAdoption({ root, entry, registry, support, ctx, stateR
   const overrides = adoption?.overrides ?? [];
   const full = { files: [], dirs: [], ...profile };
   const toolPlan = await planTools({ registry, profile: full, inventory: null, ctx });
+  // A setting the person changed since the adopted revision wrote it is theirs: when the machine
+  // holds neither the adopted value nor the new one, the update's configure is a conflict naming
+  // how to keep it, and nothing overwrites it. A setting kept with --keep is preserved instead.
+  for (const t of toolPlan) {
+    const prev = adoption?.profile?.settings?.[t.id];
+    if (t.operation !== 'configure' || !prev || digest(prev) === digest(t.inputs) || overrides.includes('config:' + t.id + '/settings')) continue;
+    const decl = declarationFor(registry.get(t.id), 'configure', ctx.platform);
+    const seen = await registry.get(t.id).detect(ctx).catch(() => null);
+    if (!seen?.installed || typeof decl.satisfied !== 'function' || (await decl.satisfied(seen, { ...prev, version: t.version }, ctx))) continue;
+    t.preflight = { ...(t.preflight ?? {}), status: 'blocked', blocked: { status: 'conflict', code: 'local-edit', reason: t.id + ' settings were changed on this machine after this profile set them; keep yours with agenv follow --profile ' + entry.id + ' --keep config:' + t.id + '/settings, or set them back to take the update' } };
+  }
   const planned = planLoad({ dataRoot: root, profile: full, home: ctx.home, platform: ctx.platform, arch: ctx.arch, toolPlan, support, overrides });
   const consent = digest({ plan: planned.digest, revision: entry.revision, permissions: profile.permissions });
   return { profile, planned, consent, preserved: planned.plan.preserved, diff: diffProfiles(adoption?.profile ?? null, profile) };

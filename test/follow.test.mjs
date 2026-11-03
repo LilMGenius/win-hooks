@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { createRegistry } from '../src/adapters.mjs';
+import { lifecycleAdapter, route, unsupported } from '../src/lifecycle.mjs';
 import { openJournal } from '../src/journal.mjs';
 import { indexEntry, loadCatalog } from '../src/profiles/catalog.mjs';
 import { profileBytes } from '../src/profiles/export.mjs';
@@ -19,7 +20,7 @@ function profile(tools, permissions = ['network']) {
 }
 
 // A catalog root holding one revision of sample-setup; publish() replaces it with a newer one.
-function catalog(t) {
+function catalog(t, reg = registry) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'agenv-follow-cat-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const publish = (p) => {
@@ -27,7 +28,7 @@ function catalog(t) {
     const bytes = Buffer.from(profileBytes(p));
     writeFileSync(path.join(root, p.id, 'profile.json'), bytes);
     writeFileSync(path.join(root, 'index.json'), JSON.stringify({ schemaVersion: 1, profiles: [indexEntry({ profile: p, bytes, rel: p.id + '/profile.json', creatorApproved: true, support })] }));
-    return loadCatalog({ registry, support, root })[0];
+    return loadCatalog({ registry: reg, support, root })[0];
   };
   return { root, publish };
 }
@@ -86,6 +87,44 @@ test('a profile whose bytes do not match the catalog digest is refused before an
   assert.throws(() => readRevision(c.root, entry), (e) => e.code === 'digest-mismatch');
   const m = machine(t);
   await assert.rejects(planAdoption({ root: c.root, entry, registry, support, ctx: m.ctx, stateRoot: m.stateRoot }), (e) => e.code === 'digest-mismatch');
+});
+
+// A tool whose settings live in one JSON file under the home, configured through its own route.
+function settingsAdapter() {
+  const SRC = 'https://example.invalid/settingtool';
+  const file = (ctx) => path.join(ctx.home, '.settingtool.json');
+  const theme = (ctx) => (existsSync(file(ctx)) ? JSON.parse(readFileSync(file(ctx), 'utf8')).theme : null);
+  const no = unsupported('fixture', SRC);
+  return lifecycleAdapter({
+    id: 'settingtool', commands: ['settingtool'], sources: [SRC],
+    detect: async () => ({ id: 'settingtool', installed: true, executable: true, reachable: null, authenticated: null, inferenceVerified: null, route: { version: '1.0.0' }, candidates: [], ambiguities: [] }),
+    operations: {
+      configure: route({ os: ['windows', 'macos', 'linux'], permissions: ['write-home'], source: SRC, plan: () => [], satisfied: async (seen, inputs, ctx) => theme(ctx) === inputs.theme, apply: async (ctx, inputs) => { writeFileSync(file(ctx), JSON.stringify({ theme: inputs.theme })); return { records: [] }; }, verify: async (after, inputs, ctx) => theme(ctx) === inputs.theme }),
+      install: no, update: no, repair: no, auth: no, service: no, uninstall: no,
+    },
+  });
+}
+
+test('a setting the person changed since adoption is a conflict an update never overwrites', async (t) => {
+  const reg = createRegistry([fakeAdapter(), settingsAdapter()]);
+  const c = catalog(t, reg);
+  const m = machine(t);
+  const withTheme = (theme) => ({ ...profile([{ id: 'settingtool', version: '1.0.0' }], ['network', 'write-home']), settings: { settingtool: { theme } } });
+  const plan = async (entry) => planAdoption({ root: c.root, entry, registry: reg, support, ctx: m.ctx, stateRoot: m.stateRoot });
+  const apply = async (entry, p) => applyAdoption({ entry, adoptionPlan: p, approval: p.consent, registry: reg, ctx: m.ctx, stateRoot: m.stateRoot, journal: openJournal({ stateRoot: m.stateRoot, home: m.root }) });
+  const v1 = c.publish(withTheme('dark'));
+  const first = await apply(v1, await plan(v1)); assert.equal(first.run.exitCode, 0, JSON.stringify(first.run.results.map((r) => r.evidence[0].summary)));
+  const file = path.join(m.root, '.settingtool.json');
+  writeFileSync(file, JSON.stringify({ theme: 'solarized' }));
+  const v2 = c.publish(withTheme('light'));
+  const conflicted = await apply(v2, await plan(v2));
+  assert.deepEqual([conflicted.run.exitCode, conflicted.run.results.map((r) => r.status)], [4, ['conflict']]);
+  assert.match(conflicted.run.results[0].evidence[0].summary, /local-edit: .*--keep config:settingtool\/settings/);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).theme, 'solarized', 'the person\'s setting is kept');
+  assert.equal(readAdoption(m.stateRoot, 'sample-setup').revision.digest, v1.revision.digest, 'the adoption still names the revision the person approved');
+  writeFileSync(file, JSON.stringify({ theme: 'dark' }));
+  assert.equal((await apply(v2, await plan(v2))).run.exitCode, 0, 'settings still as adopted take the update');
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).theme, 'light');
 });
 
 test('stop-follow and local overrides are written, so they hold after a restart', async (t) => {
