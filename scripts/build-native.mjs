@@ -22,6 +22,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex")
 // Which interpreter a shipped script needs on the machine; the binary itself needs no Node.
 const INTERPRETERS = { ".ps1": "pwsh", ".sh": "sh", ".command": "sh" }
+// Windows ships bsdtar in System32; a GNU tar earlier on PATH (Git for Windows) reads C: as a remote host.
+const TAR = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar"
 
 export function hostTarget(platform = process.platform, arch = process.arch) {
   return { "win32-x64": "win-x64", "linux-x64": "linux-x64", "darwin-arm64": "darwin-arm64" }[platform + "-" + arch] ?? null
@@ -94,7 +96,7 @@ function extractMember(archive, member, dir) {
   const zip = archive.endsWith(".zip")
   const r = zip && process.platform === "linux"
     ? spawnSync("unzip", ["-o", "-q", archive, member, "-d", dir], { stdio: "pipe" })
-    : spawnSync("tar", ["-xf", archive, "-C", dir, member], { stdio: "pipe" })
+    : spawnSync(TAR, ["-xf", archive, "-C", dir, member], { stdio: "pipe" })
   if (r.error || r.status !== 0 || !existsSync(dest)) throw new Error("could not extract " + member + " from " + path.basename(archive) + ": " + (r.error?.message ?? String(r.stderr).trim()))
   return dest
 }
@@ -121,7 +123,7 @@ export async function build({ out, target, downloads, root = ROOT }) {
   mkdirSync(stage, { recursive: true })
   const tar = path.join(work, "commit.tar")
   execFileSync("git", ["-C", root, "archive", "--format=tar", "-o", tar, "HEAD", "--", "packaging/native-main.mjs", ...tracked], { maxBuffer: 1 << 28 })
-  execFileSync("tar", ["-xf", tar, "-C", stage])
+  execFileSync(TAR, ["-xf", tar, "-C", stage])
   const trackedSet = new Set(tracked)
   const sourceOf = (rel) => path.join(trackedSet.has(rel) ? stage : root, rel)
   const described = describePayload(sourceOf, files, modes)
