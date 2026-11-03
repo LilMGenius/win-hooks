@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.14.1",
+      "tag": "v0.14.1",
+      "at": "2026-11-04T00:03:17+09:00",
+      "through": "8dedaafa2d79319d66feee948005edd18b11e57e",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "native-probe still expected init to name pwsh as missing",
+          "breaking": false,
+          "sha": "8dedaafa2d79319d66feee948005edd18b11e57e"
+        }
+      ]
+    },
+    {
       "version": "0.14.0",
       "tag": "v0.14.0",
       "at": "2026-11-03T23:54:32+09:00",
