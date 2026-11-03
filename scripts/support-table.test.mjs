@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { problems, progress, render } from './support-table.mjs';
 
-const manifest = { files: [{ repo: 'configs/a.json' }], dirs: [], vscodeExtensions: [], git: {} };
+const manifest = { profileLayout: { files: [{ repo: 'configs/a.json' }], dirs: [], keys: ['vscodeExtensions', 'git'] }, tasks: { omoShims: {} } };
 const reg = (programs) => ({ levels: ['full', 'partial', 'detect', 'planned'], categories: ['IDE'], programs });
 
 test('a capture the manifest does not declare fails', () => {
@@ -16,7 +16,7 @@ test('full support that names nothing fails, planned support that names somethin
 });
 
 test('declared files, lists and keys pass', () => {
-  const out = problems(reg([{ name: 'X', category: 'IDE', level: 'full', what: '', captures: ['files:configs/a.json', 'list:vscodeExtensions', 'key:git'] }]), manifest);
+  const out = problems(reg([{ name: 'X', category: 'IDE', level: 'full', what: '', captures: ['files:configs/a.json', 'list:vscodeExtensions', 'key:git', 'key:tasks.omoShims'] }]), manifest);
   assert.deepEqual(out, []);
 });
 

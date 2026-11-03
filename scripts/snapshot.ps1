@@ -8,12 +8,13 @@
   Run this on the machine that is the source of truth, then commit + push.
 #>
 [CmdletBinding()]
-param([switch]$IncludeSecrets)
+param([switch]$IncludeSecrets, [string]$DataRoot)
 
 . (Join-Path $PSScriptRoot 'common.ps1')
+if ($DataRoot) { Set-DataRoot $DataRoot }
 
-$manifest = Get-Manifest
-$root = Get-RepoRoot
+$manifest = Get-ProfileManifest
+$root = Get-DataRoot
 $snapshotRefused = $false
 
 function Save-Snapshot {

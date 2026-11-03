@@ -1,23 +1,28 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-  Verifies that this repo is a complete, restorable snapshot of the agentic coding env.
+  Verifies the show-me-the-env product and, when a profile is named, that profile.
 .DESCRIPTION
-  -Mode Repo   : only checks that every manifest artifact exists in the repo (works anywhere).
-  -Mode Live   : additionally compares repo snapshots against the live machine and reports drift.
+  -Mode Repo   : checks what this repository owns (layout, product manifest, package boundary,
+                 regressions). With -DataRoot or AGENV_DATA_ROOT it also checks that profile's
+                 snapshot integrity. Works anywhere.
+  -Mode Live   : additionally compares the named profile against the live machine; it needs a
+                 data root and stops without one.
   Exit code 0 = all required checks pass.
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('Repo', 'Live')]
     [string]$Mode = 'Repo',
-    [switch]$CheckTokenization
+    [switch]$CheckTokenization,
+    [string]$DataRoot
 )
 
 . (Join-Path $PSScriptRoot 'common.ps1')
+if ($DataRoot) { Set-DataRoot $DataRoot }
 
-$manifest = Get-Manifest
-$root = Get-RepoRoot
+$product = Get-ProductManifest
+$app = Get-ApplicationRoot
 $failures = @()
 $checks = 0
 
@@ -30,8 +35,8 @@ function Test-Check {
 }
 
 Write-Step 'Repo layout'
-foreach ($p in @('AGENTS.md', 'CLAUDE.md', 'README.md', 'manifest.json', 'skills/load/SKILL.md', 'skills/save/SKILL.md', 'scripts/bootstrap.ps1', 'scripts/bootstrap.sh', 'scripts/copy-desktop-launchers.ps1', 'scripts/snapshot.ps1', 'scripts/verify.ps1', 'scripts/common.ps1', 'launchers/cli-proxy-api-start.cmd', 'launchers/cli-proxy-api-start.command')) {
-    Test-Check (Test-Path (Join-Path $root $p)) ('exists: ' + $p)
+foreach ($p in @('AGENTS.md', 'CLAUDE.md', 'README.md', 'manifest.json', 'support.json', 'package.json', 'packaging/allowlist.json', 'skills/load/SKILL.md', 'skills/save/SKILL.md', 'scripts/bootstrap.ps1', 'scripts/bootstrap.sh', 'scripts/copy-desktop-launchers.ps1', 'scripts/snapshot.ps1', 'scripts/verify.ps1', 'scripts/common.ps1', 'scripts/package-check.mjs', 'launchers/cli-proxy-api-start.cmd', 'launchers/cli-proxy-api-start.command')) {
+    Test-Check (Test-Path (Join-Path $app $p)) ('exists: ' + $p)
 }
 
 # Tokenization gate. The repo must not contain an absolute home path for ANY
@@ -48,10 +53,10 @@ $homeShapes = @(
 )
 $scanned = 0
 $leaks = @()
-git -C $root -c core.quotepath=false ls-files -z --cached --others --exclude-standard |
+git -C $app -c core.quotepath=false ls-files -z --cached --others --exclude-standard |
     ForEach-Object { $_ -split [char]0 } |
-    Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $root $_) -PathType Leaf) } |
-    ForEach-Object { Get-Item -LiteralPath (Join-Path $root $_) -Force } |
+    Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $app $_) -PathType Leaf) } |
+    ForEach-Object { Get-Item -LiteralPath (Join-Path $app $_) -Force } |
     ForEach-Object {
         $scanned++
         $text = [System.IO.File]::ReadAllText($_.FullName)
@@ -59,7 +64,7 @@ git -C $root -c core.quotepath=false ls-files -z --cached --others --exclude-sta
             foreach ($m in [regex]::Matches($text, $shape)) {
                 # Program Files / shared roots are not per-user paths.
                 if ($m.Value -match 'Users(?:\\{1,4}|/{1,2})(Public|Default|All Users)') { continue }
-                $leaks += ('{0}: {1}' -f $_.FullName.Substring($root.Length + 1), $m.Value)
+                $leaks += ('{0}: {1}' -f $_.FullName.Substring($app.Length + 1), $m.Value)
             }
         }
     }
@@ -73,18 +78,66 @@ if ($CheckTokenization) {
     exit 1
 }
 
-Write-Step 'Source-link regressions'
+# A person's profile lives in their own data root, never here, so the product
+# repository tracks no configs/ or secrets/ path at any depth and no profile key.
+Write-Step 'Application and profile boundary'
+$tracked = @(git -C $app -c core.quotepath=false ls-files)
+$profilePaths = @($tracked | Where-Object { $_ -match '(^|/)(configs|secrets)/' })
+Test-Check ($profilePaths.Count -eq 0) 'no configs/ or secrets/ path is tracked'
+$profilePaths | ForEach-Object { Write-Info $_ }
+$profileKeys = @('npmGlobals', 'env', 'pathEntries', 'git', 'files', 'dirs', 'claudePlugins', 'codexPlugins', 'skillPackages', 'skillLinks', 'vscodeExtensions', 'packageLists', 'cliProxyApi', 'opencodex') | Where-Object { $product.PSObject.Properties[$_] }
+Test-Check (@($profileKeys).Count -eq 0) ('the product manifest holds no profile key: ' + ($profileKeys -join ', '))
 & node --version
-& node --test (Join-Path $root 'scripts/link-skills.test.mjs') (Join-Path $root 'scripts/skill-twins.test.mjs') (Join-Path $root 'scripts/support-table.test.mjs') (Join-Path $root 'scripts/skill-meta.test.mjs')
-Test-Check ($LASTEXITCODE -eq 0) 'source-link identity, skill twins and the support registry'
+& node (Join-Path $PSScriptRoot 'package-check.mjs') | ForEach-Object { Write-Info $_ }
+Test-Check ($LASTEXITCODE -eq 0) 'the package payload equals packaging/allowlist.json and carries no private data'
+
+Write-Step 'Product manifest'
+# Everything the product registers is named with its prefix, so one query lists all of it.
+$tasks = @($product.tasks.PSObject.Properties.Value)
+$badNames = @($tasks | Where-Object { $_.taskName -notlike ($product.taskPrefix + '*') -or $_.taskPath -ne '\' } | ForEach-Object { $_.taskName })
+Test-Check ($product.taskPrefix -eq 'agenv-' -and $tasks.Count -gt 0 -and $badNames.Count -eq 0) ('every product task is \' + $product.taskPrefix + '*: ' + (($tasks | ForEach-Object taskName) -join ', '))
+$cpaService = $product.tasks.cliProxyApi
+Test-Check ($cpaService.trigger -eq 'logon') 'cli-proxy-api task uses a logon trigger'
+Test-Check ($cpaService.launcher -notmatch 'CLIProxyAPI_|\{CLI_PROXY_API_HOME\}') 'scheduled launcher location is independent of release'
+Test-Check ($cpaService.hidden -eq $true) 'cli-proxy-api task is hidden'
+Test-Check ($cpaService.restartCount -eq 999 -and $cpaService.restartInterval -eq 'PT1M') 'cli-proxy-api task keeps restart 999/PT1M'
+Test-Check ($cpaService.runOnBattery -eq $true -and $cpaService.executionTimeLimit -eq 'PT0S') 'cli-proxy-api task runs on battery without a time limit'
+$launchers = @($product.desktopLaunchers)
+$missing = @($launchers | ForEach-Object { $_.windows, $_.posix } | Where-Object { -not (Test-Path (Join-Path $app $_)) })
+Test-Check ($missing.Count -eq 0) 'every declared desktop launcher exists'
+if ($missing.Count -gt 0) { $missing | ForEach-Object { Write-Info $_ } }
+$starter = $launchers | Where-Object { $_.windows -eq 'launchers/cli-proxy-api-start.cmd' -and $_.posix -eq 'launchers/cli-proxy-api-start.command' } | Select-Object -First 1
+Test-Check ($null -ne $starter) 'cli-proxy-api desktop launchers are declared'
+$windowsStarter = Get-Content (Join-Path $app 'launchers/cli-proxy-api-start.cmd') -Raw -Encoding UTF8
+$posixStarter = Get-Content (Join-Path $app 'launchers/cli-proxy-api-start.command') -Raw -Encoding UTF8
+Test-Check ($windowsStarter -match '(?im)^\s*title\s+cli-proxy-api-start\b' -and $windowsStarter -match ('(?i)schtasks\s+/Run\s+/TN\s+"\\' + [regex]::Escape($cpaService.taskName) + '"') -and $posixStarter -match 'CLI_PROXY_API_HOME') 'cli-proxy-api desktop launchers start the product task and keep the platform startup contract'
+$layoutRoots = @(@($product.profileLayout.files) + @($product.profileLayout.dirs) | Where-Object { $_.repo -notmatch '^(configs|secrets)/' -or $_.repo -match '\.\.' })
+Test-Check ($layoutRoots.Count -eq 0) 'every profile layout entry stays under configs/ or secrets/ of the data root'
+
+Write-Step 'Regressions'
+& node --test (Join-Path $app 'scripts/link-skills.test.mjs') (Join-Path $app 'scripts/skill-twins.test.mjs') (Join-Path $app 'scripts/support-table.test.mjs') (Join-Path $app 'scripts/skill-meta.test.mjs') (Join-Path $app 'scripts/package-check.test.mjs')
+Test-Check ($LASTEXITCODE -eq 0) 'source-link identity, skill twins, the support registry and the package boundary'
 & (Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })) -NoProfile -File (Join-Path $PSScriptRoot 'omo-shims.test.ps1')
 Test-Check ($LASTEXITCODE -eq 0) 'omo shim repair, cache relinking, and idempotence regressions'
 & (Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })) -NoProfile -File (Join-Path $PSScriptRoot 'manifest-list.test.ps1')
 Test-Check ($LASTEXITCODE -eq 0) 'snapshot rewrites a manifest list to match the machine, removals included, without touching other lines'
 & node (Join-Path $PSScriptRoot 'support-table.mjs') | ForEach-Object { Write-Info $_ }
-Test-Check ($LASTEXITCODE -eq 0) 'every supported program names a manifest entry and the generated tables match support.json'
+Test-Check ($LASTEXITCODE -eq 0) 'every supported program names a profile layout entry and the generated tables match support.json'
 
-Write-Step 'Config snapshots'
+$trackedRuntime = @(& git -C $app ls-files --cached --others --exclude-standard -- manifest.json scripts README.md skills AGENTS.md CLAUDE.md docs support.json launchers)
+$retiredCpaVersion = '7.2.' + '144'
+$staleCpa = @($trackedRuntime | Where-Object { Select-String -LiteralPath (Join-Path $app $_) -SimpleMatch $retiredCpaVersion -Quiet })
+Test-Check ($staleCpa.Count -eq 0) 'no retired cli-proxy-api path in tracked runtime/docs'
+if ($staleCpa.Count -gt 0) { $staleCpa | ForEach-Object { Write-Info $_ } }
+
+if (-not (Test-DataRoot)) {
+    if ($Mode -eq 'Live') { Write-Fail ('Live mode compares a profile with this machine; pass -DataRoot or set ' + $product.dataRootVariable); exit 1 }
+    Write-Step 'Profile'
+    Write-Skip ('no profile named (-DataRoot or ' + $product.dataRootVariable + '); product checks only')
+} else {
+$manifest = Get-ProfileManifest
+$root = Get-DataRoot
+Write-Step ('Profile snapshots in ' + $root)
 foreach ($f in $manifest.files) {
     $repoPath = Join-Path $root $f.repo
     $optional = ($f.PSObject.Properties.Name -contains 'optional') -and $f.optional
@@ -95,7 +148,6 @@ foreach ($d in $manifest.dirs) {
     $optional = ($d.PSObject.Properties.Name -contains 'optional') -and $d.optional
     Test-Check (Test-Path $repoPath) ('snapshot dir: ' + $d.repo) -Optional:$optional
 }
-
 Write-Step 'Snapshot integrity'
 $codexToml = Join-Path $root 'configs/codex/config.toml'
 if (Test-Path $codexToml) {
@@ -165,17 +217,6 @@ if (Test-Path $cpa) {
     $capViolations | ForEach-Object { Write-Info $_ }
 } else { Test-Check $false 'cli-proxy-api/config.yaml present' }
 
-$cpaService = $manifest.cliProxyApi.service
-$launchers = @($manifest.desktopLaunchers)
-$missing = @($launchers | ForEach-Object { $_.windows, $_.posix } | Where-Object { -not (Test-Path (Join-Path $root $_)) })
-Test-Check ($missing.Count -eq 0) 'every declared desktop launcher exists'
-if ($missing.Count -gt 0) { $missing | ForEach-Object { Write-Info $_ } }
-$starter = $launchers | Where-Object { $_.windows -eq 'launchers/cli-proxy-api-start.cmd' -and $_.posix -eq 'launchers/cli-proxy-api-start.command' } | Select-Object -First 1
-Test-Check ($null -ne $starter) 'cli-proxy-api desktop launchers are declared'
-$windowsStarter = Get-Content (Join-Path $root $starter.windows) -Raw -Encoding UTF8
-$posixStarter = Get-Content (Join-Path $root $starter.posix) -Raw -Encoding UTF8
-Test-Check ($windowsStarter -match '(?im)^\s*title\s+cli-proxy-api-start\b' -and $windowsStarter -match '(?i)schtasks\s+/Run\s+/TN\s+"\\vg-cli-proxy-api"' -and $posixStarter -match 'CLI_PROXY_API_HOME') 'cli-proxy-api desktop launchers preserve platform startup contract'
-$cpaLauncherRepo = Join-Path $root 'configs/cli-proxy-api/cli-proxy-api-service-launcher.vbs'
 $winShaped = @($manifest.env.PSObject.Properties | Where-Object { $_.Name -notmatch '_POSIX\z' -and $_.Value -match '\.(cmd|exe|bat)\z' })
 $noSibling = @($winShaped | Where-Object { -not $manifest.env.PSObject.Properties[$_.Name + '_POSIX'] })
 Test-Check ($noSibling.Count -eq 0) 'every windows-shaped env value has a _POSIX sibling'
@@ -195,27 +236,13 @@ if ($unexpanded.Count -gt 0) { $unexpanded | ForEach-Object { Write-Info $_ } }
 Test-Check ($manifest.cliProxyApi.PSObject.Properties['runPosix'] -and $manifest.cliProxyApi.runPosix -notmatch '\$env:|\\') 'cli-proxy-api run hint has a posix form free of windows syntax'
 $homeRelease = [regex]::Match($manifest.env.CLI_PROXY_API_HOME, 'CLIProxyAPI_(.+)_windows_amd64$').Groups[1].Value
 Test-Check ($manifest.cliProxyApi.release -eq ('CLIProxyAPI_' + $homeRelease)) 'cli-proxy-api release matches canonical home path'
-Test-Check ($cpaService.taskName -eq 'vg-cli-proxy-api' -and $cpaService.taskPath -eq '\') 'cli-proxy-api task identity is portable'
-# vibeghost names what it registers with its short form, so Get-ScheduledTask vg-* lists every task it owns.
-$taskNames = @([regex]::Matches((Get-Content (Join-Path $root 'manifest.json') -Raw), '"taskName"\s*:\s*"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-Test-Check ($taskNames.Count -gt 0 -and -not ($taskNames | Where-Object { $_ -notlike 'vg-*' })) ('every manifest taskName starts with vg-: ' + ($taskNames -join ', '))
-Test-Check ($cpaService.trigger -eq 'logon') 'cli-proxy-api task uses a logon trigger'
-Test-Check ($cpaService.launcher -notmatch 'CLIProxyAPI_|\{CLI_PROXY_API_HOME\}') 'scheduled launcher location is independent of release'
-Test-Check (@($manifest.files | Where-Object { $_.repo -eq 'configs/cli-proxy-api/cli-proxy-api-service-launcher.vbs' -and $_.live -eq $cpaService.launcher }).Count -eq 1) 'restore and service share one launcher destination'
-Test-Check ($cpaService.hidden -eq $true) 'cli-proxy-api task is hidden'
-Test-Check ($cpaService.restartCount -eq 999 -and $cpaService.restartInterval -eq 'PT1M') 'cli-proxy-api task keeps restart 999/PT1M'
-Test-Check ($cpaService.runOnBattery -eq $true -and $cpaService.executionTimeLimit -eq 'PT0S') 'cli-proxy-api task runs on battery without a time limit'
+# The product task runs the launcher the profile carries, copied to the product's own location.
+$cpaLauncherRepo = Join-Path $root $cpaService.launcherSource
 if (Test-Path $cpaLauncherRepo) {
     $launcherText = Get-Content $cpaLauncherRepo -Raw -Encoding UTF8
     Test-Check ($launcherText -match 'ExpandEnvironmentStrings\("%CLI_PROXY_API_HOME%"\)') 'cli-proxy-api launcher expands CLI_PROXY_API_HOME'
     Test-Check ($launcherText -match 'cli-proxy-api\.exe' -and $launcherText -match 'config\.yaml' -and $launcherText -match ', 0, True') 'cli-proxy-api launcher runs hidden and waits for exit'
-} else { Test-Check $false 'cli-proxy-api service launcher present' }
-
-$trackedRuntime = @(& git -C $root ls-files --cached --others --exclude-standard -- manifest.json scripts configs README.md skills AGENTS.md CLAUDE.md docs support.json launchers)
-$retiredCpaVersion = '7.2.' + '144'
-$staleCpa = @($trackedRuntime | Where-Object { Select-String -LiteralPath (Join-Path $root $_) -SimpleMatch $retiredCpaVersion -Quiet })
-Test-Check ($staleCpa.Count -eq 0) 'no retired cli-proxy-api path in tracked runtime/docs'
-if ($staleCpa.Count -gt 0) { $staleCpa | ForEach-Object { Write-Info $_ } }
+} else { Test-Check $false ('cli-proxy-api service launcher present: ' + $cpaService.launcherSource) }
 
 $ocx = Join-Path $root 'configs/opencodex/config.json'
 if (Test-Path $ocx) {
@@ -227,6 +254,8 @@ if (Test-Path $ocx) {
     $proxy = $o.providers.PSObject.Properties[$manifest.opencodex.proxyProvider]
     Test-Check ($null -ne $proxy -and $proxy.Value.baseUrl -eq $manifest.opencodex.cpaBaseUrl) ('opencodex ' + $manifest.opencodex.proxyProvider + ' provider points at cli-proxy-api')
 } else { Test-Check $false 'opencodex/config.json present' }
+
+}
 
 if ($Mode -eq 'Live') {
     Write-Step 'Live omo command shims'

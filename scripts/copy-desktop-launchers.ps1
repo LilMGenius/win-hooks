@@ -6,8 +6,8 @@ $ErrorActionPreference = 'Stop'
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-$manifest = Get-Manifest
-$root = Get-RepoRoot
+$manifest = Get-ProductManifest
+$root = Get-ApplicationRoot
 $desktop = if ($DesktopPath) {
     $DesktopPath
 } elseif ($IsWindows) {
@@ -63,7 +63,7 @@ function Install-WindowsLauncher([string]$Source, [string]$RepoPath, [string]$De
     }
     # Stage beside the target and swap only after the stage proves identity, so a failed
     # link leaves the previous entry in place.
-    $staged = $Destination + '.vibeghost-new'
+    $staged = $Destination + '.agenv-new'
     if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged }
     New-Item -ItemType HardLink -Path $staged -Target $Source | Out-Null
     if ((Get-FileIdentity $staged) -ne (Get-FileIdentity $Source)) { Remove-Item -LiteralPath $staged; throw 'Launcher hardlink verification failed' }

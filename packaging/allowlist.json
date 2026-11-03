@@ -1,0 +1,11 @@
+{
+  "$comment": "The only paths the package may carry. package.json > files must equal include; scripts/package-check.mjs enforces both and refuses profile data.",
+  "include": [
+    "README.md",
+    "manifest.json",
+    "support.json",
+    "scripts/",
+    "launchers/",
+    "skills/"
+  ]
+}

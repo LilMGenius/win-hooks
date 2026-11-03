@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Renders support.json as docs/SUPPORT-MATRIX.md, the README summary and the
-// roadmap's coverage counts, and checks that
-// every captures entry names something manifest.json really declares, so the
+// Renders support.json as docs/SUPPORT-MATRIX.md and the roadmap's coverage
+// counts, and checks that
+// every captures entry names something the product manifest really declares (a
+// profile layout file, directory or key, or a product key such as a task), so the
 // table cannot claim support the scripts do not give.
 import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,10 +19,12 @@ function lookup(obj, dotted) {
   return dotted.split('.').reduce((o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined), obj);
 }
 
-export function problems(registry, manifest) {
+export function problems(registry, product) {
   const out = [];
-  const files = new Set((manifest.files ?? []).map((f) => f.repo));
-  const dirs = new Set((manifest.dirs ?? []).map((d) => d.repo));
+  const layout = product.profileLayout ?? {};
+  const files = new Set((layout.files ?? []).map((f) => f.repo));
+  const dirs = new Set((layout.dirs ?? []).map((d) => d.repo));
+  const keys = new Set(layout.keys ?? []);
   const seen = new Set();
   // Rows of one category sit together and categories follow the declared order, so
   // the README summary, the matrix and the JSON read in one sequence.
@@ -45,8 +48,7 @@ export function problems(registry, manifest) {
       const [kind, value] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
       const ok = kind === 'files' ? files.has(value)
         : kind === 'dirs' ? dirs.has(value)
-        : kind === 'list' ? Array.isArray(lookup(manifest, value))
-        : kind === 'key' ? lookup(manifest, value) !== undefined
+        : kind === 'list' || kind === 'key' ? keys.has(value) || lookup(product, value) !== undefined
         : false;
       if (!ok) out.push(p.name + ': ' + ref + ' is not in manifest.json');
     }
@@ -84,26 +86,14 @@ function fill(text, start, end, body, name) {
   return text.slice(0, a + start.length) + '\n\n' + body + '\n\n' + text.slice(b);
 }
 
-// One row per category for the README: how many programs at each level, linked to the full matrix.
-export function summary(registry) {
-  const rows = registry.categories.map((c) => {
-    const ps = registry.programs.filter((p) => p.category === c);
-    if (!ps.length) return null;
-    const anchor = c.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-');
-    return '| [' + c + '](./docs/SUPPORT-MATRIX.md#' + anchor + ') | ' + registry.levels.map((l) => ps.filter((p) => p.level === l).length || '').join(' | ') + ' |';
-  }).filter(Boolean);
-  return ['| Category | ' + registry.levels.map((l) => LABEL[l]).join(' | ') + ' |', '| --- | ' + registry.levels.map(() => '---:').join(' | ') + ' |', ...rows].join('\n');
-}
-
 export const render = (doc, registry) => fill(doc, START, END, table(registry), 'docs/SUPPORT-MATRIX.md');
-export const renderSummary = (readme, registry) => fill(readme, START, END, summary(registry), 'README.md');
 export const renderProgress = (roadmap, registry) => fill(roadmap, PROGRESS_START, PROGRESS_END, progress(registry), 'docs/ROADMAP.md');
 
 if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const registry = JSON.parse(readFileSync(join(root, 'support.json'), 'utf8'));
-  const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
-  const found = problems(registry, manifest);
-  for (const [rel, draw] of [['docs/SUPPORT-MATRIX.md', render], ['README.md', renderSummary], ['docs/ROADMAP.md', renderProgress]]) {
+  const product = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
+  const found = problems(registry, product);
+  for (const [rel, draw] of [['docs/SUPPORT-MATRIX.md', render], ['docs/ROADMAP.md', renderProgress]]) {
     const path = join(root, rel);
     const current = readFileSync(path, 'utf8');
     const next = draw(current, registry);

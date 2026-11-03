@@ -1014,7 +1014,7 @@
       "what": "omo.jsonc, pinned marketplace ref, hourly shim repair",
       "captures": [
         "files:configs/omo/omo.jsonc",
-        "key:codexPlugins.omoShimRepair"
+        "key:tasks.omoShims"
       ]
     },
     {

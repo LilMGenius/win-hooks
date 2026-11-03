@@ -14,8 +14,8 @@ param([switch]$Check)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
-$manifest = Get-Manifest
-$spec = $manifest.codexPlugins.omoShimRepair
+$manifest = Get-ProductManifest
+$spec = $manifest.tasks.omoShims
 if (-not $IsWindows) { Write-Output 'omo command shims are Windows .cmd files; no task on this platform'; return }
 $runner = Expand-Token $spec.runner $manifest
 $log = Expand-Token $spec.log $manifest

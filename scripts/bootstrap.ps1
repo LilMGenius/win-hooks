@@ -11,18 +11,24 @@
   Only restores config files; does not install CLIs / plugins.
 .PARAMETER SkipSecrets
   Do not restore secrets/ (cli-proxy-api auth tokens).
+.PARAMETER DataRoot
+  The checkout holding the profile to restore (its manifest.json, configs/ and secrets/).
+  Defaults to the AGENV_DATA_ROOT environment variable; without either the run stops.
 #>
 [CmdletBinding()]
 param(
     [switch]$DryRun,
     [switch]$SkipInstall,
-    [switch]$SkipSecrets
+    [switch]$SkipSecrets,
+    [string]$DataRoot
 )
 
 . (Join-Path $PSScriptRoot 'common.ps1')
+if ($DataRoot) { Set-DataRoot $DataRoot }
 
-$manifest = Get-Manifest
-$root = Get-RepoRoot
+$product = Get-ProductManifest
+$manifest = Get-ProfileManifest
+$root = Get-DataRoot
 $localHome = Get-LocalHome
 $errors = @()
 
@@ -59,7 +65,7 @@ function Restore-Tree {
     }
 }
 
-Write-Step ($manifest.name + ' bootstrap  home=' + $localHome + '  dryRun=' + [bool]$DryRun)
+Write-Step ($product.name + ' bootstrap  home=' + $localHome + '  data=' + $root + '  dryRun=' + [bool]$DryRun)
 
 # ---------------------------------------------------------------- 1. prerequisites
 Write-Step '1/9 Prerequisites'
@@ -188,7 +194,7 @@ foreach ($f in $manifest.files) {
     if ((Test-Path -LiteralPath $dest -PathType Leaf) -and [System.Linq.Enumerable]::SequenceEqual([byte[]][System.IO.File]::ReadAllBytes($dest), [byte[]]$bytes)) { Write-Ok ($f.repo + ' (unchanged)'); continue }
     Invoke-Step ($f.repo + ' -> ' + $dest) {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-        if (Test-Path $dest) { Copy-Item -LiteralPath $dest -Destination ($dest + '.' + $manifest.name + '.bak') -Force }
+        if (Test-Path $dest) { Copy-Item -LiteralPath $dest -Destination ($dest + '.' + $product.name + '.bak') -Force }
         $null = Set-FileBytes -Path $dest -Bytes $bytes
     }
 }
@@ -209,7 +215,7 @@ foreach ($d in $manifest.dirs) {
 # Register from objects instead of importing task XML. Task XML embeds a machine
 # SID, while this contract binds the current user at restore time.
 if ($IsWindows) {
-    $cpaService = $manifest.cliProxyApi.service
+    $cpaService = $product.tasks.cliProxyApi
     $cpaLauncher = Expand-Token $cpaService.launcher $manifest
     $taskDisplay = $cpaService.taskPath + $cpaService.taskName
     $taskPlan = 'Register-ScheduledTask ' + $taskDisplay + ' via wscript.exe /b /nologo "' + $cpaLauncher + '"; trigger=' + $cpaService.trigger + '; hidden=' + $cpaService.hidden + '; restart=' + $cpaService.restartCount + '/' + $cpaService.restartInterval
@@ -220,10 +226,10 @@ if ($IsWindows) {
             & (Join-Path $PSScriptRoot 'repair-service.ps1') -Start
         }
     }
-    Invoke-Step ('Register-ScheduledTask \' + $manifest.codexPlugins.omoShimRepair.taskName + ' (omo shim repair at logon and hourly)') {
+    Invoke-Step ('Register-ScheduledTask \' + $product.tasks.omoShims.taskName + ' (omo shim repair at logon and hourly)') {
         & (Join-Path $PSScriptRoot 'repair-omo-shim-task.ps1')
     }
-    Invoke-Step ('Register-ScheduledTask \' + $manifest.skillLinks.taskName + ' (checkout skill junctions at logon and hourly)') {
+    Invoke-Step ('Register-ScheduledTask \' + $product.tasks.skillLinks.taskName + ' (checkout skill junctions at logon and hourly)') {
         & (Join-Path $PSScriptRoot 'repair-skill-links-task.ps1')
     }
 } else {

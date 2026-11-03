@@ -2,13 +2,18 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Audit', 'Apply')][string]$Mode = 'Audit',
-    [ValidateSet('All', 'Npm', 'CliProxyApi', 'OmoShims')][string]$Scope = 'All'
+    [ValidateSet('All', 'Npm', 'CliProxyApi', 'OmoShims')][string]$Scope = 'All',
+    [string]$DataRoot
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
-$manifest = Get-Manifest
-$manifestPath = Join-Path (Get-RepoRoot) 'manifest.json'
+if ($DataRoot) { Set-DataRoot $DataRoot }
+# Shim repair reads no profile; npm and cli-proxy-api reconcile the profile's pins.
+if ($Scope -ne 'OmoShims') {
+    $manifest = Get-ProfileManifest
+    $manifestPath = Join-Path (Get-DataRoot) 'manifest.json'
+}
 function Save-Manifest {
     # In-place write preserves installed file hardlinks; the caller reviews this diff.
     $text = [IO.File]::ReadAllText($manifestPath)
@@ -80,13 +85,14 @@ if ($Scope -in 'All', 'CliProxyApi') {
     $binaryName = if ($IsWindows) { 'cli-proxy-api.exe' } else { 'cli-proxy-api' }
     Write-Output "cli-proxy-api latest=$version activeHome=$activeHome manifest=$($manifest.cliProxyApi.release)"
     if ($Mode -eq 'Audit') {
-        if ($IsWindows) { Get-ScheduledTask -TaskName $manifest.cliProxyApi.service.taskName -TaskPath $manifest.cliProxyApi.service.taskPath | ForEach-Object { $_.Actions | Select-Object Execute, Arguments } }
+        $service = (Get-ProductManifest).tasks.cliProxyApi
+        if ($IsWindows) { Get-ScheduledTask -TaskName $service.taskName -TaskPath $service.taskPath | ForEach-Object { $_.Actions | Select-Object Execute, Arguments } }
         return
     }
     $destination = Join-Path (Get-LocalHome) "CLIProxyAPI_${version}_${os}_${arch}"
     $binary = Join-Path $destination $binaryName
     & {
-        $stage = Join-Path ([IO.Path]::GetTempPath()) ('vibeghost-' + [guid]::NewGuid())
+        $stage = Join-Path ([IO.Path]::GetTempPath()) ('agenv-' + [guid]::NewGuid())
         New-Item -ItemType Directory -Path $stage | Out-Null
         $archive = Join-Path $stage $name
         Invoke-WebRequest -Uri $asset[0].browser_download_url -OutFile $archive -TimeoutSec 60

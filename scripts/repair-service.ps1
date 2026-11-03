@@ -1,11 +1,13 @@
 #!/usr/bin/env pwsh
 [CmdletBinding()]
-param([switch]$Check, [switch]$Start)
+param([switch]$Check, [switch]$Start, [string]$DataRoot)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
-$manifest = Get-Manifest
-$service = $manifest.cliProxyApi.service
+if ($DataRoot) { Set-DataRoot $DataRoot }
+$manifest = Get-ProfileManifest
+$service = (Get-ProductManifest).tasks.cliProxyApi
+$launcherSource = Join-Path (Get-DataRoot) $service.launcherSource
 $installHome = Get-CliProxyHome $manifest
 if (-not $IsWindows) {
     throw 'Scheduled-task repair is Windows-specific. Use the platform service manager for POSIX services.'
@@ -18,7 +20,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $installHome 'config.yaml'))) { thro
 $task = Get-ScheduledTask -TaskName $service.taskName -TaskPath $service.taskPath -ErrorAction SilentlyContinue
 if (-not $Check) {
     New-Item -ItemType Directory -Path (Split-Path -Parent $launcher) -Force | Out-Null
-    $null = Copy-FileIfChanged -Source (Join-Path (Get-RepoRoot) 'configs/cli-proxy-api/cli-proxy-api-service-launcher.vbs') -Destination $launcher
+    $null = Copy-FileIfChanged -Source $launcherSource -Destination $launcher
     # Microsoft ScheduledTasks API: https://learn.microsoft.com/powershell/module/scheduledtasks/set-scheduledtask
     # Updating only Action preserves existing principal, triggers and user settings,
     # and a task whose one action already matches is not touched at all.
@@ -49,7 +51,7 @@ $task = Get-ScheduledTask -TaskName $service.taskName -TaskPath $service.taskPat
 if (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -ne $executable -or $task.Actions[0].Arguments -ne $arguments) { throw 'Scheduled action does not match stable launcher' }
 if (-not (Test-ServicePower $task.Settings $service)) { throw 'Scheduled task stops on battery or after a time limit' }
 if (-not (Test-Path -LiteralPath $launcher)) { throw 'Scheduled launcher does not exist' }
-if ((Get-FileHash -LiteralPath $launcher).Hash -ne (Get-FileHash -LiteralPath (Join-Path (Get-RepoRoot) 'configs/cli-proxy-api/cli-proxy-api-service-launcher.vbs')).Hash) { throw 'Scheduled launcher content differs' }
+if ((Get-FileHash -LiteralPath $launcher).Hash -ne (Get-FileHash -LiteralPath $launcherSource).Hash) { throw 'Scheduled launcher content differs' }
 if ([Environment]::GetEnvironmentVariable('CLI_PROXY_API_HOME', 'User') -ne $installHome) { throw 'User environment differs from manifest' }
 $userEntries = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | ForEach-Object { $_.TrimEnd('\', '/') })
 if ($userEntries -notcontains $installHome.TrimEnd('\', '/')) { throw 'Selected release is absent from user PATH' }

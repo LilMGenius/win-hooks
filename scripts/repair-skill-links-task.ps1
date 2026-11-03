@@ -6,22 +6,23 @@
   A skill written in a checkout (paperthin-dev, ~/Desktop/LilMSkills) is only loadable once a junction
   under ~/.agents/skills and ~/.claude/skills names it, and a link made by hand for each new skill is
   forgotten: backprop shipped in paperthin-dev without one, and a retired skill's link dangled. The
-  task runs scripts/link-skills.mjs over manifest.json > skillLinks.sources with --link-mode junction
+  task runs scripts/link-skills.mjs over the profile's skillLinks.sources with --link-mode junction
   --prune --apply at logon and at minute 0 of every hour, hidden, from an installed copy so a
   half-edited checkout never runs. A run with nothing to change writes nothing. -Check verifies the
   task and the installed copy without writing.
 #>
 [CmdletBinding()]
-param([switch]$Check)
+param([switch]$Check, [string]$DataRoot)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
-$manifest = Get-Manifest
-$spec = $manifest.skillLinks
+if ($DataRoot) { Set-DataRoot $DataRoot }
+$manifest = Get-ProfileManifest
+$spec = (Get-ProductManifest).tasks.skillLinks
 if (-not $IsWindows) { Write-Output 'skill links are Windows junctions here; on macOS and Linux run link-skills.mjs by hand'; return }
 $runner = Expand-Token $spec.runner $manifest
 $log = Expand-Token $spec.log $manifest
-$sources = @($spec.sources | ForEach-Object { Expand-Token $_ $manifest } | Where-Object { Test-Path -LiteralPath $_ })
+$sources = @($manifest.skillLinks.sources | ForEach-Object { Expand-Token $_ $manifest } | Where-Object { Test-Path -LiteralPath $_ })
 $conhost = Join-Path $env:WINDIR 'System32\conhost.exe'
 $pwsh = Join-Path $PSHOME 'pwsh.exe'
 $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source

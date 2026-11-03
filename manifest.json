@@ -1,0 +1,164 @@
+{
+  "name": "show-me-the-env",
+  "command": "agenv",
+  "dataRootVariable": "AGENV_DATA_ROOT",
+  "taskPrefix": "agenv-",
+  "tasks": {
+    "cliProxyApi": {
+      "taskName": "agenv-cli-proxy-api",
+      "taskPath": "\\",
+      "launcher": "{HOME}/.local/share/show-me-the-env/cli-proxy-api-service-launcher.vbs",
+      "launcherSource": "configs/cli-proxy-api/cli-proxy-api-service-launcher.vbs",
+      "trigger": "logon",
+      "hidden": true,
+      "restartCount": 999,
+      "restartInterval": "PT1M",
+      "runOnBattery": true,
+      "executionTimeLimit": "PT0S"
+    },
+    "omoShims": {
+      "taskName": "agenv-omo-shims",
+      "taskPath": "\\",
+      "runner": "{HOME}/.local/share/show-me-the-env/omo-shims.ps1",
+      "log": "{HOME}/.local/share/show-me-the-env/omo-shims.log"
+    },
+    "skillLinks": {
+      "taskName": "agenv-skill-links",
+      "taskPath": "\\",
+      "runner": "{HOME}/.local/share/show-me-the-env/link-skills.mjs",
+      "log": "{HOME}/.local/share/show-me-the-env/skill-links.log"
+    }
+  },
+  "desktopLaunchers": [
+    {
+      "windows": "launchers/cli-proxy-api-start.cmd",
+      "posix": "launchers/cli-proxy-api-start.command"
+    }
+  ],
+  "snapshotDefaults": {
+    "repoName": ".agenv",
+    "repoNameFallback": "dotagenv",
+    "localPath": "{HOME}/.agenv",
+    "visibility": "private",
+    "includeSecrets": false,
+    "secretConfirmation": "required"
+  },
+  "profileLayout": {
+    "files": [
+      {
+        "repo": "configs/codex/config.toml",
+        "live": "{HOME}/.codex/config.toml"
+      },
+      {
+        "repo": "configs/codex/lsp-client.json",
+        "live": "{HOME}/.codex/lsp-client.json"
+      },
+      {
+        "repo": "configs/codex/opencodex.config.toml",
+        "live": "{HOME}/.codex/opencodex.config.toml"
+      },
+      {
+        "repo": "configs/claude/CLAUDE.md",
+        "live": "{HOME}/.claude/CLAUDE.md"
+      },
+      {
+        "repo": "configs/claude/settings.json",
+        "live": "{HOME}/.claude/settings.json"
+      },
+      {
+        "repo": "configs/claude/plugins/installed_plugins.json",
+        "live": "{HOME}/.claude/plugins/installed_plugins.json"
+      },
+      {
+        "repo": "configs/gnupg/gpg-agent.conf",
+        "live": "{HOME}/.gnupg/gpg-agent.conf"
+      },
+      {
+        "repo": "configs/omo/omo.jsonc",
+        "live": "{HOME}/.omo/omo.jsonc"
+      },
+      {
+        "repo": "configs/opencodex/config.json",
+        "live": "{HOME}/.opencodex/config.json"
+      },
+      {
+        "repo": "configs/cli-proxy-api/config.yaml",
+        "live": "{CLI_PROXY_API_HOME}/config.yaml"
+      },
+      {
+        "repo": "configs/ide/vscode/settings.json",
+        "live": "{HOME}/AppData/Roaming/Code/User/settings.json"
+      },
+      {
+        "repo": "configs/ide/vscode/keybindings.json",
+        "live": "{HOME}/AppData/Roaming/Code/User/keybindings.json"
+      },
+      {
+        "repo": "configs/terminal/windows-terminal.json",
+        "live": "{HOME}/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json"
+      },
+      {
+        "repo": "configs/gh/config.yml",
+        "live": "{HOME}/AppData/Roaming/GitHub CLI/config.yml"
+      },
+      {
+        "repo": "configs/shell/powershell-profile.ps1",
+        "live": "{HOME}/Documents/PowerShell/Microsoft.PowerShell_profile.ps1"
+      },
+      {
+        "repo": "configs/wsl/.wslconfig",
+        "live": "{HOME}/.wslconfig"
+      },
+      {
+        "repo": "secrets/npm/.npmrc",
+        "live": "{HOME}/.npmrc"
+      },
+      {
+        "repo": "configs/gemini/settings.json",
+        "live": "{HOME}/.gemini/settings.json"
+      },
+      {
+        "repo": "configs/kiro/mcp.json",
+        "live": "{HOME}/.kiro/settings/mcp.json"
+      },
+      {
+        "repo": "configs/opencode/antigravity.json",
+        "live": "{HOME}/.config/opencode/antigravity.json"
+      },
+      {
+        "repo": "secrets/opencode/opencode.json",
+        "live": "{HOME}/.config/opencode/opencode.json"
+      }
+    ],
+    "dirs": [
+      {
+        "repo": "configs/codex/agents",
+        "live": "{HOME}/.codex/agents"
+      },
+      {
+        "repo": "configs/codex/rules",
+        "live": "{HOME}/.codex/rules"
+      },
+      {
+        "repo": "secrets/cli-proxy-api-auth",
+        "live": "{HOME}/.cli-proxy-api"
+      }
+    ],
+    "keys": [
+      "claudePlugins.enabled",
+      "cliProxyApi",
+      "codexPlugins.enabled",
+      "codexPlugins.remote",
+      "ghExtensions",
+      "git",
+      "npmGlobals",
+      "opencodex",
+      "packageLists.chocoPackages",
+      "packageLists.dotnetTools",
+      "packageLists.rustupToolchains",
+      "packageLists.uvTools",
+      "skillPackages",
+      "vscodeExtensions"
+    ]
+  }
+}

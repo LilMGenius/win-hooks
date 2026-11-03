@@ -10,5 +10,6 @@
   "homepage": "https://github.com/LilMGenius/show-me-the-env#readme",
   "repository": { "type": "git", "url": "git+https://github.com/LilMGenius/show-me-the-env.git" },
   "bugs": { "url": "https://github.com/LilMGenius/show-me-the-env/issues" },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=22" },
+  "files": ["README.md", "manifest.json", "support.json", "scripts/", "launchers/", "skills/"]
 }

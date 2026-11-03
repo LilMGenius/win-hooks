@@ -1,11 +1,45 @@
 Set-StrictMode -Version Latest
 
-$script:RepoRoot = Split-Path -Parent $PSScriptRoot
+# Two roots, never one. The application root holds what the product ships (scripts,
+# launchers, skills, schemas and the product manifest) and is found from this file's
+# location. The data root holds one person's profile (their manifest, configs and
+# secrets) and is named by the caller, through -DataRoot or the variable the product
+# manifest declares; nothing reads a profile from the application root or by guessing.
+$script:ApplicationRoot = Split-Path -Parent $PSScriptRoot
+if (-not (Get-Variable -Name AgenvDataRoot -Scope Script -ErrorAction SilentlyContinue)) { $script:AgenvDataRoot = $null }
 
-function Get-RepoRoot { $script:RepoRoot }
+function Get-ApplicationRoot { $script:ApplicationRoot }
 
-function Get-Manifest {
-    Get-Content (Join-Path $script:RepoRoot 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+function Get-ProductManifest {
+    Get-Content (Join-Path $script:ApplicationRoot 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+}
+
+# Child scripts run in their own scope, so the selection is also exported to the
+# process environment they inherit.
+function Set-DataRoot {
+    param([Parameter(Mandatory)][string]$Path)
+    $full = [IO.Path]::GetFullPath($Path, (Get-Location).ProviderPath)
+    if (-not (Test-Path -LiteralPath (Join-Path $full 'manifest.json') -PathType Leaf)) { throw ('no profile manifest.json in data root: ' + $full) }
+    $script:AgenvDataRoot = $full
+    [Environment]::SetEnvironmentVariable((Get-ProductManifest).dataRootVariable, $full, 'Process')
+}
+
+function Test-DataRoot {
+    return [bool]($script:AgenvDataRoot -or [Environment]::GetEnvironmentVariable((Get-ProductManifest).dataRootVariable))
+}
+
+function Get-DataRoot {
+    if ($script:AgenvDataRoot) { return $script:AgenvDataRoot }
+    $variable = (Get-ProductManifest).dataRootVariable
+    $named = [Environment]::GetEnvironmentVariable($variable)
+    if (-not $named) { throw ('no profile data root: pass -DataRoot or set ' + $variable + ' to the checkout holding your profile manifest.json') }
+    if (-not [IO.Path]::IsPathFullyQualified($named)) { throw ($variable + ' must be an absolute path: ' + $named) }
+    Set-DataRoot $named
+    return $script:AgenvDataRoot
+}
+
+function Get-ProfileManifest {
+    Get-Content (Join-Path (Get-DataRoot) 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 
 function Get-LocalHome {
@@ -72,7 +106,7 @@ function Add-PathEntries {
         }
     } else {
         # One marker line makes the append idempotent without parsing the rc file.
-        $marker = '# ' + $Manifest.name + ' path entries'
+        $marker = '# ' + (Get-ProductManifest).name + ' path entries'
         $block = @('', $marker) + @($entries | ForEach-Object { 'export PATH="' + $_ + ':$PATH"' })
         foreach ($rc in @('.zshrc', '.bashrc')) {
             $rcPath = Join-Path (Get-LocalHome) $rc

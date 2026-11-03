@@ -1,0 +1,79 @@
+{
+  "$comment": "Synthetic profile for CI dry runs. Every value is invented; no person's data lives here.",
+  "npmGlobals": [
+    "example-cli@1.0.0"
+  ],
+  "env": {
+    "CLI_PROXY_API_HOME": "{HOME}/CLIProxyAPI_1.0.0_windows_amd64",
+    "CLI_PROXY_API_HOME_POSIX": "{HOME}/CLIProxyAPI_1.0.0_linux_amd64"
+  },
+  "pathEntries": [
+    "{CLI_PROXY_API_HOME}"
+  ],
+  "cliProxyApi": {
+    "release": "CLIProxyAPI_1.0.0",
+    "repo": "https://github.com/router-for-me/CLIProxyAPI",
+    "listen": "127.0.0.1:8317",
+    "run": "cli-proxy-api -config \"$env:CLI_PROXY_API_HOME\\config.yaml\"",
+    "runPosix": "cli-proxy-api -config \"$CLI_PROXY_API_HOME/config.yaml\""
+  },
+  "git": {
+    "config": {
+      "user.name": "Fixture User",
+      "user.email": "fixture@example.invalid",
+      "user.signingkey": "0000000000000000"
+    },
+    "gpgProgram": {
+      "windows": "C:/Program Files/Git/usr/bin/gpg.exe",
+      "posix": "gpg"
+    },
+    "keyDir": "secrets/gpg"
+  },
+  "files": [
+    {
+      "repo": "configs/example/settings.json",
+      "live": "{HOME}/.example/settings.json",
+      "optional": true
+    }
+  ],
+  "dirs": [],
+  "claudePlugins": {
+    "marketplaces": {},
+    "enabled": []
+  },
+  "codexPlugins": {
+    "remote": []
+  },
+  "skillPackages": [],
+  "skillInstall": {
+    "args": [
+      "add",
+      "<source>",
+      "--global",
+      "-y"
+    ],
+    "note": "fixture"
+  },
+  "skillLinks": {
+    "sources": []
+  },
+  "derived": {
+    "artifacts": []
+  },
+  "opencodex": {
+    "port": 10100,
+    "cpaBaseUrl": "http://127.0.0.1:8317/v1",
+    "desktopExecutable": "opencodex-desktop.exe",
+    "desktopLaunch": "opencodex-desktop.exe",
+    "cli": "ocx"
+  },
+  "desktopApps": [],
+  "ghExtensions": [],
+  "packageLists": {
+    "uvTools": [],
+    "rustupToolchains": [],
+    "chocoPackages": [],
+    "dotnetTools": []
+  },
+  "vscodeExtensions": []
+}

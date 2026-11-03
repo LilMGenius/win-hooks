@@ -7,9 +7,10 @@ on:
 
 jobs:
   verify:
-    # Repo mode is the only mode CI can run: Live mode compares against an
-    # installed machine, which a runner is not. Running on all three OSes proves
-    # the scripts are portable, not just that the snapshot is complete.
+    # Repo mode is the only mode CI can run: Live mode compares a profile against an
+    # installed machine, which a runner is not. This repository holds no profile, so
+    # the bootstrap dry run reads the synthetic one under test/fixtures/profile.
+    # Running on all three OSes proves the scripts are portable.
     strategy:
       fail-fast: false
       matrix:
@@ -24,16 +25,15 @@ jobs:
 
       - name: bootstrap.ps1 -DryRun
         shell: pwsh
-        run: pwsh -NoProfile -File ./scripts/bootstrap.ps1 -DryRun
+        run: pwsh -NoProfile -File ./scripts/bootstrap.ps1 -DryRun -DataRoot ./test/fixtures/profile
 
       - name: posix shell syntax
         if: matrix.os != 'windows-latest'
         run: git ls-files '*.sh' '*.command' | xargs -r -n1 bash -n
 
   no-username-leak:
-    # The whole repo is username-tokenized so it restores under any account. A
-    # single leaked absolute home path silently pins the repo to one machine, so
-    # this is a hard gate rather than a lint warning.
+    # The product ships to every user, so one leaked absolute home path is a person's
+    # data in someone else's install; this is a hard gate rather than a lint warning.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
