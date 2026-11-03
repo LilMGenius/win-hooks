@@ -10,7 +10,8 @@ export const happy = guestOnly
 export const failure = guestOnly
 
 export async function live(ctx, target) {
-  const older = await candidate(ctx, "HEAD~1")
+  // --param older=<ref> names the installed release to update from (default the parent commit).
+  const older = await candidate(ctx, ctx.params.older ?? "HEAD~1")
   const newer = await candidate(ctx, "HEAD")
   if (!older || !newer) return
   const g = await onGuest(ctx, target, { rc: older })
