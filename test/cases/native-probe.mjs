@@ -108,6 +108,7 @@ export async function failure(ctx) {
 }
 
 async function failureProbe(ctx, x, built) {
+  ctx.expectFail(["corrupted-resource-runs", "prerequisites-satisfied"])
   const info = json((await x.run(["--native-info"])).stdout)
   if (!info?.applicationRoot) { ctx.check("runs-without-node-or-checkout", false, info); return }
   // PATH emptied first: once the plant lands, every later launch is refused.
@@ -120,7 +121,21 @@ async function failureProbe(ctx, x, built) {
   const after = await x.run(["--help"])
   ctx.check("corrupted-resource-runs", bad && after.exit === 0, { exit: after.exit })
   ctx.check("corruption-refused-by-name", bad && after.exit === 5 && after.stderr.includes(CORRUPT), { exit: after.exit, stderr: after.stderr.slice(0, 400) })
-  ctx.expectFail(["corrupted-resource-runs", "prerequisites-satisfied"])
+}
+
+// A library the dynamic loader cannot find stops the binary before Node starts, so the first launch
+// may fail only on libraries the build declared; those are then installed as the planned action.
+async function osPrerequisites(ctx, guest, dest, built, guestRun) {
+  const declared = built.osPrerequisites ?? []
+  const first = await guestRun(ctx, guest, [dest, "--native-info"])
+  const lacking = [...String(first?.stderr ?? "").matchAll(/loading shared libraries: ([^:\s]+)/g)].map((m) => m[1])
+  ctx.check("os-prerequisites-declared", lacking.every((lib) => declared.some((d) => d.library === lib)), { firstExit: first?.exit, lacking, declared: declared.map((d) => d.id) })
+  const wanted = declared.filter((d) => lacking.includes(d.library))
+  if (!wanted.length) return true
+  const installed = await guestRun(ctx, guest, ["/usr/bin/sudo", "-n", "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/apt-get", "install", "-y", "-q", ...wanted.map((d) => d.install.apt)])
+  if (installed?.exit !== 0) { ctx.inconclusive("could not install declared OS prerequisites " + wanted.map((d) => d.id).join(", ") + " (exit " + installed?.exit + ")"); return false }
+  ctx.check("os-prerequisites-installable", true, { installed: wanted.map((d) => d.id) })
+  return true
 }
 
 export async function live(ctx, target) {
@@ -136,6 +151,7 @@ export async function live(ctx, target) {
   ctx.check("binary-pushed-intact", pushed.record.exit === 0 && pushed.json?.sha256?.toLowerCase() === built.sha256, { sha256: pushed.json?.sha256, expected: built.sha256 })
   if (!win) await guestRun(ctx, guest, ["/bin/chmod", "0755", dest])
   const x = guestExecutor(ctx, guest, dest, guestRun)
+  if (!win && !(await osPrerequisites(ctx, guest, dest, built, guestRun))) return
   if (target.variant === "failure") return failureProbe(ctx, x, built)
   await probe(ctx, x, built)
 }

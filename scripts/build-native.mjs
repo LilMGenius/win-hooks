@@ -37,11 +37,15 @@ function walk(dir, rel, out) {
   return out
 }
 
-// The payload: what npm would publish plus the dependencies the lockfile marks for production.
+// The payload: what npm would publish from the commit, read from HEAD so edits other writers hold
+// in the working tree never ship, plus the dependencies the lockfile marks for production.
 export function payloadFiles(root = ROOT) {
-  const include = JSON.parse(readFileSync(path.join(root, "packaging/allowlist.json"), "utf8")).include
-  const tracked = execFileSync("git", ["-C", root, "-c", "core.quotepath=false", "ls-files", "-z"]).toString().split("\0").filter(Boolean)
-  const files = tracked.filter((f) => f === "package.json" || matchesAllowlist(f, include)).filter((f) => existsSync(path.join(root, f)))
+  const include = JSON.parse(execFileSync("git", ["-C", root, "show", "HEAD:packaging/allowlist.json"]).toString()).include
+  const tree = execFileSync("git", ["-C", root, "-c", "core.quotepath=false", "ls-tree", "-r", "-z", "HEAD"], { maxBuffer: 1 << 28 }).toString().split("\0").filter(Boolean)
+  const modes = {}
+  for (const line of tree) { const [meta, file] = line.split("\t"); modes[file] = meta.split(" ")[0] }
+  const tracked = Object.keys(modes).filter((f) => modes[f] !== "120000" && (f === "package.json" || matchesAllowlist(f, include)))
+  const files = [...tracked]
   const lock = JSON.parse(readFileSync(path.join(root, "package-lock.json"), "utf8"))
   const missing = []
   for (const [key, meta] of Object.entries(lock.packages ?? {})) {
@@ -50,15 +54,15 @@ export function payloadFiles(root = ROOT) {
     if (!existsSync(dir)) { missing.push(key); continue }
     files.push(...walk(dir, key, []))
   }
-  return { files: [...new Set(files)].sort(), missing }
+  return { files: [...new Set(files)].sort(), tracked, modes, missing }
 }
 
-export function describePayload(root, files) {
+export function describePayload(sourceOf, files, modes = {}) {
   const entries = {}
   const prerequisites = new Set()
   for (const rel of files) {
-    const abs = path.join(root, rel)
-    const mode = process.platform !== "win32" && (statSync(abs).mode & 0o111) ? "100755" : "100644"
+    const abs = sourceOf(rel)
+    const mode = modes[rel] ?? (process.platform !== "win32" && (statSync(abs).mode & 0o111) ? "100755" : "100644")
     entries[rel] = { sha256: sha256(readFileSync(abs)), mode }
     const interpreter = INTERPRETERS[path.extname(rel)]
     if (interpreter && !rel.startsWith("node_modules/")) prerequisites.add(interpreter)
@@ -108,21 +112,26 @@ export async function build({ out, target, downloads, root = ROOT }) {
   const result = { target, runtime: sea.runtime, host: process.platform + "-" + process.arch, status: "blocked" }
   if (!sea.targets[target]) return { ...result, reason: "no pinned runtime for target " + target }
   if (!host) return { ...result, reason: "no pinned runtime runs on this host (" + result.host + ")" }
-  const { files, missing } = payloadFiles(root)
+  const { files, tracked, modes, missing } = payloadFiles(root)
   if (missing.length) return { ...result, reason: "production dependencies are not installed (run npm ci): " + missing.join(", ") }
-  const described = describePayload(root, files)
-  let commit = null
-  try { commit = execFileSync("git", ["-C", root, "rev-parse", "HEAD"]).toString().trim() } catch {}
-  const payload = { target, runtime: sea.runtime, commit, ...described }
-
+  const commit = execFileSync("git", ["-C", root, "rev-parse", "HEAD"]).toString().trim()
   const work = path.join(out, "work-" + target)
   rmSync(work, { recursive: true, force: true })
-  mkdirSync(work, { recursive: true })
+  const stage = path.join(work, "commit")
+  mkdirSync(stage, { recursive: true })
+  const tar = path.join(work, "commit.tar")
+  execFileSync("git", ["-C", root, "archive", "--format=tar", "-o", tar, "HEAD", "--", "packaging/native-main.mjs", ...tracked], { maxBuffer: 1 << 28 })
+  execFileSync("tar", ["-xf", tar, "-C", stage])
+  const trackedSet = new Set(tracked)
+  const sourceOf = (rel) => path.join(trackedSet.has(rel) ? stage : root, rel)
+  const described = describePayload(sourceOf, files, modes)
+  const payload = { target, runtime: sea.runtime, commit, ...described }
+
   const payloadJson = path.join(work, "payload.json")
   writeFileSync(payloadJson, JSON.stringify(payload) + "\n")
   const archive = path.join(work, "payload.zip")
   const { zipFiles } = await import("node:zlib")
-  await pipeline(zipFiles([[payloadJson, "payload.json"], ...files.map((rel) => [path.join(root, rel), "app/" + rel])]), createWriteStream(archive))
+  await pipeline(zipFiles([[payloadJson, "payload.json"], ...files.map((rel) => [sourceOf(rel), "app/" + rel])]), createWriteStream(archive))
 
   const hostNode = await runtimeBinary(sea, host, downloads)
   const targetNode = target === host ? hostNode : await runtimeBinary(sea, target, downloads)
@@ -130,7 +139,9 @@ export async function build({ out, target, downloads, root = ROOT }) {
   mkdirSync(path.dirname(output), { recursive: true })
   rmSync(output, { force: true })
   const config = path.join(work, "sea-config.json")
-  writeFileSync(config, JSON.stringify({ main: path.join(root, "packaging/native-main.mjs"), mainFormat: "module", executable: targetNode, output, disableExperimentalSEAWarning: true, useSnapshot: false, useCodeCache: false, useVfs: true, vfsArchive: archive, execArgvExtension: "none" }, null, 2))
+  // A relative main: the blob keeps the path as written, and a Windows path breaks a Linux binary.
+  writeFileSync(path.join(work, "native-main.mjs"), readFileSync(path.join(stage, "packaging/native-main.mjs")))
+  writeFileSync(config, JSON.stringify({ main: "native-main.mjs", mainFormat: "module", executable: targetNode, output, disableExperimentalSEAWarning: true, useSnapshot: false, useCodeCache: false, useVfs: true, vfsArchive: archive, execArgvExtension: "none" }, null, 2))
   const made = spawnSync(hostNode, ["--build-sea", config], { cwd: work, stdio: "pipe", timeout: 240_000 })
   const log = (String(made.stdout) + String(made.stderr)).trim().slice(-2000)
   if (made.error || made.status !== 0 || !existsSync(output)) return { ...result, reason: "--build-sea failed: " + (made.error?.message ?? "exit " + made.status), log }
@@ -142,7 +153,7 @@ export async function build({ out, target, downloads, root = ROOT }) {
     notes.push("ad-hoc signed; no clean macOS guest exists, so it stays unverified")
   }
   const bytes = readFileSync(output)
-  return { ...result, status: "built", output, bytes: bytes.length, sha256: sha256(bytes), payloadDigest: payload.payloadDigest, files: files.length, prerequisites: payload.prerequisites, commit, notes }
+  return { ...result, status: "built", output, bytes: bytes.length, sha256: sha256(bytes), payloadDigest: payload.payloadDigest, files: files.length, prerequisites: payload.prerequisites, osPrerequisites: sea.targets[target].osPrerequisites ?? [], commit, notes }
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

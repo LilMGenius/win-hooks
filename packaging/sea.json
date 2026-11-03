@@ -14,7 +14,18 @@
       "archive": "node-v26.13.0-linux-x64.tar.xz",
       "sha256": "d28a96af6c38596f6d9d97c0ee531c13d238d757742387d1928de822d959e997",
       "member": "node-v26.13.0-linux-x64/bin/node",
-      "output": "agenv"
+      "output": "agenv",
+      "osPrerequisites": [
+        {
+          "id": "libatomic1",
+          "library": "libatomic.so.1",
+          "reason": "the official Node 26 linux-x64 binary links libatomic, which Ubuntu cloud images omit",
+          "install": {
+            "apt": "libatomic1",
+            "dnf": "libatomic"
+          }
+        }
+      ]
     },
     "darwin-arm64": {
       "archive": "node-v26.13.0-darwin-arm64.tar.gz",
