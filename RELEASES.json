@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.13.1",
+      "tag": "v0.13.1",
+      "at": "2026-11-03T23:01:50+09:00",
+      "through": "67fc778cb3657a786d1838afc89e22c0d3849c54",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "load and skill-links cases failed on other runners' paths",
+          "breaking": false,
+          "sha": "67fc778cb3657a786d1838afc89e22c0d3849c54"
+        }
+      ]
+    },
+    {
       "version": "0.13.0",
       "tag": "v0.13.0",
       "at": "2026-11-03T23:00:39+09:00",
