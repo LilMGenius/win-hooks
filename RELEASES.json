@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.33.0",
+      "tag": "v0.33.0",
+      "at": "2026-11-04T02:32:59+09:00",
+      "through": "147cb9f45ab465c3476f4612d384eec23b84855a",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "follow",
+          "subject": "profile adoption implicitly trusted future changes",
+          "breaking": false,
+          "sha": "147cb9f45ab465c3476f4612d384eec23b84855a"
+        }
+      ]
+    },
+    {
       "version": "0.32.0",
       "tag": "v0.32.0",
       "at": "2026-11-04T02:31:21+09:00",
