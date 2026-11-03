@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.20.2",
+      "tag": "v0.20.2",
+      "at": "2026-11-04T00:58:12+09:00",
+      "through": "7cfbb32ffef5ee93d5f1a60eb12b3525b4ae6b45",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "proxy",
+          "subject": "cli-proxy-api asked for permissions plans cannot carry",
+          "breaking": false,
+          "sha": "7cfbb32ffef5ee93d5f1a60eb12b3525b4ae6b45"
+        }
+      ]
+    },
+    {
       "version": "0.20.1",
       "tag": "v0.20.1",
       "at": "2026-11-04T00:56:22+09:00",
