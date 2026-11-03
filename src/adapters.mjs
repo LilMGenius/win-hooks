@@ -113,11 +113,13 @@ export async function whichAll(command, { env = process.env, platform = process.
 async function shimTarget(file) {
   const text = await fs.readFile(file, 'utf8');
   const m = text.match(/"%(?:dp0|~dp0)%\\([^"]+\.(?:c|m)?js)"/i);
-  if (m) return path.join(path.dirname(file), m[1]);
+  // The shim spells its path with backslashes; joined per segment, it is a path on any platform.
+  const at = (rel) => path.join(path.dirname(file), ...rel.split('\\'));
+  if (m) return at(m[1]);
   // npm 11's own npm.cmd names its script in a variable: SET "NPM_CLI_JS=%~dp0\node_modules\npm\bin\npm-cli.js"
   // (measured 2026-11-03 with Node 24.22.1 on the clean Windows guest).
   const set = text.match(/%~dp0\\([^"\r\n%]+\.(?:c|m)?js)/i);
-  return set ? path.join(path.dirname(file), set[1]) : null;
+  return set ? at(set[1]) : null;
 }
 
 function runningAsSea() {
