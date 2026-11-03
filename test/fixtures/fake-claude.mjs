@@ -42,7 +42,9 @@ export function machine(home, { desktopFirst = false, native = true, mode = 'exe
   place(path.join(desktopBin, EXE), mode);
   const dirs = desktopFirst ? [desktopBin, nativeBin] : [nativeBin, desktopBin];
   const env = { PATH: [...dirs, path.dirname(process.execPath)].join(path.delimiter), PATHEXT: mode === 'exe' ? '.EXE' : '.CMD', NODE_OPTIONS: '--require ' + pre, FAKE_MARK: path.join(home, 'desktop-started'), FAKE_HOME: home, FAKE_EXE: EXE, SystemRoot: process.env.SystemRoot, ...extra };
-  return { home, env, nativeBin, desktopBin, ctx: { env, platform: process.platform, arch: process.arch, home } };
+  // PATH changes are recorded, never written to this machine's real PATH.
+  const added = [];
+  return { home, env, nativeBin, desktopBin, added, ctx: { env, platform: process.platform, arch: process.arch, home, addToPath: async (d) => { added.push(d); return { changed: true }; } } };
 }
 
 // Serves a release manifest and a "binary" (the Node binary under the name claude) for one

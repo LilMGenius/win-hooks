@@ -112,7 +112,7 @@ async function manifest(ctx, version) {
 }
 
 // The native route, step by step as install.sh and install.ps1 take it.
-async function nativeApply(ctx, { version }, { runArgv }) {
+async function nativeApply(ctx, { version }, { runArgv, runSteps }) {
   const key = platformKey(ctx.platform, ctx.arch, ctx.musl);
   const m = await manifest(ctx, version);
   const sha256 = m.platforms?.[key]?.checksum;
@@ -128,7 +128,12 @@ async function nativeApply(ctx, { version }, { runArgv }) {
     if (!existsSync(exe)) copyFileSync(got.path, exe);
   }
   const r = await runArgv([exe, 'install', version], ctx, { timeoutMs: 600_000 });
-  return { records: [{ fetched: RELEASES + '/' + version + '/manifest.json' }, { fetched: key + '/' + file, sha256 }, r], ...(r.status !== 'satisfied' ? { status: 'failed', summary: 'claude install ' + version + ' exited ' + (r.exit ?? r.error) } : {}) };
+  const records = [{ fetched: RELEASES + '/' + version + '/manifest.json' }, { fetched: key + '/' + file, sha256 }, { executable: exe, args: ['install', version], exit: r.exit, status: r.status }];
+  if (r.status !== 'satisfied') return { status: 'failed', summary: 'claude install ' + version + ' exited ' + (r.exit ?? r.error), records };
+  // claude install leaves ~/.local/bin off PATH and only says so (measured 2026-11-03 on the clean
+  // Windows guest: the user Path did not change), so agenv adds it, as that message asks.
+  records.push(...(await runSteps([{ pathAdd: path.join(ctx.home, '.local', 'bin') }], ctx)));
+  return { records };
 }
 
 // After an install or update a new terminal must start Claude Code itself at the pinned version,
