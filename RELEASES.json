@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.13.5",
+      "tag": "v0.13.5",
+      "at": "2026-11-03T23:19:48+09:00",
+      "through": "80a5499e017d415485958d5613a1ef6b75422262",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "history canary read placeholder profile paths as leaks",
+          "breaking": false,
+          "sha": "80a5499e017d415485958d5613a1ef6b75422262"
+        }
+      ]
+    },
+    {
       "version": "0.13.4",
       "tag": "v0.13.4",
       "at": "2026-11-03T23:14:58+09:00",
