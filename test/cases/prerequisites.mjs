@@ -100,3 +100,11 @@ export async function failure(ctx) {
   ctx.expectFail(["denied-install-changed", "missing-manager-installed", "foreign-install-changed"])
 }
 
+
+// Tier G: git through winget on Windows, Node 24 through the nodejs.org tarball on Linux, each a
+// prerequisite the clean guest lacks; see test/fixtures/guest-load.mjs.
+export async function live(ctx, target) {
+  if (target.variant === "failure") return ctx.inconclusive("the failure variant's planted defects run at tier F; tier G proves the selected route")
+  const { guestLoad } = await import("../fixtures/guest-load.mjs")
+  return guestLoad(ctx, target, { windows: [{ id: "git", version: "2.47.1", command: "git" }], linux: [{ id: "node", version: "24.22.1", command: "node" }] })
+}
