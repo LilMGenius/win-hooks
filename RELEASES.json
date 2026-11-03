@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.51.3",
+      "tag": "v0.51.3",
+      "at": "2026-11-04T08:20:33+09:00",
+      "through": "d24a36995f34e8fbdef8637aefefc76ae8e834b4",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "a failed detection probe read as an absent tool",
+          "breaking": false,
+          "sha": "c5ad45256e6e51b83e820669445332ec78fd2174"
+        }
+      ]
+    },
+    {
       "version": "0.51.2",
       "tag": "v0.51.2",
       "at": "2026-11-04T08:05:00+09:00",
