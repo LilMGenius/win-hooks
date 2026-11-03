@@ -126,6 +126,9 @@ function capture(limit) {
   };
 }
 
+// How long a program's output may keep arriving after it exits before its pipes are closed.
+const EXIT_GRACE_MS = 3_000;
+
 // A Windows app execution alias (WindowsApps\winget.exe) answers stat with EACCES and so looks
 // absent to existsSync while starting normally; the link itself shows it is there.
 function present(file) {
@@ -147,14 +150,23 @@ export function run({ executable, args = [], cwd, env = process.env, timeoutMs =
     const err = capture(maxOutputBytes);
     let timedOut = false;
     let spawnError = null;
+    let outputHeldOpen = false;
+    let afterExit = null;
     const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs);
     child.stdout.on('data', (c) => out.add(c));
     child.stderr.on('data', (c) => err.add(c));
     child.on('error', (e) => { spawnError = e.code ?? e.message; });
+    // close waits for every process holding the output pipes, and a program can exit while one it
+    // started keeps them (an installer leaving a helper running); once the program has exited its
+    // pipes get EXIT_GRACE_MS to drain, then they are closed and the run reports what it read.
+    child.on('exit', () => {
+      afterExit = setTimeout(() => { outputHeldOpen = true; child.stdout.destroy(); child.stderr.destroy(); }, EXIT_GRACE_MS);
+    });
     // close fires after the process exits and both streams end, so the hashes cover every byte.
     child.on('close', (exit, signal) => {
       clearTimeout(timer);
+      clearTimeout(afterExit);
       const stdout = out.done();
       const stderr = err.done();
       let status = !spawnError && !timedOut && exit === 0 ? 'satisfied' : 'failed';
@@ -163,7 +175,7 @@ export function run({ executable, args = [], cwd, env = process.env, timeoutMs =
       if (status === 'satisfied' && parse === 'json') {
         try { parsed = JSON.parse(stdout.text); } catch { status = 'failed'; error = 'invalid-output'; }
       }
-      resolve({ ...record, end: new Date().toISOString(), exit, signal, timedOut, error, status, stdout, stderr, ...(parse === 'json' && status === 'satisfied' ? { parsed } : {}) });
+      resolve({ ...record, end: new Date().toISOString(), exit, signal, timedOut, error, status, stdout, stderr, ...(outputHeldOpen ? { outputHeldOpen } : {}), ...(parse === 'json' && status === 'satisfied' ? { parsed } : {}) });
     });
   });
 }

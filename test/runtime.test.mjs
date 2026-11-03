@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { RuntimeError, createRuntime, expandTokens, run, selectDataRoot, uniqueRoots } from '../src/runtime.mjs';
@@ -116,6 +116,20 @@ test('the deadline ends the whole process tree', async (t) => {
   assert.equal(existsSync(started), true);
   await new Promise((done) => setTimeout(done, 4000));
   assert.equal(existsSync(marker), false);
+});
+
+// A program that exits while a process it started keeps its output pipe open (an installer that
+// leaves a helper running) must still end the run once it has exited.
+test('a program that exits while a process it started holds its output still finishes', { timeout: 30_000 }, async (t) => {
+  const dir = tmp(t, 'held');
+  const pidFile = path.join(dir, 'grandchild.pid');
+  t.after(() => { try { process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGKILL'); } catch {} });
+  const grandchild = 'require("fs").writeFileSync(' + JSON.stringify(pidFile) + ', String(process.pid)); setTimeout(() => {}, 20000)';
+  const parent = 'const c = require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "inherit", detached: true }); c.unref(); const f = ' + JSON.stringify(pidFile) + '; const wait = () => require("fs").existsSync(f) ? (process.stdout.write("done"), process.exit(0)) : setTimeout(wait, 50); wait()';
+  const begun = Date.now();
+  const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 60_000 });
+  assert.ok(Date.now() - begun < 15_000, 'the run waited ' + (Date.now() - begun) + ' ms for a pipe the program no longer held');
+  assert.deepEqual([r.status, r.exit, r.stdout.text, r.outputHeldOpen], ['satisfied', 0, 'done', true]);
 });
 
 test('output that should be JSON and is not fails as invalid output', async () => {
