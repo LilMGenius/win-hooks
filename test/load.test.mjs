@@ -78,6 +78,16 @@ test('a load keeps the machine\'s own values at the fields a settings file omits
   assert.equal(planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() }).plan.actions.length, 0, 'a second load has nothing to do');
 });
 
+// Found by adapter_ecosystem's review: a profile's live path was expanded and written wherever it
+// pointed. A profile only ever writes under the home or the CLIProxyAPI home it names.
+test('a profile file whose live path leaves the home is refused before anything is planned', (t) => {
+  const w = world(t);
+  for (const live of ['{HOME}/../outside.json', path.join(os.tmpdir(), 'agenv-escape.json')]) {
+    const p = { ...profile, files: [{ repo: 'configs/tool/settings.json', live }], dirs: [] };
+    assert.throws(() => planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() }), (e) => e instanceof LoadError && e.code === 'outside-home', live);
+  }
+});
+
 test('a load logs each action start and end with its duration under the state root', async (t) => {
   const w = world(t);
   const planned = plan(w);

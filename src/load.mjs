@@ -21,6 +21,11 @@ export class LoadError extends Error {
   constructor(code, message) { super(message); this.code = code; this.exitCode = 2; }
 }
 
+const within = (root, target) => {
+  const rel = path.relative(path.resolve(root), path.resolve(target));
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+};
+
 function listTree(root, rel = '') {
   const out = [];
   for (const e of readdirSync(path.join(root, rel), { withFileTypes: true })) {
@@ -65,6 +70,9 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   const observed = {};
   for (const w of wanted({ dataRoot, profile, home, platform, includeSecrets })) {
     const target = expand(w.live);
+    // A profile writes only under the home, or the CLIProxyAPI home it names; a live path that
+    // climbs out or is absolute elsewhere is refused before anything is planned.
+    if (![home, cliProxyApiHome].filter(Boolean).some((root) => within(root, target))) throw new LoadError('outside-home', w.repo + ' would be written to ' + target + ', outside the home this load writes to');
     // The machine's own values at the fields the profile omits are kept (adapters/profile-files.json).
     if (w.omit?.length && existsSync(target)) w.bytes = Buffer.from(keepPaths(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), w.omit));
     const want = sha256(w.bytes);
