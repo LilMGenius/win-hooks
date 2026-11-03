@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.52.2",
+      "tag": "v0.52.2",
+      "at": "2026-11-04T08:54:53+09:00",
+      "through": "e6717388978c974419f4c764532678edcf6a0ed2",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "node --test imported the follow-conflict fixtures in place",
+          "breaking": false,
+          "sha": "e6717388978c974419f4c764532678edcf6a0ed2"
+        }
+      ]
+    },
+    {
       "version": "0.52.1",
       "tag": "v0.52.1",
       "at": "2026-11-04T08:41:01+09:00",
