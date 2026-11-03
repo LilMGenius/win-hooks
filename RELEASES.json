@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.44.1",
+      "tag": "v0.44.1",
+      "at": "2026-11-04T06:49:46+09:00",
+      "through": "62222766c6f7309bd8edcbef62f3f7ef06a4f923",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "runtime",
+          "subject": "a helper holding a program's output kept its run open",
+          "breaking": false,
+          "sha": "62222766c6f7309bd8edcbef62f3f7ef06a4f923"
+        }
+      ]
+    },
+    {
       "version": "0.44.0",
       "tag": "v0.44.0",
       "at": "2026-11-04T06:36:17+09:00",
