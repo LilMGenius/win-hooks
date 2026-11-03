@@ -34,7 +34,7 @@ export function checkSettings(ctx, detection, files) {
 // installer's PATH change never reaches the process that ran it and the next agenv run starts fresh.
 export const LIVE_DRIVER = [
   'import os from "node:os"',
-  'const [appUrl, variant, id, version, needNode] = process.argv.slice(2)',
+  'const [appUrl, variant, id, version, needNode, badVersion] = process.argv.slice(2)',
   'const L = await import(appUrl + "src/lifecycle.mjs")',
   'const { builtinRegistry } = await import(appUrl + "src/inventory.mjs")',
   'const { readPath } = await import(appUrl + "src/platform/windows-path.mjs")',
@@ -54,15 +54,16 @@ export const LIVE_DRIVER = [
   '    out.uninstallPlan = L.planOperation(a, "uninstall", fresh()).status',
   '    if (out.uninstallPlan === "planned" && id !== "windows-terminal") { out.uninstall = slim(await L.applyOperation(a, "uninstall", fresh(), {})); out.removed = view(await a.detect(fresh())) }',
   '  } else {',
-  '    out.bad = slim(await L.applyOperation(a, "install", ctx, { version: "0.0.1" }))',
+  '    out.bad = slim(await L.applyOperation(a, "install", ctx, { version: badVersion }))',
   '    out.after = view(await a.detect(fresh()))',
   '  }',
   '} catch (e) { out.error = String(e?.stack ?? e) }',
   'console.log(JSON.stringify(out))',
 ].join("\n")
 
-// expect: { version, needNode, installs } where installs=false means install is the person's step.
-export async function liveCase(ctx, target, id, { version, needNode = false, installs = true }) {
+// expect: { version, needNode, installs, badVersion } where installs=false means install is the
+// person's step and badVersion is one no route publishes (gemini-cli really published 0.0.1).
+export async function liveCase(ctx, target, id, { version, needNode = false, installs = true, badVersion = "0.0.1" }) {
   const { pickGuest } = await import("../helpers/lab.mjs")
   const { stage } = await import("./guest-run.mjs")
   const { lockGuestWait } = await import("./guest-run.mjs")
@@ -74,7 +75,7 @@ export async function liveCase(ctx, target, id, { version, needNode = false, ins
   try {
     const g = await stage(ctx, guest, { driver: LIVE_DRIVER })
     if (!g) return
-    const r = await g.run([g.url("app") + "/", target.variant, id, version, needNode ? "yes" : "no"])
+    const r = await g.run([g.url("app") + "/", target.variant, id, version, needNode ? "yes" : "no", badVersion])
     const out = r.out ?? {}
     ctx.check("driver-reported", r.out !== null && !out.error, out.error ?? r.stderr)
     // Node comes first in both variants, so a failure's refusal is the version pin and never a missing npm.

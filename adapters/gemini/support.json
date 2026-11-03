@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "$comment": "Cells for gemini: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "cells": [
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "verified",
+      "reason": "Gemini CLI 0.66.0 read back from its npm install on a clean guest",
+      "evidence": "task-45-adapters/gemini/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpublished version and leaves the guest unchanged)"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "npm installed @google/gemini-cli 0.66.0 exactly and a fresh launch ran it",
+      "evidence": "task-45-adapters/gemini/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpublished version and leaves the guest unchanged)"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.gemini/settings.json is a profile file, which load restores",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "the Gemini CLI documents no repair; reinstall at the pinned version",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with gemini (Sign in with Google) or set GEMINI_API_KEY in your own environment; agenv copies no credential",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "the Gemini CLI runs no background service",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "uninstall",
+      "status": "verified",
+      "reason": "npm removed @google/gemini-cli and a fresh read found nothing",
+      "evidence": "task-45-adapters/gemini/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpublished version and leaves the guest unchanged)"
+    },
+    {
+      "adapter": "gemini",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.gemini/settings.json is a profile file, which load restores",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "the Gemini CLI documents no repair; reinstall at the pinned version",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with gemini (Sign in with Google) or set GEMINI_API_KEY in your own environment; agenv copies no credential",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "the Gemini CLI runs no background service",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.gemini/settings.json is a profile file, which load restores",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "gemini",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "the Gemini CLI documents no repair; reinstall at the pinned version",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with gemini (Sign in with Google) or set GEMINI_API_KEY in your own environment; agenv copies no credential",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "the Gemini CLI runs no background service",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/README.md"
+    },
+    {
+      "adapter": "gemini",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    }
+  ]
+}
