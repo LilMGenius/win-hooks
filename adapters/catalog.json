@@ -8,12 +8,6 @@
       ]
     },
     {
-      "id": "gh",
-      "commands": [
-        "gh"
-      ]
-    },
-    {
       "id": "gpg",
       "commands": [
         "gpg"

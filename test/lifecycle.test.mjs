@@ -229,11 +229,11 @@ test('a Windows run acting on another home never writes the user PATH', async (t
 
 test('a missing tool agenv can only detect is planned as blocked with its reason, so the rest of the load still runs', async (t) => {
   const real = await builtinRegistry();
-  const registry = createRegistry([real.get('gh'), fakeAdapter()]);
+  const registry = createRegistry([real.get('gpg'), fakeAdapter()]);
   const w = world(t);
-  const entries = await planTools({ registry, profile: { tools: [{ id: 'gh', version: '2.0.0' }, { id: 'faketool', version: '1.0.0' }] }, inventory: null, ctx: { ...w.ctx, env: { ...w.ctx.env, PATH: w.bin } } });
-  const gh = entries.find((e) => e.id === 'gh');
-  assert.deepEqual([gh.operation, gh.preflight.blocked.status, gh.preflight.blocked.code], ['install', 'unsupported', 'no-install-adapter']);
+  const entries = await planTools({ registry, profile: { tools: [{ id: 'gpg', version: '2.0.0' }, { id: 'faketool', version: '1.0.0' }] }, inventory: null, ctx: { ...w.ctx, env: { ...w.ctx.env, PATH: w.bin } } });
+  const gpg = entries.find((e) => e.id === 'gpg');
+  assert.deepEqual([gpg.operation, gpg.preflight.blocked.status, gpg.preflight.blocked.code], ['install', 'unsupported', 'no-install-adapter']);
   assert.equal(entries.find((e) => e.id === 'faketool').preflight.status, 'planned');
 });
 
