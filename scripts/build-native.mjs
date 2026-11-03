@@ -89,7 +89,7 @@ async function fetchVerified(url, file, expected) {
 
 // The one node binary out of a release archive, through the platform's own tar (bsdtar on
 // Windows and macOS reads zip too) or unzip.
-function extractMember(archive, member, dir) {
+export function extractMember(archive, member, dir) {
   const dest = path.join(dir, member)
   if (existsSync(dest)) return dest
   mkdirSync(dir, { recursive: true })
