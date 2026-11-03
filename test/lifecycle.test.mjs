@@ -154,8 +154,8 @@ test('under a single-executable build a batch shim runs on the Node found on PAT
 test('every lifecycle adapter has an explicit cell for each os, arch and operation that agrees with its declarations', async () => {
   const support = loadSupport();
   const registry = await builtinRegistry();
-  const life = registry.ids().filter((id) => registry.get(id).lifecycle && ['git', 'node', 'pwsh'].includes(id));
-  assert.deepEqual(life, ['git', 'node', 'pwsh']);
+  const life = registry.ids().filter((id) => registry.get(id).lifecycle);
+  for (const id of ['git', 'node', 'pwsh', 'cli-proxy-api']) assert.ok(life.includes(id), id + ' is not a lifecycle adapter');
   for (const id of life) for (const os of OSES) for (const arch of support.arch) for (const operation of support.operations) {
     const own = support.cells.filter((c) => c.adapter === id && (c.os === os || c.os === '*') && (c.arch === arch || c.arch === '*') && c.operation === operation);
     assert.ok(own.length, 'no cell of its own for ' + [id, os, arch, operation].join(' '));

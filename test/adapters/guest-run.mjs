@@ -1,0 +1,68 @@
+// Stages the product into a restored clean guest for the ecosystem adapters' live cases: a pinned
+// Node, the shipped src/ and adapters/ with their dependencies, and a driver file, all pushed by the
+// lab so the guest needs no network for them. A guest is held through the lab's lock file for the
+// whole run, so two live runs never share one guest.
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { ROOT } from "../helpers/harness.mjs"
+
+// Windows: the zip the cli case already pins; Linux: nodejs.org v24.22.1 (SHASUMS256.txt, read 2026-11-03).
+export const NODE = {
+  windows: { url: "https://nodejs.org/dist/v22.11.0/node-v22.11.0-win-x64.zip", sha256: "905373a059aecaf7f48c1ce10ffbd5334457ca00f678747f19db5ea7d256c236", dir: "node-v22.11.0-win-x64" },
+  linux: { url: "https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-x64.tar.xz", sha256: "6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6" },
+}
+
+const lockDir = () => path.join(process.env.AGENV_LAB_ROOT ?? (process.platform === "win32" ? (process.env.SystemDrive ?? "C:") + "\\agenv-lab" : path.join(os.homedir(), ".agenv-lab")), "locks")
+
+// Takes the guest's lock or reports why not; the caller releases it in finally.
+export function lockGuest(name, caseName) {
+  mkdirSync(lockDir(), { recursive: true })
+  const file = path.join(lockDir(), name + ".lock")
+  try { writeFileSync(file, "adapter_ecosystem " + caseName + " " + new Date().toISOString() + "\n", { flag: "wx" }) }
+  catch { return { held: false, file } }
+  return { held: true, file, release: () => rmSync(file, { force: true }) }
+}
+
+export const ps = (script) => ["C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]
+
+export async function stage(ctx, guest, { driver, extra = [] }) {
+  const { restoreGuest, guestRun, lab } = await import("../helpers/lab.mjs")
+  const { download } = await import("../../src/download.mjs")
+  const win = guest.os === "windows"
+  const pin = win ? NODE.windows : NODE.linux
+  let node
+  try { node = await download({ url: pin.url, sha256: pin.sha256, cacheDir: path.join(os.tmpdir(), "agenv-node-cache") }) }
+  catch (e) { ctx.inconclusive("could not fetch the pinned Node: " + e.code); return null }
+  const prepared = []
+  for (const x of extra) prepared.push(await x())
+  const host = ctx.tmp("stage")
+  const app = path.join(host, "app")
+  for (const part of ["src", "schemas", "adapters", "node_modules", "package.json"]) cpSync(path.join(ROOT, part), path.join(app, part), { recursive: true })
+  writeFileSync(path.join(host, "driver.mjs"), driver)
+  if (!(await restoreGuest(ctx, guest))) return null
+  const base = win ? "C:\\agenv-g" : "/var/tmp/agenv-g"
+  const join = (...p) => (win ? path.win32 : path.posix).join(base, ...p)
+  const pushes = [[node.path, join(win ? "node.zip" : "node.tar.xz")], [app, join("app")], [path.join(host, "driver.mjs"), join("driver.mjs")], ...prepared.map((f) => [f.src, join(f.dest)])]
+  if (!win) await guestRun(ctx, guest, ["mkdir", "-p", base])
+  for (const [src, dest] of pushes) {
+    const r = await lab(ctx, ["push", "--name", guest.name, "--src", src, "--dest", dest], { timeoutMs: 600_000 })
+    ctx.check("pushed-" + path.basename(dest), r.record.exit === 0 && r.json?.dest === dest, r.json)
+  }
+  const unpack = win
+    ? await guestRun(ctx, guest, ps("Expand-Archive -LiteralPath " + join("node.zip") + " -DestinationPath " + join("node") + " -Force; 'ok'"))
+    : await guestRun(ctx, guest, ["/bin/sh", "-c", "mkdir -p " + join("node") + " && tar -xJf " + join("node.tar.xz") + " -C " + join("node") + " --strip-components=1 && echo ok"])
+  ctx.check("node-unpacked", unpack?.exit === 0, { exit: unpack?.exit, stderr: String(unpack?.stderr ?? "").slice(-300) })
+  const nodeExe = win ? join("node", pin.dir, "node.exe") : join("node", "bin", "node")
+  const url = (...p) => "file://" + (win ? "/" + join(...p).replaceAll("\\", "/") : join(...p))
+  return {
+    base, join, url, nodeExe, win,
+    async run(args) {
+      const r = await guestRun(ctx, guest, [nodeExe, join("driver.mjs"), ...args])
+      let out = null
+      try { out = JSON.parse(String(r?.stdout ?? "").trim().split("\n").pop()) } catch {}
+      return { exit: r?.exit, out, stderr: String(r?.stderr ?? "").slice(-600) }
+    },
+    sh: (argv) => guestRun(ctx, guest, argv),
+  }
+}
