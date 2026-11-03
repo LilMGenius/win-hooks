@@ -44,7 +44,14 @@ if (a[0] === 'install') {
 process.exit(9);
 `;
 
-const HOST = (name) => "require('fs').appendFileSync(process.env.FAKE_LOG, JSON.stringify(['" + name + "', ...process.argv.slice(2)]) + '\\n')";
+// A host CLI logs each call, and switching the plugin on writes it where the real host does.
+const HOST = (name) => [
+  "const fs = require('fs'), path = require('path'); const a = process.argv.slice(2)",
+  "fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(['" + name + "', ...a]) + '\\n')",
+  name === 'claude'
+    ? "if (a[1] === 'install') { const d = path.join(process.env.FAKE_HOME, '.claude'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'settings.json'), JSON.stringify({ enabledPlugins: { [a[2]]: true } })) }"
+    : "if (a[1] === 'add') { const d = path.join(process.env.FAKE_HOME, '.codex'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'config.toml'), '\\n[plugins.\\\"' + a[2] + '\\\"]\\nenabled = true\\n') }",
+].join('\n');
 
 export function machine(home, extra = {}) {
   const tools = path.join(home, 'tools');
@@ -56,7 +63,7 @@ export function machine(home, extra = {}) {
   command(tools, 'codex', HOST('codex'));
   const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH'));
   const log = path.join(home, 'calls.log');
-  const env = { ...base, PATH: tools + path.delimiter + path.dirname(process.execPath), FAKE_LOG: log, FAKE_PREFIX: prefix, FAKE_CLI_SRC: cli, FAKE_HOOKS_STATE: path.join(home, 'hooks-state'), ...extra };
+  const env = { ...base, PATH: tools + path.delimiter + path.dirname(process.execPath), FAKE_HOME: home, FAKE_LOG: log, FAKE_PREFIX: prefix, FAKE_CLI_SRC: cli, FAKE_HOOKS_STATE: path.join(home, 'hooks-state'), ...extra };
   const bin = win ? prefix : path.join(prefix, 'bin');
   const freshLaunch = async (cmd, args = ['--version']) => {
     const [file] = await whichAll(cmd, { env: { PATH: bin, PATHEXT: '.CMD;.EXE' }, platform: process.platform });

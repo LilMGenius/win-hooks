@@ -75,8 +75,12 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   if (toolPlan) {
     for (const t of toolPlan) {
       const pf = t.preflight;
-      observed['package:' + t.id] = { digest: t.state };
-      desired.push({ id: 'tool:' + t.id, adapterId: t.id, operation: t.operation, inputs: t.version ? { version: t.version } : {}, writes: ['package:' + t.id], after: t.after.map((a) => 'tool:' + a), permissions: [...new Set(['network', ...(pf?.permissions ?? [])])], ...(pf?.status === 'blocked' ? { block: pf.blocked } : {}) });
+      // A configure action writes the tool's settings and reads its package, so it runs after the
+      // install or update of the same tool.
+      const configure = t.operation === 'configure';
+      const key = (configure ? 'config:' : 'package:') + t.id + (configure ? '/settings' : '');
+      observed[key] = { digest: t.state };
+      desired.push({ id: (configure ? 'config:' : 'tool:') + t.id, adapterId: t.id, operation: t.operation, inputs: { ...(t.inputs ?? {}), ...(t.version ? { version: t.version } : {}) }, writes: [key], reads: configure ? ['package:' + t.id] : [], after: t.after.map((a) => 'tool:' + a), permissions: [...new Set(['network', ...(pf?.permissions ?? [])])], ...(pf?.status === 'blocked' ? { block: pf.blocked } : {}) });
     }
   } else {
     const found = new Set((inventory?.tools ?? []).filter((t) => t.installed).map((t) => t.id));

@@ -52,14 +52,16 @@ export class LifecycleError extends Error {
 //   absentReason          why the OSes the route omits have none, when that gap is agenv's
 //   managerFrom           the adapter in requires that brings the manager (node brings npm): a
 //                         manager missing now is then not a blocker, since it arrives first
-export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, managerFrom = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null }) {
+//   satisfied(observation, inputs)  configure only: whether the machine already holds these
+//                         settings, so load plans the action only when it would change something
+export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, managerFrom = null, satisfied = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null }) {
   if (!Array.isArray(oses) || !oses.length) throw new Error('a route names the OSes it applies to');
   if (typeof plan !== 'function') throw new Error('a route needs plan()');
   if (!source) throw new Error('a route cites its official source');
   if (!PIN_MODES.includes(pin)) throw new Error('pin is one of ' + PIN_MODES.join(', '));
   if (pin === 'prefix' && typeof available !== 'function') throw new Error('a prefix-pinned route reports the version its manager offers through available()');
   if (managerFrom && !requires.includes(managerFrom)) throw new Error('managerFrom must name an adapter the route requires');
-  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, managerFrom, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
+  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, managerFrom, satisfied, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
 }
 
 // os narrows the entry to the OSes it explains, so one operation can give each platform its own
@@ -441,8 +443,10 @@ export async function planTools({ registry, profile, inventory, ctx }) {
       entry.operation = seen?.installed ? null : 'install';
       return entry;
     }
+    // A prerequisite present at any version satisfies the tool that needs it; only a version the
+    // profile itself pins turns a present copy into an update.
     if (!seen?.installed) entry.operation = 'install';
-    else if (version && !versionMatches(seen.route?.version, version)) entry.operation = 'update';
+    else if (pins.has(id) && version && !versionMatches(seen.route?.version, version)) entry.operation = 'update';
     if (!entry.operation) return entry;
     entry.preflight = await preflight(adapter, entry.operation, ctx, { version }, seen);
     for (const dep of entry.preflight.requires ?? []) {
@@ -451,7 +455,24 @@ export async function planTools({ registry, profile, inventory, ctx }) {
     }
     return entry;
   };
-  for (const t of profile.tools ?? []) await visit(t.id, t.version, null);
-  return [...entries.values()].filter((e) => e.operation).sort((a, b) => a.id.localeCompare(b.id));
+    for (const t of profile.tools ?? []) await visit(t.id, t.version, null);
+  // Settings a profile gives a selected tool become its configure action when the adapter has a
+  // configure route here that can say whether the machine already holds them; settings an adapter
+  // leaves to profile files (notApplicable) are the files adapter's.
+  const configures = [];
+  for (const t of profile.tools ?? []) {
+    const inputs = profile.settings?.[t.id];
+    const adapter = registry.get(t.id);
+    if (!inputs || !adapter?.lifecycle) continue;
+    const decl = declarationFor(adapter, 'configure', ctx.platform);
+    if (!decl.supported || decl.kind !== 'route' || typeof decl.satisfied !== 'function') continue;
+    const seen = await detect(t.id);
+    const tool = entries.get(t.id);
+    if (!tool?.operation && seen?.installed && (await decl.satisfied(seen, { ...inputs, version: t.version }, ctx))) continue;
+    const entry = { id: t.id, key: t.id + ':configure', version: t.version, inputs, neededBy: [], after: tool?.operation ? [t.id] : [], state: toolState(seen), operation: 'configure', preflight: null };
+    entry.preflight = await preflight(adapter, 'configure', ctx, { ...inputs, version: t.version }, seen?.installed || tool?.operation ? { ...seen, installed: true } : seen);
+    configures.push(entry);
+  }
+  return [...[...entries.values()].filter((e) => e.operation), ...configures].sort((a, b) => a.id.localeCompare(b.id) || (a.operation === 'configure') - (b.operation === 'configure'));
 }
 

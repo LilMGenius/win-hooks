@@ -48,7 +48,7 @@ export function parseStatus(text) {
 }
 
 export async function detect(ctx) {
-  const obs = { id: 'win-hooks', installed: false, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [], hosts: null };
+  const obs = { id: 'win-hooks', installed: false, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [], hosts: null, activated: activation(ctx) };
   const [file] = await whichAll('win-hooks', { env: ctx.env ?? process.env, platform: ctx.platform });
   if (!file) { obs.executable = false; return obs; }
   const pkg = await packageOf(file);
@@ -67,6 +67,29 @@ export async function detect(ctx) {
 }
 
 const ONLY_WINDOWS = (op) => unsupported(NOT_WINDOWS, SOURCES.readme, { os: ['macos', 'linux'] });
+
+// Whether each host has the plugin switched on, read from the files the host itself reads:
+// enabledPlugins in ~/.claude/settings.json and the [plugins."win-hooks@win-hooks"] table in
+// Codex config.toml. Nothing else in either file is read.
+export function activation(ctx) {
+  const env = ctx.env ?? process.env;
+  const home = ctx.home ?? '';
+  let claude = false;
+  try { claude = JSON.parse(readFileSync(path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'settings.json'), 'utf8')).enabledPlugins?.['win-hooks@win-hooks'] === true; } catch {}
+  let codex = false;
+  try {
+    let table = null;
+    for (const raw of readFileSync(path.join(env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'), 'utf8').split(/\r?\n/)) {
+      const line = raw.trim();
+      const h = line.match(/^\[(.+)\]$/);
+      if (h) { table = h[1]; continue; }
+      if (table === 'plugins."win-hooks@win-hooks"' && /^enabled\s*=\s*true\b/.test(line)) codex = true;
+    }
+  } catch {}
+  return { claude, codex };
+}
+
+const activated = (obs, { hosts = [] }) => hosts.every((h) => obs?.activated?.[h] === true);
 
 async function npmApply(ctx, { version }, { runSteps }) {
   return { records: await runSteps([{ run: ['npm', 'install', '-g', PACKAGE + '@' + version] }], ctx) };
@@ -101,7 +124,7 @@ async function activateApply(ctx, { hosts = [], version }, { runSteps }) {
   return { records: await runSteps(activationSteps(hosts, version), ctx), detail: { hosts } };
 }
 
-const activate = route({ os: ['windows'], requires: ['win-hooks'], permissions: ['network', 'write-home'], installRoot: 'each named host plugin directory', integrity: 'each host fetches the marketplace from GitHub; Codex at the pinned tag', source: SOURCES.readme, plan: () => [], apply: activateApply, verify: () => true });
+const activate = route({ os: ['windows'], requires: ['win-hooks'], permissions: ['network', 'write-home'], installRoot: 'each named host plugin directory', integrity: 'each host fetches the marketplace from GitHub; Codex at the pinned tag', source: SOURCES.readme, plan: () => [], apply: activateApply, satisfied: activated, verify: (after, inputs) => activated(after, inputs) });
 
 async function patchApply(ctx, { hosts = Object.keys(HOSTS) }, { runSteps }) {
   return { records: await runSteps([{ run: ['win-hooks', 'patch', ...hosts] }], ctx) };

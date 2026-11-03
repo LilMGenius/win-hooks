@@ -86,3 +86,26 @@ test('every win-hooks cell is explicit and agrees with what the adapter declares
   }
 });
 
+
+test('settings a profile gives win-hooks become one configure action after its install, and none once applied', { skip: !win && 'the package installs on win32 only' }, async (t) => {
+  const m = machine(t);
+  const real = await builtinRegistry();
+  const registry = createRegistry(['win-hooks', 'node'].map((id) => real.get(id)));
+  const profile = { tools: [{ id: 'win-hooks', version: '1.14.0' }], settings: { 'win-hooks': { hosts: ['codex'] } } };
+  const first = await planTools({ registry, profile, inventory: null, ctx: m.ctx });
+  assert.deepEqual(first.map((e) => [e.id, e.operation, e.after]), [['win-hooks', 'install', []], ['win-hooks', 'configure', ['win-hooks']]]);
+  const { planLoad } = await import('../src/load.mjs');
+  const planned = planLoad({ dataRoot: m.home, profile: { ...profile, files: [], dirs: [] }, home: m.home, platform: 'win32', toolPlan: first, support: loadSupport() });
+  const byOp = Object.fromEntries(planned.plan.actions.map((a) => [a.action.operation, a]));
+  assert.deepEqual(byOp.configure.dependsOn, [byOp.install.action.actionId]);
+  assert.deepEqual(byOp.configure.action.inputs, { hosts: ['codex'], version: '1.14.0' });
+  const wh = real.get('win-hooks');
+  await applyOperation(wh, 'install', m.ctx, { version: '1.14.0' }, { observation: { installed: false } });
+  const done = await applyOperation(wh, 'configure', m.onPath(), { version: '1.14.0', hosts: ['codex'] }, { observation: { installed: true } });
+  assert.equal(done.status, 'changed', done.summary);
+  const again = await planTools({ registry, profile, inventory: null, ctx: m.onPath() });
+  assert.deepEqual(again.map((e) => e.operation), [], 'installed and activated: nothing to plan');
+  const noSettings = await planTools({ registry, profile: { tools: profile.tools }, inventory: null, ctx: m.onPath() });
+  assert.deepEqual(noSettings, [], 'without settings nothing is activated');
+});
+
