@@ -42,7 +42,8 @@ export async function happy(ctx, wanted = ctx.params.guest) {
 
   const token = "agenv-" + randomUUID()
   const linux = guest.os === "linux"
-  const marker = linux ? "/home/agenv/agenv-marker.txt" : "C:\\agenv-marker.txt"
+  // /var/tmp survives a reboot, so only the snapshot restore can remove the Linux marker.
+  const marker = linux ? "/var/tmp/agenv-marker.txt" : "C:\\agenv-marker.txt"
   const write = linux
     ? ["sh", "-c", "printf '%s\\n' " + token + " > " + marker + " && cat " + marker]
     : ["powershell.exe", "-NoProfile", "-Command", "Set-Content -LiteralPath " + marker + " -Value " + token + "; Get-Content -LiteralPath " + marker]
