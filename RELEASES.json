@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.52.0",
+      "tag": "v0.52.0",
+      "at": "2026-11-04T08:39:24+09:00",
+      "through": "c38fd9d5dcc4f3b1fa22ee4a8686b722c329db19",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "ui",
+          "subject": "the packaged window bundled Preact without its license",
+          "breaking": false,
+          "sha": "c38fd9d5dcc4f3b1fa22ee4a8686b722c329db19"
+        },
+        {
+          "type": "feat",
+          "scope": "gh",
+          "subject": "GitHub CLI could only be detected, so a load left it out",
+          "breaking": false,
+          "sha": "bf556143c48a08ba2e839a183a1109ef3c013b91"
+        }
+      ]
+    },
+    {
       "version": "0.51.5",
       "tag": "v0.51.5",
       "at": "2026-11-04T08:29:57+09:00",
