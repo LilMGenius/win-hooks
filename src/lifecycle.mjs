@@ -10,7 +10,7 @@
 // Folded from adapter_ecosystem's draft (plan tasks 25-33) with three changes: a batch shim runs
 // its script under Node through launchCommand instead of through cmd.exe, which task 3 refuses;
 // the preflight above; and the fresh-launch postcondition.
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { OPERATIONS, defineAdapter, launchCommand, whichAll } from './adapters.mjs';
@@ -50,13 +50,16 @@ export class LifecycleError extends Error {
 //   verify(after, inputs, ctx)  the postcondition read from a fresh detection, used instead of a
 //                         fresh launch for tools agenv keeps off PATH (an owned versioned install)
 //   absentReason          why the OSes the route omits have none, when that gap is agenv's
-export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null }) {
+//   managerFrom           the adapter in requires that brings the manager (node brings npm): a
+//                         manager missing now is then not a blocker, since it arrives first
+export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, managerFrom = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null }) {
   if (!Array.isArray(oses) || !oses.length) throw new Error('a route names the OSes it applies to');
   if (typeof plan !== 'function') throw new Error('a route needs plan()');
   if (!source) throw new Error('a route cites its official source');
   if (!PIN_MODES.includes(pin)) throw new Error('pin is one of ' + PIN_MODES.join(', '));
   if (pin === 'prefix' && typeof available !== 'function') throw new Error('a prefix-pinned route reports the version its manager offers through available()');
-  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
+  if (managerFrom && !requires.includes(managerFrom)) throw new Error('managerFrom must name an adapter the route requires');
+  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, managerFrom, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
 }
 
 // os narrows the entry to the OSes it explains, so one operation can give each platform its own
@@ -154,7 +157,7 @@ export async function preflight(adapter, operation, ctx, inputs = {}, observatio
   const facts = { route: r, permissions: r.permissions, requires: r.requires, source: r.source, installRoot: r.installRoot, integrity: r.integrity, pin: r.pin };
   if (r.manager) {
     const found = await whichAll(r.manager, { env: ctx.env ?? process.env, platform: ctx.platform });
-    if (!found.length) return blocked('failed', 'missing-manager', r.manager + ' is not on PATH, and ' + adapter.id + ' ' + operation + ' on ' + osOf(ctx.platform) + ' goes through it' + (r.managerHint ? '; ' + r.managerHint : ''), r.source, facts);
+    if (!found.length && !r.managerFrom) return blocked('failed', 'missing-manager', r.manager + ' is not on PATH, and ' + adapter.id + ' ' + operation + ' on ' + osOf(ctx.platform) + ' goes through it' + (r.managerHint ? '; ' + r.managerHint : ''), r.source, facts);
   }
   if (['install', 'update', 'repair'].includes(operation) && observation?.installed) {
     const owner = observation.route?.manager ?? null;
@@ -172,11 +175,45 @@ export async function preflight(adapter, operation, ctx, inputs = {}, observatio
 
 const PRIVILEGE = /access is denied|permission denied|requires elevation|administrator|are you root|a password is required|0x80070005|EACCES|EPERM/i;
 
+// Where a fresh launch would find command: the PATH the registry holds on Windows, a login shell
+// elsewhere. A prerequisite installed earlier in the same run (Node for npm) is on that PATH and
+// not on this process's.
+export async function freshWhich(command, ctx) {
+  if (ctx.freshWhich) return ctx.freshWhich(command);
+  const env = ctx.env ?? process.env;
+  if (ctx.platform === 'win32') {
+    const { readPath } = await import('./platform/windows-path.mjs');
+    const p = readPath();
+    const expand = (v) => v.replace(/%([^%]+)%/g, (m, k) => env[Object.keys(env).find((x) => x.toUpperCase() === k.toUpperCase())] ?? m);
+    const value = [p.machine.value, p.user.value].filter(Boolean).map(expand).join(';');
+    return (await whichAll(command, { env: { PATH: value, PATHEXT: env.PATHEXT }, platform: 'win32' }))[0] ?? null;
+  }
+  const { terminalProbe } = await import('./platform/posix-path.mjs');
+  const [exe, ...args] = terminalProbe({ shell: env.SHELL || '/bin/bash', home: ctx.home, user: env.USER ?? os.userInfo().username, command });
+  args[args.length - 1] = 'command -v ' + "'" + command.replaceAll("'", "'\\''") + "'";
+  const r = await run({ executable: exe, args, env, timeoutMs: 60_000 });
+  const found = r.stdout.text.trim().split('\n')[0];
+  return r.status === 'satisfied' && path.isAbsolute(found ?? '') ? found : null;
+}
+
+// The command's file and the PATH its child needs: a command found only by a fresh launch runs
+// with its own folder first on PATH, so a script that starts with #!/usr/bin/env node finds the
+// Node beside it.
 async function resolveCommand(command, ctx) {
-  if (path.isAbsolute(command)) return command;
+  if (path.isAbsolute(command)) return { file: command, fresh: false };
   const found = await whichAll(command, { env: ctx.env ?? process.env, platform: ctx.platform });
-  if (!found.length) throw new LifecycleError('command-missing', command + ' is not on PATH');
-  return found[0];
+  if (found.length) return { file: found[0], fresh: false };
+  const fresh = await freshWhich(command, ctx).catch(() => null);
+  if (!fresh) throw new LifecycleError('command-missing', command + ' is not on PATH, here or in a fresh launch');
+  return { file: fresh, fresh: true };
+}
+
+function childEnv(ctx, resolved, extra = {}) {
+  const env = { ...(ctx.env ?? process.env), ...extra };
+  if (!resolved?.fresh) return env;
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  env[key] = path.dirname(resolved.file) + path.delimiter + (env[key] ?? '');
+  return env;
 }
 
 const SHELLS = {
@@ -189,6 +226,11 @@ const fill = (args, vars) => args.map((a) => a.replace(/\{([a-z]+)\}/g, (m, k) =
 
 async function addToPath(dir, ctx) {
   if (ctx.addToPath) return ctx.addToPath(dir);
+  // A folder under the temp directory never belongs on a person's PATH; reaching here with one
+  // means a test or a staging run forgot to stub PATH, and writing it would outlive the run.
+  const tmp = (await import('node:fs')).realpathSync.native(os.tmpdir()).toLowerCase();
+  const at = path.resolve(dir).toLowerCase();
+  if (at === tmp || at.startsWith(tmp + path.sep) || at.startsWith(os.tmpdir().toLowerCase() + path.sep)) throw new LifecycleError('temp-path', 'refusing to put ' + dir + ' on PATH: it is inside the temp directory');
   if (ctx.platform === 'win32') {
     const { planPath, readPath, writePath } = await import('./platform/windows-path.mjs');
     const p = planPath({ current: readPath().user.value, entries: [dir] });
@@ -223,16 +265,21 @@ export async function runSteps(steps, ctx, { timeoutMs = 900_000 } = {}) {
     if (s.pathAdd) { records.push({ pathAdd: s.pathAdd, ...(await addToPath(s.pathAdd, ctx)) }); continue; }
     let exe;
     let args;
+    let resolved = null;
     if (s.run) {
-      const launch = await launchCommand(await resolveCommand(s.run[0], ctx), fill(s.run.slice(1), vars), ctx);
+      resolved = await resolveCommand(s.run[0], ctx);
+      const launch = await launchCommand(resolved.file, fill(s.run.slice(1), vars), ctx);
       if (launch.ambiguity) throw new LifecycleError('batch-shim', launch.ambiguity.detail);
       ({ executable: exe, args } = launch);
     } else if (s.script) {
       const got = await download({ url: s.script.url, sha256: s.script.sha256, cacheDir: ctx.cacheDir ?? path.join(os.tmpdir(), 'agenv-downloads'), fetchImpl: ctx.fetchImpl });
-      [exe, args] = SHELLS[s.script.shell](got.path);
+      // PowerShell refuses -File on a name without .ps1, so the verified bytes get the shell's extension.
+      const named = got.path + (s.script.shell === 'powershell' ? '.ps1' : '.sh');
+      if (!existsSync(named)) copyFileSync(got.path, named);
+      [exe, args] = SHELLS[s.script.shell](named);
       args = [...args, ...(s.script.args ?? [])];
     } else throw new LifecycleError('bad-step', 'unknown step ' + JSON.stringify(s));
-    const r = await run({ executable: exe, args, env: { ...(ctx.env ?? process.env), ...(s.env ?? {}) }, timeoutMs: s.timeoutMs ?? timeoutMs, cwd: ctx.cwd });
+      const r = await run({ executable: exe, args, env: childEnv(ctx, resolved, s.env ?? {}), timeoutMs: s.timeoutMs ?? timeoutMs, cwd: ctx.cwd });
     records.push({ executable: exe, args, exit: r.exit, status: r.status, error: r.error, stdout: r.stdout.sha256, stderr: r.stderr.sha256 });
     if (r.status !== 'satisfied' && !s.allowFailure) {
       const tail = (r.stderr.text || r.stdout.text).slice(-400);
@@ -246,9 +293,10 @@ export async function runSteps(steps, ctx, { timeoutMs = 900_000 } = {}) {
 // Runs one argument array the way a run step does and returns the runtime's record, for routes
 // whose apply() reads a command's output before deciding the next step.
 export async function runArgv(argv, ctx, { timeoutMs = 600_000, env = {} } = {}) {
-  const launch = await launchCommand(await resolveCommand(argv[0], ctx), argv.slice(1), ctx);
+  const resolved = await resolveCommand(argv[0], ctx);
+  const launch = await launchCommand(resolved.file, argv.slice(1), ctx);
   if (launch.ambiguity) throw new LifecycleError('batch-shim', launch.ambiguity.detail);
-  return run({ executable: launch.executable, args: launch.args, env: { ...(ctx.env ?? process.env), ...env }, timeoutMs, cwd: ctx.cwd });
+  return run({ executable: launch.executable, args: launch.args, env: childEnv(ctx, resolved, env), timeoutMs, cwd: ctx.cwd });
 }
 
 // What a new terminal or shortcut would start for command: Windows reads PATH from the registry

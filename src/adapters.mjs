@@ -128,6 +128,9 @@ export async function launchCommand(file, args, ctx = {}) {
   const target = await shimTarget(file).catch(() => null);
   if (!target) return { ambiguity: { kind: 'batch-shim', detail: file } };
   let node = ctx.nodeExecutable;
+  // npm's shims start the node.exe beside them when there is one, as Node's own npm.cmd does.
+  const sibling = path.join(path.dirname(file), 'node.exe');
+  if (!node && (await fs.stat(sibling).then((s) => s.isFile(), () => false))) node = sibling;
   if (!node && (ctx.isSea ?? runningAsSea())) {
     node = (await whichAll('node', { env: ctx.env ?? process.env, platform: ctx.platform ?? process.platform })).find((f) => !/\.(cmd|bat)$/i.test(f));
     if (!node) return { ambiguity: { kind: 'batch-shim', detail: file + ' needs Node to run ' + target + ', and none is on PATH' } };

@@ -179,3 +179,10 @@ test('version strings: pins match at component boundaries and each manager is re
 });
 
 
+
+test('a folder inside the temp directory is never written to the real PATH', async () => {
+  const { runSteps } = await import('../src/lifecycle.mjs');
+  const dir = path.join(os.tmpdir(), 'agenv-path-guard', 'bin');
+  await assert.rejects(runSteps([{ pathAdd: dir }], { env: process.env, platform: process.platform, home: os.homedir() }), (e) => e.code === 'temp-path');
+});
+
