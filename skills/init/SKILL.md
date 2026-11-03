@@ -1,24 +1,15 @@
 ---
 name: init
-description: Set up VibeGhost launchers and reconcile installed tools, service paths, and repository-owned skill links.
+description: "Start an agenv profile or see what this machine lacks: run agenv init, suggest tools per role and platform, and point to the one install route when the engine is missing."
 metadata:
-  short-description: Initialize a VibeGhost environment
+  short-description: Start an agenv profile
 ---
 
 # Init
 
-Resolve the VibeGhost checkout from `path`, the current repository, or the user's existing environment checkout. Read its `AGENTS.md` and `docs/CONTRACT.md`. Globally installed skills do not include the checkout's scripts or docs.
+1. Check for the engine with `agenv --help`. If it fails, follow references/install.md in the agenv package, which is the only install route, and stop until it succeeds.
+2. Without a profile, run `agenv init --json`. It changes nothing and lists the prerequisites this machine lacks. Add `--role terminal,session` to get a suggestion per role for this platform. A role agenv cannot install here is explained, and nothing is substituted for it.
+3. To start a profile, run `agenv init --data-root <dir> --select <tool ids>`. It writes one manifest naming the selected tools at the versions this machine runs, and only when `<dir>` holds no manifest yet.
+4. To start from a creator's recipe instead, run `agenv catalog` and then `agenv adopt --profile <id>`. Adopting changes nothing until the person approves the printed digest.
 
-For a new machine without a saved environment, obtain a VibeGhost checkout first. Use `$load` when the user wants to restore a personal snapshot; `init` configures launchers and reconciles the selected installation.
-
-Install the manifest's Desktop launchers with `pwsh -NoProfile -File <checkout>/scripts/copy-desktop-launchers.ps1 -Shortcut -DryRun`, then remove `-DryRun`. Windows receives hardlinks to the checkout files; macOS/Linux receive executable shell entrypoints. Verify their targets exist. Reinstall after moving the checkout. Installation must not run audio recovery or start a duplicate service.
-
-Run `pwsh -NoProfile -File <checkout>/scripts/maintain.ps1 -Mode Audit`. `-Scope Npm` checks manifest-managed global packages; `-Scope CliProxyApi` checks the publisher release and scheduled action. Report tools outside these scopes as unassessed.
-
-When updates are authorized, run `-Mode Apply` for the selected scope. Source-linked development packages retain their checkout. Apply does not stop live services: compare the active process image to the chosen release and arrange a controlled restart before claiming the running service updated. Keep old releases until the new service has answered through its real entrypoint. Authentication and inference failures are separate from executable and listener health.
-
-On Windows, run `scripts/repair-service.ps1 -Check` after applying; the scheduled launcher reads the persisted user environment. On POSIX, reconcile the actual launchd/systemd/manual startup route and login environment. Activation remains pending until that route is verified.
-
-For repository-owned skills, run `node <checkout>/scripts/link-skills.mjs --source <tracked skill directory>` and then `--apply`. Targets default to `.agents/skills` and `.claude/skills` under the current home; repeated `--target` flags choose other runtimes. Add `--link-mode junction` when the checkout stays put: it links the directory, so additions, deletions and inode replacement arrive without a rerun, and it preserves any existing install under `skill-link-backups.local` with a count of differing files. Content conflicts require review of the source and installed files; never pick a winner by timestamp. A failed cross-device hardlink remains a failure until an explicitly chosen link policy is used. Under the default `hardlink` mode, rerun the audit after Git checkout or atomic editor saves because those operations can replace the source inode.
-
-Run repository verification, review the manifest diff for secrets and unrelated changes, then commit and push only to the authorized repository. Report installed version, resolved command, startup target, running process and measured service response separately.
+Report what agenv printed. Never install a tool by hand in place of a planned action.

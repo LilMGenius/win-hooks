@@ -12,6 +12,8 @@
     "scripts/",
     "launchers/",
     "skills/",
-    "ui/dist/"
+    "ui/dist/",
+    "references/",
+    ".claude-plugin/"
   ]
 }

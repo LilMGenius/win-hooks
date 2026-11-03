@@ -7,7 +7,7 @@ metadata:
 
 # Contribute
 
-Use this when agenv reported something it cannot install, configure or detect, or when you changed an adapter and want it upstream.
+Check for the engine with genv --help; if it fails, follow references/install.md in the agenv package. Use this when agenv reported something it cannot install, configure or detect, or when you changed an adapter and want it upstream.
 
 1. Run `agenv doctor` first. A problem that is a setting on this machine (a PATH entry, a missing sign-in, an orphaned installer) is fixed there and never becomes a report.
 2. For a gap or a change, run `agenv contribute --adapter <id> --os <os> --operation <op> --kind gap|adapter-change`, adding `--receipt <path>` for each QA receipt and `--revision <commit>` for the commit you tested. agenv picks the owner, refuses an unknown owner and a duplicate key, redacts the evidence and prints the draft with its preview digest. Nothing is sent.

@@ -1,29 +1,14 @@
 ---
 name: load
-description: Restore a VibeGhost environment from a versioned personal repository.
+description: "Bring this machine to an agenv profile: preview the plan with agenv load, show its actions and permissions, and apply only the approved digest, then verify with agenv doctor."
 metadata:
-  short-description: Restore a VibeGhost environment
+  short-description: Load an agenv environment
 ---
 
 # Load
 
-Restore the current machine from a VibeGhost checkout.
-
-## Parameters
-
-Accept optional `repo`, `path`, and `visibility` parameters in the user's wording.
-
-- `repo`: GitHub `OWNER/NAME` or URL. Default: the repository named by `manifest.json > snapshotDefaults`; an existing checkout's `origin` wins.
-- `path`: local checkout. Default: the path named by `manifest.json > snapshotDefaults`.
-- `visibility`: only used when a repository must be created; default from `manifest.json > snapshotDefaults`.
-
-Resolve an existing checkout first. If it is missing, clone `repo` into `path`. If the remote repository does not exist, stop and direct the user to `$save`; `load` must not invent an environment source.
-
-Read `docs/CONTRACT.md` in that checkout before restoring. Globally installed skills do not include the checkout's scripts or docs.
-
-Run the dry run first:
-
-- Windows: `pwsh -NoProfile -File .\scripts\bootstrap.ps1 -DryRun`
-- macOS/Linux: `./scripts/bootstrap.sh -DryRun`
-
-Review the plan, then remove `-DryRun`. Verify with `pwsh -NoProfile -File ./scripts/verify.ps1 -Mode Live`.
+1. Check for the engine with `agenv --help`. If it fails, follow references/install.md in the agenv package and stop until it succeeds.
+2. Find the profile: `--data-root <dir>`, `AGENV_DATA_ROOT`, or a catalog profile through `agenv adopt --profile <id>`.
+3. Run `agenv load --data-root <dir> --json`. It changes nothing. It prints each planned action: a file to write, a tool to install, update or configure, and each prerequisite a selected tool needs. It also prints the permissions those actions ask for. A blocked action carries its reason, for example a missing manager, a copy another installer owns, or an unsupported platform.
+4. Show the person the plan. Only after they approve, run `agenv load --data-root <dir> --approve <digest>`. A file that changed since the plan is a conflict and is kept as it is. Every write keeps a rollback copy.
+5. Run `agenv doctor` afterwards. Sign-in stays the person's own step with each provider. `agenv doctor --readiness` reports it without reading any credential.

@@ -1,4 +1,4 @@
 interface:
   display_name: "Save"
-  short_description: "Save environment changes to the VibeGhost repository"
-  default_prompt: "Use $save to save my environment changes to VibeGhost."
+  short_description: "Save this machine into an agenv profile after review"
+  default_prompt: "Use $save to save my environment into my agenv profile."

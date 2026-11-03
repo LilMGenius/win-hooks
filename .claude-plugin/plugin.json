@@ -1,0 +1,11 @@
+{
+  "name": "agenv",
+  "version": "0.0.0",
+  "description": "Save, load, adopt and contribute agent and coding environments with the agenv engine.",
+  "skills": [
+    "./skills/init",
+    "./skills/save",
+    "./skills/load",
+    "./skills/contribute"
+  ]
+}

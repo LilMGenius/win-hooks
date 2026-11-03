@@ -1,4 +1,4 @@
 interface:
   display_name: "Load"
-  short_description: "Restore a VibeGhost environment from its repository"
-  default_prompt: "Use $load to restore my VibeGhost environment here."
+  short_description: "Bring this machine to an agenv profile after review"
+  default_prompt: "Use $load to bring this machine to my agenv profile."

@@ -39,7 +39,9 @@
     "scripts/",
     "launchers/",
     "skills/",
-    "ui/dist/"
+    "ui/dist/",
+    "references/",
+    ".claude-plugin/"
   ],
   "dependencies": {
     "ajv": "8.20.0",

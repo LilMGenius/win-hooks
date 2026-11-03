@@ -1,4 +1,4 @@
 interface:
   display_name: "Init"
-  short_description: "Set up VibeGhost launchers, tools and skill links"
-  default_prompt: "Use $init to set up VibeGhost on this machine."
+  short_description: "Start an agenv profile or list what this machine lacks"
+  default_prompt: "Use $init to start an agenv profile for this machine."
