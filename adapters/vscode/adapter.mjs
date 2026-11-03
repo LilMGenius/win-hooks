@@ -73,7 +73,10 @@ export async function codeLauncher(file, args) {
   const m = text.match(/"%~dp0\.\.\\([^"]+\.exe)"\s+"%~dp0\.\.\\([^"]+cli\.js)"/i);
   if (!m) return null;
   const dir = path.dirname(path.dirname(file));
-  return { executable: path.join(dir, m[1]), args: [path.join(dir, m[2]), ...args], env: { ELECTRON_RUN_AS_NODE: '1', VSCODE_DEV: '' } };
+  // The shim spells its paths with backslashes; they are joined per segment so the result is a
+  // path on the platform reading it.
+  const at = (rel) => path.join(dir, ...rel.split('\\'));
+  return { executable: at(m[1]), args: [at(m[2]), ...args], env: { ELECTRON_RUN_AS_NODE: '1', VSCODE_DEV: '' } };
 }
 
 // code --version prints the version, the commit and the architecture on three lines.
