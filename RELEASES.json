@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.40.1",
+      "tag": "v0.40.1",
+      "at": "2026-11-04T03:27:42+09:00",
+      "through": "d32c7e0c69ea70cf44e716d6974576096302de3b",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "download",
+          "subject": "the native build crashed writing a download",
+          "breaking": false,
+          "sha": "d32c7e0c69ea70cf44e716d6974576096302de3b"
+        }
+      ]
+    },
+    {
       "version": "0.40.0",
       "tag": "v0.40.0",
       "at": "2026-11-04T03:25:47+09:00",
