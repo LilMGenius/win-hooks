@@ -236,6 +236,22 @@
         }
       ],
       "dirs": []
+    },
+    "opencode": {
+      "files": [
+        {
+          "repo": "configs/opencode/antigravity.json",
+          "live": "{HOME}/.config/opencode/antigravity.json",
+          "optional": true
+        },
+        {
+          "repo": "secrets/opencode/opencode.json",
+          "live": "{HOME}/.config/opencode/opencode.json",
+          "secret": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
     }
   }
 }
