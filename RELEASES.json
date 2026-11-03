@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.31.0",
+      "tag": "v0.31.0",
+      "at": "2026-11-04T02:31:20+09:00",
+      "through": "8633db6269c002b78641bf1de88cfbff97ff0f9a",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "distribution",
+          "subject": "releases depended on the source checkout",
+          "breaking": false,
+          "sha": "8633db6269c002b78641bf1de88cfbff97ff0f9a"
+        }
+      ]
+    },
+    {
       "version": "0.30.2",
       "tag": "v0.30.2",
       "at": "2026-11-04T02:29:29+09:00",
