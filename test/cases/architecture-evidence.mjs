@@ -82,6 +82,9 @@ export async function live(ctx, target) {
     // The base image ships without a package index, so it is fetched before the install.
     await guestRun(ctx, guest, ["/usr/bin/sudo", "-n", "/usr/bin/apt-get", "update", "-q"], { timeoutMs: 600_000 })
     const libs = await guestRun(ctx, guest, ["/usr/bin/sudo", "-n", "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/apt-get", "install", "-y", "-q", "libatomic1", "libgtk-3-0t64", "libnss3", "libasound2t64", "libgbm1", "xvfb"], { timeoutMs: 1_200_000 })
+    // A packaged Electron app on Linux ships chrome-sandbox setuid root; its .deb does this on install.
+    const sandbox = await guestRun(ctx, guest, ["/usr/bin/sudo", "-n", "/bin/sh", "-c", "chown root:root \"$1\" && chmod 4755 \"$1\"", "sh", join(dest.electron, "chrome-sandbox")])
+    ctx.check("electron-sandbox-installed", sandbox?.exit === 0, { exit: sandbox?.exit })
     ctx.check("linux-window-prerequisites", libs?.exit === 0, { exit: libs?.exit, timedOut: libs?.timedOut, stderr: String(libs?.stderr ?? "").slice(-300) })
   }
   const args = [dest.measure, "--agenv", dest.agenv, "--payload", dest.payload, "--floor", dest.floor, "--electron", dest.electron, "--runs", String(ctx.params.runs ?? 10), "--out", join(base, "report.json"), ...(win ? ["--tauri", dest.tauri] : [])]
