@@ -4,9 +4,9 @@
 // cache hit is re-hashed before use. A transient failure (no connection, reset, 5xx) is retried
 // at most twice; a wrong digest is not transient and is never retried.
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { closeSync, createReadStream, existsSync, mkdirSync, openSync, renameSync, rmSync, writeSync } from 'node:fs';
 import path from 'node:path';
-import { Readable, Transform } from 'node:stream';
+import { Readable, Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 export class DownloadError extends Error {
@@ -15,6 +15,17 @@ export class DownloadError extends Error {
     this.code = code;
     this.transient = transient;
   }
+}
+
+// The body is written with plain synchronous writes: fs.WriteStream batches chunks into writev, which
+// crashed the Node 26.13 single-executable build with 'h.writev is not a function' inside
+// fs.writev (measured 2026-11-03 loading a snapshot on the clean Windows guest); the cause inside
+// that build is not isolated, so the download avoids WriteStream altogether.
+function fileSink(file) {
+  const fd = openSync(file, 'w');
+  let closed = false;
+  const close = () => { if (!closed) { closed = true; closeSync(fd); } };
+  return new Writable({ write(chunk, _, done) { try { writeSync(fd, chunk); done(); } catch (e) { done(e); } }, final(done) { try { close(); done(); } catch (e) { done(e); } }, destroy(err, done) { try { close(); } catch {} done(err); } });
 }
 
 async function hashFile(file) {
@@ -34,7 +45,7 @@ async function attempt({ url, sha256, cacheDir, fetchImpl, signal, timeoutMs }) 
     if (!res.ok) throw new DownloadError('http-' + res.status, url + ' answered ' + res.status, res.status >= 500);
     const expected = Number(res.headers.get('content-length'));
     try {
-      await pipeline(Readable.fromWeb(res.body), new Transform({ transform(chunk, _, done) { hash.update(chunk); bytes += chunk.length; done(null, chunk); } }), createWriteStream(temp));
+      await pipeline(Readable.fromWeb(res.body), new Transform({ transform(chunk, _, done) { hash.update(chunk); bytes += chunk.length; done(null, chunk); } }), fileSink(temp));
     } catch (e) { throw new DownloadError('interrupted', 'download of ' + url + ' stopped after ' + bytes + ' bytes: ' + e.message, !signal?.aborted); }
     // content-length counts the encoded body; a gzip-encoded response decodes to more bytes, and
     // the sha256 below guards those bytes either way.
