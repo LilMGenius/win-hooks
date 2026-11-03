@@ -1,0 +1,12 @@
+{
+  "schema": "coggs/releases@1",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "tag": "v0.1.0",
+      "at": "2026-11-03T20:56:07+09:00",
+      "through": "c7e8b28680605ebd0f9186e24c825672ab8e074d",
+      "entries": []
+    }
+  ]
+}
