@@ -5,12 +5,14 @@
 // directory must stay byte for byte, and nothing may be reported as linked.
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, readdirSync, realpathSync as jsRealpath, writeFileSync } from "node:fs"
 import path from "node:path"
 import { ROOT } from "../helpers/harness.mjs"
 
 export const name = "skill-links"
 export const tier = "F"
+// The native resolver follows a Windows junction to its target, as the linker itself does.
+const realpathSync = jsRealpath.native
 
 function checkout(ctx) {
   const repo = path.join(ctx.tmp("checkout"), "repo")

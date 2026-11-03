@@ -74,7 +74,9 @@ export async function failure(ctx) {
   const { home, dataRoot } = setup(ctx)
   const out = await drive(ctx, home, dataRoot, "failure")
   ctx.check("first-load-changed", out.first.every((s) => s === "changed"), out.first)
-  ctx.check("edited-target-is-conflict", out.first.includes("conflict"), out.first)
+  // Action order follows action ids, which depend on this machine's home, so the interruption may
+  // land before or after the edited target is reached; either way it must not be written.
+  ctx.check("edited-target-not-written", out.first.includes("conflict") || out.first.includes("cancelled"), out.first)
   ctx.check("edited-target-kept", readFileSync(path.join(home, ".tool", "settings.json"), "utf8") === "edited after planning", null)
   ctx.check("interruption-stopped-work", out.first.includes("cancelled"), out.first)
   ctx.check("owned-write-rolls-back", out.rollback.length === 1 && out.rollback[0] === "changed", out.rollback)
