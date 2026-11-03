@@ -102,7 +102,9 @@ export async function planAdoption({ root, entry, registry, support, ctx, stateR
     const prev = adoption?.profile?.settings?.[t.id];
     if (t.operation !== 'configure' || !prev || digest(prev) === digest(t.inputs) || overrides.includes('config:' + t.id + '/settings')) continue;
     const decl = declarationFor(registry.get(t.id), 'configure', ctx.platform);
-    const seen = await registry.get(t.id).detect(ctx).catch(() => null);
+    let seen;
+    try { seen = await registry.get(t.id).detect(ctx); }
+    catch (e) { t.preflight = { ...(t.preflight ?? {}), status: 'blocked', blocked: { status: 'failed', code: 'probe-failed', reason: 'could not read ' + t.id + ' to tell whether its settings were changed here: ' + e.message } }; continue; }
     if (!seen?.installed || typeof decl.satisfied !== 'function' || (await decl.satisfied(seen, { ...prev, version: t.version }, ctx))) continue;
     t.preflight = { ...(t.preflight ?? {}), status: 'blocked', blocked: { status: 'conflict', code: 'local-edit', reason: t.id + ' settings were changed on this machine after this profile set them; keep yours with agenv follow --profile ' + entry.id + ' --keep config:' + t.id + '/settings, or set them back to take the update' } };
   }

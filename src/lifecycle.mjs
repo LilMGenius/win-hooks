@@ -194,7 +194,9 @@ async function preflightRoute(adapter, operation, ctx, inputs, observation, chos
     }
   }
   if (r.pin === 'prefix') {
-    const offered = await r.available(ctx, inputs).catch(() => null);
+    let offered;
+    try { offered = await r.available(ctx, inputs); }
+    catch (e) { return blocked('failed', 'offer-unreadable', 'could not read which ' + adapter.id + ' version ' + r.manager + ' offers: ' + e.message, r.source, facts); }
     if (!versionMatches(offered, inputs.version)) return blocked('unsupported', 'unpinnable', r.manager + ' offers ' + adapter.id + ' ' + (offered ?? 'no version') + ' and cannot install ' + inputs.version + '; pin a version it offers', r.source, facts);
   }
   return { status: 'planned', steps: planned.steps, ...facts };
@@ -464,7 +466,9 @@ export function executorAdapter(adapter, ctx) {
 export async function planTools({ registry, profile, inventory, ctx }) {
   const observed = new Map((inventory?.tools ?? []).map((t) => [t.id, t]));
   const detect = async (id) => {
-    if (!observed.has(id)) observed.set(id, await registry.get(id).detect(ctx).catch(() => null));
+    // A detection that failed says nothing about the machine; it is kept as the failure, so no
+    // install is planned over a copy that may be there.
+    if (!observed.has(id)) observed.set(id, await registry.get(id).detect(ctx).catch((e) => ({ probeFailed: e.message ?? String(e) })));
     return observed.get(id);
   };
   const pins = new Map((profile.tools ?? []).map((t) => [t.id, t.version]));
@@ -475,6 +479,11 @@ export async function planTools({ registry, profile, inventory, ctx }) {
     const seen = adapter ? await detect(id) : observed.get(id);
     const entry = { id, version, neededBy: neededBy ? [neededBy] : [], after: [], state: toolState(seen), operation: null, preflight: null };
     entries.set(id, entry);
+    if (seen?.probeFailed) {
+      entry.operation = 'install';
+      entry.preflight = { status: 'blocked', blocked: { status: 'failed', code: 'probe-failed', reason: 'could not tell whether ' + id + ' is installed: ' + seen.probeFailed }, permissions: [], requires: [] };
+      return entry;
+    }
     if (!adapter?.lifecycle) {
       // A tool with detection only: missing means an install no adapter can run yet, planned as
       // blocked with that reason so the rest of the load still runs.

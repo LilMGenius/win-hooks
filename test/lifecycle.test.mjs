@@ -238,6 +238,25 @@ test('a missing tool agenv can only detect is planned as blocked with its reason
 });
 
 
+// Found by adapter_ecosystem's review: a detection that threw read as "not installed", so an
+// install was planned over a copy that may be there, and a manager that could not answer read as
+// one that offers no such version.
+test('a detection or offer that fails is a failure in the plan, never an absent tool or an unpinnable version', async (t) => {
+  const { lifecycleAdapter, route, unsupported } = await import('../src/lifecycle.mjs');
+  const SRC = 'https://example.invalid/x';
+  const no = unsupported('fixture', SRC);
+  const ops = (r) => ({ install: r, update: r, configure: no, repair: no, auth: no, service: no, uninstall: no });
+  const broken = lifecycleAdapter({ id: 'broken', commands: ['broken'], sources: [SRC], detect: async () => { throw new Error('probe exited 1'); }, operations: ops(route({ os: ['windows', 'macos', 'linux'], source: SRC, plan: () => [] })) });
+  const offline = lifecycleAdapter({ id: 'offline', commands: ['offline'], sources: [SRC], detect: async () => ({ id: 'offline', installed: false }), operations: ops(route({ os: ['windows', 'macos', 'linux'], source: SRC, manager: 'fakemgr', pin: 'prefix', available: async () => { throw new Error('ENOTFOUND registry.example'); }, plan: () => [] })) });
+  const w = world(t);
+  const entries = await planTools({ registry: createRegistry([broken, offline]), profile: { tools: [{ id: 'broken', version: '1.0.0' }, { id: 'offline', version: '1.0.0' }] }, inventory: null, ctx: w.ctx });
+  const by = Object.fromEntries(entries.map((e) => [e.id, e.preflight?.blocked]));
+  assert.deepEqual([by.broken?.status, by.broken?.code], ['failed', 'probe-failed']);
+  assert.match(by.broken.reason, /probe exited 1/);
+  assert.deepEqual([by.offline?.status, by.offline?.code], ['failed', 'offer-unreadable']);
+  assert.match(by.offline.reason, /ENOTFOUND/);
+});
+
 test('an exact pin falls through to the next route that offers it, and blocks naming every route tried when none does', async (t) => {
   const { lifecycleAdapter, route, unsupported, preflight: pf } = await import('../src/lifecycle.mjs');
   const SRC = 'https://example.invalid/x';
