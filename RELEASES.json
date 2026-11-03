@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.40.2",
+      "tag": "v0.40.2",
+      "at": "2026-11-04T03:46:55+09:00",
+      "through": "82a4c71bbe592922728eb5559f6dc79c0daed0d3",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "a pinned version the manager no longer offers failed the load",
+          "breaking": false,
+          "sha": "82a4c71bbe592922728eb5559f6dc79c0daed0d3"
+        }
+      ]
+    },
+    {
       "version": "0.40.1",
       "tag": "v0.40.1",
       "at": "2026-11-04T03:27:42+09:00",
