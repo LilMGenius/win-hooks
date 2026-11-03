@@ -99,7 +99,8 @@ export async function live(ctx, target) {
     ? guestRun(ctx, guest, [PS, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dir, "install.ps1")], { timeoutMs: 300_000 })
     : guestRun(ctx, guest, ["/bin/sh", join(dir, "install.sh")], { timeoutMs: 300_000 }))
   const installed = win ? "%LOCALAPPDATA%" : "$HOME"
-  const exe = win ? null : "/home/agenv/.local/bin/agenv".replace("/home/agenv", "/" + ["home", "agenv"].join("/"))
+  // install.sh's default target in the lab guest user's home (lab/registry.mjs user agenv).
+  const exe = win ? null : ["", "home", guest.user ?? "agenv", ".local", "bin", "agenv"].join("/")
   const info = async () => {
     const r = win
       ? await guestRun(ctx, guest, [PS, "-NoProfile", "-Command", "& (Join-Path $env:LOCALAPPDATA 'Programs\\agenv\\agenv.exe') --native-info"], { timeoutMs: 120_000 })
