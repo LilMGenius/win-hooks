@@ -24,7 +24,10 @@ async function dataRoot(ctx, repo) {
   const bare = await ctx.run("pwsh", ["-NoProfile", "-File", path.join(repo, "scripts", "bootstrap.ps1"), "-DryRun"], { cwd: repo, env: ctx.env(), expectExit: "any", timeoutMs: 120_000 })
   ctx.check("bootstrap-refuses-without-data-root", bare.record.exit === 1 && /no profile data root/.test(bare.stdout.toString() + bare.stderr.toString()), { exit: bare.record.exit })
   const fixture = await ctx.run("pwsh", ["-NoProfile", "-File", path.join(repo, "scripts", "bootstrap.ps1"), "-DryRun", "-DataRoot", path.join(repo, "test", "fixtures", "profile")], { cwd: repo, env: ctx.env(), timeoutMs: 120_000 })
-  ctx.check("bootstrap-dry-runs-fixture-profile", fixture.record.exit === 0 && /BOOTSTRAP OK/.test(fixture.stdout.toString()) && /agenv-cli-proxy-api/.test(fixture.stdout.toString()), { exit: fixture.record.exit })
+  // The task registration line prints only on Windows, so the portable proof is the result line
+  // and the header naming the fixture as the data root.
+  const said = fixture.stdout.toString()
+  ctx.check("bootstrap-dry-runs-fixture-profile", fixture.record.exit === 0 && /BOOTSTRAP OK/.test(said) && /data=\S*fixtures[\\/]profile/.test(said), { exit: fixture.record.exit, bootstrapOk: /BOOTSTRAP OK/.test(said) })
 }
 
 export async function happy(ctx) {
