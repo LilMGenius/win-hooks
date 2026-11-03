@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.41.1",
+      "tag": "v0.41.1",
+      "at": "2026-11-04T04:06:13+09:00",
+      "through": "b8071496a9b648e78c6825c851017cb2b20ae046",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "release-candidate spelled a guest home path verify rejects",
+          "breaking": false,
+          "sha": "b8071496a9b648e78c6825c851017cb2b20ae046"
+        }
+      ]
+    },
+    {
       "version": "0.41.0",
       "tag": "v0.41.0",
       "at": "2026-11-04T03:50:24+09:00",
