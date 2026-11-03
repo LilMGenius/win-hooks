@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.38.1",
+      "tag": "v0.38.1",
+      "at": "2026-11-04T02:53:57+09:00",
+      "through": "4fc562aeaf4afb875b6b6c23a778f28b708ecc9a",
+      "entries": [
+        {
+          "type": "perf",
+          "scope": "environment",
+          "subject": "the parallel default had no measured decision",
+          "breaking": false,
+          "sha": "4fc562aeaf4afb875b6b6c23a778f28b708ecc9a"
+        }
+      ]
+    },
+    {
       "version": "0.38.0",
       "tag": "v0.38.0",
       "at": "2026-11-04T02:52:02+09:00",
