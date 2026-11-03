@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.20.0",
+      "tag": "v0.20.0",
+      "at": "2026-11-04T00:52:21+09:00",
+      "through": "ca5e47a7143a36b524a46f32735ae070628d00e5",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "proxy",
+          "subject": "updates did not reconcile persistent launch routes",
+          "breaking": false,
+          "sha": "ca5e47a7143a36b524a46f32735ae070628d00e5"
+        }
+      ]
+    },
+    {
       "version": "0.19.0",
       "tag": "v0.19.0",
       "at": "2026-11-04T00:47:47+09:00",
