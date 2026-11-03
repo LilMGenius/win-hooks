@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "lilmgenius-agent-setup",
+      "path": "lilmgenius-agent-setup/profile.json",
+      "creator": "LilMGenius",
+      "authorshipKind": "original",
+      "creatorApproved": true,
+      "label": "creator",
+      "revision": {
+        "path": "lilmgenius-agent-setup/profile.json",
+        "digest": "ab2da5a5414bc54313a83dae8c7f37ac04cf13fc9de5cf2bf3927ad8f278ff4c"
+      },
+      "compatibility": {
+        "windows-x64": {
+          "claude-code": "verified",
+          "cli-proxy-api": "verified",
+          "codex": "verified",
+          "git": "verified",
+          "lazycodex": "experimental",
+          "opencodex": "experimental",
+          "vscode": "verified",
+          "vscode-cli": "verified",
+          "win-hooks": "verified"
+        }
+      }
+    }
+  ]
+}

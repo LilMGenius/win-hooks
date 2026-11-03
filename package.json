@@ -35,6 +35,7 @@
     "bin/",
     "schemas/",
     "src/",
+    "profiles/",
     "scripts/",
     "launchers/",
     "skills/",
