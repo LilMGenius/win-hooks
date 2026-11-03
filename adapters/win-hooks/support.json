@@ -195,6 +195,15 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "npm @lilmgenius/win-hooks 1.14.0 after winget node on agenv-win11-eval, found by a fresh desktop-session PATH lookup at the pinned release",
+      "evidence": ".omo/evidence/agenv-execution/task-24/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)"
     }
   ]
 }

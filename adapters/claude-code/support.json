@@ -195,6 +195,15 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv does not remove Claude Code, which holds the person's sessions and settings"
+    },
+    {
+      "adapter": "claude-code",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "native route 2.1.317 checked against the release manifest on agenv-win11-eval, seen by a fresh desktop-session launch",
+      "evidence": ".omo/evidence/agenv-execution/task-22/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)"
     }
   ]
 }

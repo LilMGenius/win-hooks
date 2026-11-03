@@ -390,6 +390,24 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own"
+    },
+    {
+      "adapter": "vscode",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "winget Microsoft.VisualStudioCode 1.143.1 on agenv-win11-eval (base e8f52f80)",
+      "evidence": ".omo/evidence/agenv-execution/task-20/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)"
+    },
+    {
+      "adapter": "vscode-cli",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "bin folder on the user PATH; code 1.143.1 started by a fresh desktop-session launch on agenv-win11-eval",
+      "evidence": ".omo/evidence/agenv-execution/task-20/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)"
     }
   ]
 }

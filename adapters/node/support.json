@@ -197,6 +197,24 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools may depend on"
+    },
+    {
+      "adapter": "node",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "nodejs.org tarball 24.22.1 on agenv-ubuntu-lts (base b8f57b15), seen by a fresh login shell",
+      "evidence": ".omo/evidence/agenv-execution/task-19/live-linux/happy.json (tier G, agenv-ubuntu-lts b8f57b15)"
+    },
+    {
+      "adapter": "node",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "winget OpenJS.NodeJS.LTS 24.22.1 on agenv-win11-eval (base e8f52f80), seen by a fresh desktop-session launch",
+      "evidence": ".omo/evidence/agenv-execution/task-23/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)"
     }
   ]
 }
