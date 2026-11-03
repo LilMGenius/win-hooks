@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.9.0",
+      "tag": "v0.9.0",
+      "at": "2026-11-03T22:33:47+09:00",
+      "through": "e26a6c8164c600df9da5169c3631536c20957035",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "save",
+          "subject": "parallel reads could produce inconsistent profiles",
+          "breaking": false,
+          "sha": "e26a6c8164c600df9da5169c3631536c20957035"
+        }
+      ]
+    },
+    {
       "version": "0.8.0",
       "tag": "v0.8.0",
       "at": "2026-11-03T22:27:26+09:00",
