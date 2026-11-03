@@ -252,6 +252,17 @@
         }
       ],
       "dirs": []
+    },
+    "gemini": {
+      "files": [
+        {
+          "repo": "configs/gemini/settings.json",
+          "live": "{HOME}/.gemini/settings.json",
+          "rewritePaths": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
     }
   }
 }
