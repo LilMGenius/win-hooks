@@ -1,0 +1,95 @@
+// Loading a saved profile onto a machine, changing only what differs. planLoad computes, for each
+// selected file, the bytes the profile wants on this machine (home tokens expanded) and compares
+// them with what is there; only differing files become actions, each planned against the file's
+// current digest. Tools the profile names that the inventory does not find become install
+// actions, which run only once an adapter for them exists. applyLoad needs the plan digest as
+// approval and runs the plan through the executor with owned writes, so each change has a
+// rollback copy, a file that moved after planning is a conflict, and a second load of the same
+// profile has nothing to do. Credentials are never written unless explicitly included, and the
+// machine's own identity and local state are never touched (arcadia DaedalGames#5).
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { sha256 } from './canonical.mjs';
+import { execute } from './executor.mjs';
+import { compilePlan } from './planner.mjs';
+import { fromPortable, TEXT_EXTENSIONS } from './portable.mjs';
+import { fileDigest, ownedWrite } from './rollback.mjs';
+import { expandTokens } from './runtime.mjs';
+
+export class LoadError extends Error {
+  constructor(code, message) { super(message); this.code = code; this.exitCode = 2; }
+}
+
+function listTree(root, rel = '') {
+  const out = [];
+  for (const e of readdirSync(path.join(root, rel), { withFileTypes: true })) {
+    const r = path.join(rel, e.name);
+    if (e.isDirectory()) out.push(...listTree(root, r));
+    else if (e.isFile()) out.push(r);
+  }
+  return out.sort();
+}
+
+function wanted({ dataRoot, profile, home, platform, includeSecrets }) {
+  const out = [];
+  const add = (repo, live, rewrite) => {
+    const src = path.join(dataRoot, repo);
+    if (!existsSync(src)) return;
+    const raw = readFileSync(src);
+    out.push({ repo, live, bytes: rewrite ? Buffer.from(fromPortable(raw.toString('utf8'), home)) : raw });
+  };
+  for (const f of profile.files ?? []) {
+    if (f.windowsOnly && platform !== 'win32') continue;
+    if (f.repo.startsWith('secrets/') && !includeSecrets) continue;
+    add(f.repo, f.live, Boolean(f.rewritePaths));
+  }
+  for (const d of profile.dirs ?? []) {
+    if (d.repo.startsWith('secrets/') && !includeSecrets) continue;
+    if (!existsSync(path.join(dataRoot, d.repo))) continue;
+    for (const rel of listTree(path.join(dataRoot, d.repo))) {
+      const posix = rel.split(path.sep).join('/');
+      add(path.posix.join(d.repo, posix), d.live.replace(/\/$/, '') + '/' + posix, TEXT_EXTENSIONS.has(path.extname(rel).toLowerCase()));
+    }
+  }
+  return out;
+}
+
+export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, support, profileRevision = null }) {
+  const os = { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform];
+  const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
+  const files = new Map();
+  const desired = [];
+  const observed = {};
+  for (const w of wanted({ dataRoot, profile, home, platform, includeSecrets })) {
+    const target = expand(w.live);
+    const want = sha256(w.bytes);
+    const have = fileDigest(target);
+    if (want === have) continue;
+    const key = 'config:' + w.repo;
+    observed[key] = { digest: have };
+    files.set(key, { target, bytes: w.bytes });
+    desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], permissions: ['write-home'] });
+  }
+  const found = new Set((inventory?.tools ?? []).filter((t) => t.installed).map((t) => t.id));
+  for (const tool of profile.tools ?? []) {
+    if (inventory && !found.has(tool.id)) desired.push({ id: 'tool:' + tool.id, adapterId: tool.id, operation: 'install', inputs: { version: tool.version }, writes: ['package:' + tool.id], permissions: ['network'] });
+  }
+  const compiled = compilePlan({ profileRevision, platform: { os, arch: arch === 'arm64' ? 'arm64' : 'x64' }, desired, observed, support, approvedPermissions: ['write-home'], home });
+  return { ...compiled, files };
+}
+
+export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 1, signal, adapters = {}, runId }) {
+  if (approval !== planned.digest) throw new LoadError('approval-mismatch', 'approval does not name this plan');
+  const id = runId ?? 'load-' + planned.digest.slice(0, 12) + '-' + Date.now();
+  const filesAdapter = {
+    async observe(keys) { return Object.fromEntries(keys.map((k) => [k, planned.files.has(k) ? fileDigest(planned.files.get(k).target) : null])); },
+    async apply(action) {
+      const key = action.resourceKeys[0];
+      const { target, bytes } = planned.files.get(key);
+      const out = ownedWrite({ journal, stateRoot, runId: id, actionId: action.actionId, resourceKey: key, file: target, bytes });
+      return { status: out.status, summary: 'wrote ' + action.inputs.repo, changedResources: out.status === 'changed' ? [key] : [], rollbackCapability: 'reversible' };
+    },
+  };
+  const run = await execute({ plan: planned.plan, adapters: { ...adapters, files: filesAdapter }, jobs, lockRoot: path.join(stateRoot, 'locks'), signal, consented: true });
+  return { ...run, runId: id };
+}

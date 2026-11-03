@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { applyLoad, planLoad, LoadError } from '../src/load.mjs';
+import { openJournal } from '../src/journal.mjs';
+import { rollback } from '../src/rollback.mjs';
+import { loadSupport } from '../src/inventory.mjs';
+import { readPolicy, writePolicy } from '../src/collect.mjs';
+
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+function tmp(t, label) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-load-' + label + '-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+const put = (root, rel, text) => { mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); writeFileSync(path.join(root, rel), text); };
+
+const profile = {
+  files: [
+    { repo: 'configs/tool/settings.json', live: '{HOME}/.tool/settings.json', rewritePaths: true },
+    { repo: 'configs/tool/same.json', live: '{HOME}/.tool/same.json' },
+    { repo: 'secrets/tool/auth.json', live: '{HOME}/.tool/auth.json', optional: true },
+  ],
+  dirs: [{ repo: 'configs/tool/rules', live: '{HOME}/.tool/rules' }],
+  tools: [{ id: 'faketool', version: '1.0.0' }],
+};
+
+function world(t) {
+  const home = tmp(t, 'home');
+  const dataRoot = tmp(t, 'data');
+  const stateRoot = path.join(home, 'state');
+  put(dataRoot, 'manifest.json', JSON.stringify(profile));
+  put(dataRoot, 'configs/tool/settings.json', '{"cache":"{{HOME_FS}}/.tool/cache"}');
+  put(dataRoot, 'configs/tool/same.json', 'same');
+  put(dataRoot, 'configs/tool/rules/a.rules', 'allow a');
+  put(dataRoot, 'secrets/tool/auth.json', '{"saved":"elsewhere"}');
+  put(home, '.tool/same.json', 'same');
+  put(home, '.tool/settings.json', '{"cache":"old"}');
+  put(home, '.tool/auth.json', '{"session":"this machine"}');
+  put(home, '.tool/unrelated.json', 'mine');
+  put(stateRoot, 'machine-id', 'machine-0001');
+  const journal = openJournal({ stateRoot, home });
+  return { home, dataRoot, stateRoot, journal };
+}
+
+const plan = (w, extra = {}) => planLoad({ dataRoot: w.dataRoot, profile, home: w.home, support: loadSupport(), ...extra });
+
+test('a first load changes only the declared resources that differ', async (t) => {
+  const w = world(t);
+  const untouched = ['.tool/same.json', '.tool/unrelated.json', '.tool/auth.json', 'state/machine-id'].map((f) => [f, sha(readFileSync(path.join(w.home, f)))]);
+  const planned = plan(w);
+  assert.deepEqual(planned.plan.actions.map((a) => a.action.inputs.repo).sort(), ['configs/tool/rules/a.rules', 'configs/tool/settings.json']);
+  const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
+  assert.deepEqual(r.results.map((x) => x.status), ['changed', 'changed']);
+  assert.equal(readFileSync(path.join(w.home, '.tool/settings.json'), 'utf8'), '{"cache":"' + w.home.replaceAll('\\', '/') + '/.tool/cache"}');
+  for (const [f, digest] of untouched) assert.equal(sha(readFileSync(path.join(w.home, f))), digest, f + ' changed');
+  const second = plan(w);
+  assert.equal(second.plan.actions.length, 0);
+  const again = await applyLoad({ planned: second, approval: second.digest, stateRoot: w.stateRoot, journal: w.journal });
+  assert.deepEqual([again.results.length, again.exitCode], [0, 0]);
+});
+
+test('drift after the plan is a conflict and the drifted file is kept', async (t) => {
+  const w = world(t);
+  const planned = plan(w);
+  writeFileSync(path.join(w.home, '.tool/settings.json'), 'edited after planning');
+  const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
+  const settings = r.results[planned.plan.actions.findIndex((a) => a.action.inputs.repo === 'configs/tool/settings.json')];
+  assert.equal(settings.status, 'conflict');
+  assert.equal(readFileSync(path.join(w.home, '.tool/settings.json'), 'utf8'), 'edited after planning');
+  assert.equal(r.exitCode, 4);
+});
+
+test('approval must name the plan, and a missing tool needs its adapter', async (t) => {
+  const w = world(t);
+  const planned = plan(w, { inventory: { tools: [{ id: 'faketool', installed: false }] } });
+  await assert.rejects(applyLoad({ planned, approval: 'f'.repeat(64), stateRoot: w.stateRoot, journal: w.journal }), (e) => e instanceof LoadError && e.code === 'approval-mismatch');
+  const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
+  const install = r.results.find((x) => x.operation === 'install');
+  assert.equal(install.status, 'unsupported');
+  assert.equal(r.exitCode, 5);
+});
+
+test('an interrupted load keeps the owned rollback evidence of what it wrote', async (t) => {
+  const w = world(t);
+  const planned = plan(w);
+  const controller = new AbortController();
+  let writes = 0;
+  const watching = openJournal({ stateRoot: w.stateRoot, home: w.home });
+  const journal = { ...watching, operation(e) { watching.operation(e); if (e.type === 'receipt' && ++writes === 1) controller.abort(); } };
+  const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal, signal: controller.signal, runId: 'load-test' });
+  assert.deepEqual(r.results.map((x) => x.status).sort(), ['cancelled', 'changed']);
+  const back = rollback({ journal: watching, runId: 'load-test' });
+  assert.deepEqual(back.map((x) => x.status), ['changed']);
+  assert.equal(readFileSync(path.join(w.home, '.tool/settings.json'), 'utf8'), '{"cache":"old"}');
+  assert.equal(existsSync(path.join(w.home, '.tool/rules/a.rules')), false);
+});
+
+test('loading an older profile keeps a disabled privacy setting and still loads its data', async (t) => {
+  const w = world(t);
+  await writePolicy(w.stateRoot, { collection: 'disabled' });
+  const old = { files: [{ repo: 'configs/tool/settings.json', live: '{HOME}/.tool/settings.json', rewritePaths: true }], dirs: [], npmGlobals: [], name: 'vibeghost' };
+  const planned = planLoad({ dataRoot: w.dataRoot, profile: old, home: w.home, support: loadSupport() });
+  const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
+  assert.deepEqual(r.results.map((x) => x.status), ['changed']);
+  assert.deepEqual(await readPolicy(w.stateRoot), { collection: 'disabled' });
+});

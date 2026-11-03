@@ -26,7 +26,9 @@ function result(action, status, summary, extra = {}) {
   });
 }
 
-export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxRetries = 2, onEvent = () => {} }) {
+// consented means the person approved this exact plan, permissions included, so its consent
+// actions run; without it they report needs-consent.
+export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxRetries = 2, consented = false, onEvent = () => {} }) {
   if (!Number.isInteger(jobs) || jobs < 1 || jobs > 16) throw new Error('jobs must be an integer from 1 to 16');
   const entries = plan.actions.map((e) => ({ ...e, id: e.action.actionId }));
   const byId = new Map(entries.map((e) => [e.id, e]));
@@ -79,7 +81,7 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
       const failedDep = e.dependsOn.find((d) => !['satisfied', 'changed'].includes(results.get(d).status));
       if (failedDep) { finish(e, result(e.action, 'failed', 'dependency ' + failedDep + ' did not complete')); return; }
       if (stopped) { finish(e, result(e.action, 'cancelled', 'not started: ' + stopped)); return; }
-      if (e.requires === 'consent') { finish(e, result(e.action, 'needs-consent', 'needs approval for ' + e.permissions.join(', '))); return; }
+      if (e.requires === 'consent' && !consented) { finish(e, result(e.action, 'needs-consent', 'needs approval for ' + e.permissions.join(', '))); return; }
       if (e.requires === 'unsupported') { finish(e, result(e.action, 'unsupported', 'support cell is ' + e.support)); return; }
       if (conflicts(e) || running.size >= jobs) continue;
       running.add(e.id);
