@@ -9,9 +9,11 @@
 // cache no longer holds to the newest one it does (Arcadia 3953190), through startup.mjs's
 // reconcileVersion; it rewrites only the version segment of a shim that names a missing target.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { whichAll } from '../../src/adapters.mjs';
 import { reconcileVersion } from '../../src/platform/startup.mjs';
-import { lifecycleAdapter, notApplicable, route, unsupported } from '../../src/lifecycle.mjs';
+import { freshWhich, lifecycleAdapter, notApplicable, route, unsupported } from '../../src/lifecycle.mjs';
 import { readIfPresent } from '../probes.mjs';
 
 export const REPO = 'code-yeongyu/lazycodex';
@@ -83,12 +85,28 @@ export async function detect(ctx) {
 
 const codex = (...args) => ({ run: ['codex', ...args] });
 
+// Codex clones the marketplace with git ("failed to run git clone ... program not found", printed
+// as os error 2 on Windows), so a git that a fresh launch finds but this process's PATH lacks, as
+// after the git adapter installed it earlier in the same load, joins the PATH codex starts with.
+// The fresh lookup reads this user's PATH, so it is asked only for this user's own home.
+async function gitPath(ctx) {
+  const env = ctx.env ?? process.env;
+  if ((await whichAll('git', { env, platform: ctx.platform })).length) return {};
+  const own = !ctx.home || path.resolve(ctx.home).toLowerCase() === os.homedir().toLowerCase();
+  const git = ctx.freshWhich ? await ctx.freshWhich('git') : own ? await freshWhich('git', ctx).catch(() => null) : null;
+  if (!git) return {};
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  return { [key]: path.dirname(git) + path.delimiter + (env[key] ?? '') };
+}
+
 async function installApply(ctx, { version }, { runSteps }) {
   const d = await detect(ctx);
+  const env = await gitPath(ctx);
+  const withGit = (...args) => ({ ...codex(...args), env });
   const steps = [];
   // A marketplace added from another ref must be removed first; Codex refuses to re-add it.
-  if (d.marketplace) steps.push(codex('plugin', 'marketplace', 'remove', MARKETPLACE));
-  steps.push(codex('plugin', 'marketplace', 'add', REPO, '--ref', 'v' + version), codex('plugin', 'add', PLUGIN));
+  if (d.marketplace) steps.push(withGit('plugin', 'marketplace', 'remove', MARKETPLACE));
+  steps.push(withGit('plugin', 'marketplace', 'add', REPO, '--ref', 'v' + version), withGit('plugin', 'add', PLUGIN));
   return { records: await runSteps(steps, ctx) };
 }
 
@@ -112,7 +130,7 @@ async function repairApply(ctx, inputs, { runSteps }) {
 }
 
 const ALL = ['windows', 'macos', 'linux'];
-const pinnedRoute = route({ os: ALL, manager: 'codex', managerHint: 'LazyCodex runs inside Codex; select the codex adapter first', managerFrom: 'codex', requires: ['codex'], permissions: ['network', 'write-home'], installRoot: 'CODEX_HOME/plugins/cache/sisyphuslabs', integrity: 'Codex fetches the marketplace at the pinned Git tag', source: SOURCES.readme, plan: () => [], apply: installApply, verify: (d, { version }) => d.installed === true && d.marketplace?.ref === 'v' + version && d.versions.includes(version) });
+const pinnedRoute = route({ os: ALL, manager: 'codex', managerHint: 'LazyCodex runs inside Codex; select the codex adapter first', managerFrom: 'codex', requires: ['codex', 'git'], permissions: ['network', 'write-home'], installRoot: 'CODEX_HOME/plugins/cache/sisyphuslabs', integrity: 'Codex fetches the marketplace at the pinned Git tag', source: SOURCES.readme, plan: () => [], apply: installApply, verify: (d, { version }) => d.installed === true && d.marketplace?.ref === 'v' + version && d.versions.includes(version) });
 
 export const adapters = [
   lifecycleAdapter({
