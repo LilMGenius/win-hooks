@@ -26,7 +26,7 @@ export async function load(values, m) {
   try {
     const adapters = Object.fromEntries(registry.ids().filter((id) => registry.get(id).lifecycle).map((id) => [id, executorAdapter(registry.get(id), ctx)]));
     const run = await applyLoad({ planned, approval: values.approve, stateRoot: m.stateRoot, journal: m.journal(), jobs: parallel, adapters });
-    const results = run.results.map((r) => ({ actionId: r.actionId, operation: r.operation, status: r.status, summary: r.evidence[0]?.summary }));
+    const results = run.results.map((r) => ({ actionId: r.actionId, operation: r.operation, status: r.status, summary: r.evidence[0]?.summary, ...(r.evidence.length > 1 ? { steps: r.evidence.slice(1).map((e) => e.summary) } : {}) }));
     return { status: run.exitCode === 0 ? 'changed' : 'failed', exitCode: run.exitCode, ...report, runId: run.runId, results, lines: results.map((r) => r.status + ' ' + r.summary) };
   } catch (e) {
     if (e instanceof LoadError) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: [e.message + '; the current plan is ' + planned.digest] };

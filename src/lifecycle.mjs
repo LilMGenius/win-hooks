@@ -404,7 +404,7 @@ export function executorAdapter(adapter, ctx) {
     },
     async apply(action) {
       const out = await applyOperation(adapter, action.operation, ctx, action.inputs);
-      const evidence = out.records?.filter((r) => r.executable).map((r) => ({ kind: 'command', summary: path.basename(r.executable) + ' ' + r.args.join(' ') + ' -> ' + (r.exit ?? r.error) })) ?? [];
+      const evidence = out.records?.filter((r) => r.executable).map((r) => ({ kind: 'command', summary: r.executable + ' ' + r.args.join(' ') + ' -> ' + (r.exit ?? r.error) })) ?? [];
       // The cause code leads the summary, so a report says why (launch-failed, privilege-denied)
       // without parsing prose.
       const summary = (out.status !== 'changed' && out.code && !String(out.summary).startsWith(out.code) ? out.code + ': ' : '') + out.summary;
