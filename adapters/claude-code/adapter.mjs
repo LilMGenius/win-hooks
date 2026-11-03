@@ -142,7 +142,8 @@ async function launched(after, { version }, ctx) {
   const l = await freshLaunch(ctx, 'claude');
   if (l.status !== 'satisfied') return false;
   if (routeOf(l.selected, ctx.home) === 'desktop') return false;
-  return versionMatches(parseVersion(l.versionText), version);
+  after.launch = { selected: l.selected, version: parseVersion(l.versionText) };
+  return versionMatches(after.launch.version, version);
 }
 
 const native = route({

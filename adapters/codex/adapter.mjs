@@ -136,7 +136,9 @@ async function npmApply(ctx, { version }, { runSteps, runArgv }) {
 // A fresh launch must start Codex from npm at the pin, and config.toml must be as it was.
 async function launched(after, { version }, ctx) {
   const l = await freshLaunch(ctx, 'codex');
-  return l.status === 'satisfied' && versionMatches(parseVersion(l.versionText), version);
+  if (l.status !== 'satisfied') return false;
+  after.launch = { selected: l.selected, version: parseVersion(l.versionText) };
+  return versionMatches(after.launch.version, version);
 }
 
 const npm = route({
