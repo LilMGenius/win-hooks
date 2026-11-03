@@ -40,6 +40,7 @@ jobs:
               node scripts/qa.mjs --case "$c" --variant "$v" --evidence-dir "$RUNNER_TEMP/qa/$c" || rc=1
             done
           done
+          node scripts/qa.mjs --case lab --variant failure --evidence-dir "$RUNNER_TEMP/qa/lab" || rc=1
           exit $rc
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

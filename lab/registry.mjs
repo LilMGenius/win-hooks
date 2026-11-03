@@ -21,12 +21,18 @@ export function getGuest(name) {
 }
 
 export function saveGuest(record) {
-  const guests = listGuests().filter((g) => g.name !== record.name)
-  guests.push(record)
+  return writeGuests([...listGuests().filter((g) => g.name !== record.name), record]) && record
+}
+
+export function removeGuest(name) {
+  return writeGuests(listGuests().filter((g) => g.name !== name))
+}
+
+function writeGuests(guests) {
   guests.sort((a, b) => a.name.localeCompare(b.name))
   mkdirSync(labRoot(), { recursive: true })
   const tmp = file() + ".tmp"
   writeFileSync(tmp, JSON.stringify({ guests }, null, 2) + "\n")
   renameSync(tmp, file())
-  return record
+  return true
 }
