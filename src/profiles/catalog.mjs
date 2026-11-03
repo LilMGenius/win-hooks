@@ -31,6 +31,23 @@ export function compatibilityOf(profile, support) {
   return out;
 }
 
+// How much a support status claims, so a recorded status can be compared with the current one.
+const RANK = { unsupported: 0, 'not-applicable': 0, unverified: 1, experimental: 2, verified: 3 };
+
+// Each recorded status that claims more than the adapter's support cells now give. A recorded
+// status below the current one is only out of date, which the next export refreshes; it never
+// promises more than the evidence.
+export function overstatements(recorded, actual) {
+  const out = [];
+  for (const [platform, tools] of Object.entries(actual)) for (const [tool, status] of Object.entries(tools)) {
+    const claimed = recorded?.[platform]?.[tool];
+    if (claimed === undefined) out.push(platform + ' ' + tool + ' has no recorded support');
+    else if ((RANK[claimed] ?? 99) > RANK[status]) out.push(platform + ' ' + tool + ' claims ' + claimed + ', the cells give ' + status);
+  }
+  for (const platform of Object.keys(recorded ?? {})) if (!actual[platform]) out.push(platform + ' is not a platform of the profile');
+  return out;
+}
+
 export function readIndex(root = CATALOG_ROOT) {
   return JSON.parse(readFileSync(path.join(root, 'index.json'), 'utf8'));
 }
@@ -66,7 +83,7 @@ export function checkCatalog({ registry, support, root = CATALOG_ROOT, index = r
     for (const t of profile.tools) if (!registry.get(t.id)) bad(name, 'unregistered-adapter', t.id);
     for (const id of Object.keys(profile.settings)) if (!profile.tools.some((t) => t.id === id)) bad(name, 'orphan-settings', id);
     const actual = compatibilityOf(profile, support);
-    if (JSON.stringify(e.compatibility) !== JSON.stringify(actual)) bad(name, 'overstated-support', 'recorded compatibility differs from the support cells; recompute it');
+    for (const o of overstatements(e.compatibility, actual)) bad(name, 'overstated-support', o);
     if (e.discussion !== undefined && !(Number.isInteger(e.discussion) && e.discussion > 0)) bad(name, 'invalid-discussion', String(e.discussion));
   }
   return problems;

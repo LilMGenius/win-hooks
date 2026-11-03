@@ -51,6 +51,10 @@ test('a removed adapter, overstated support, forged authorship, private data and
   // Claim verified for a tool whose cell is not.
   editIndex(over, (e) => { const c = e.compatibility['windows-x64']; c[Object.keys(c).find((k) => c[k] !== 'verified')] = 'verified'; });
   assert.deepEqual(codes(checkCatalog({ registry: real, support, root: over })), ['overstated-support']);
+  // Support that rose after the export is only out of date, never an overstatement.
+  const under = copyCatalog(t);
+  editIndex(under, (e) => { const c = e.compatibility['windows-x64']; c[Object.keys(c).find((k) => c[k] === 'verified')] = 'unverified'; });
+  assert.deepEqual(checkCatalog({ registry: real, support, root: under }), []);
   const forged = copyCatalog(t);
   editIndex(forged, (e) => { e.creatorApproved = false; });
   assert.deepEqual(codes(checkCatalog({ registry: real, support, root: forged })), ['forged-authorship']);
