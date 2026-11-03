@@ -62,8 +62,8 @@ export function diffProfiles(from, to) {
   return { tools, settings, permissions, scopeExpands, empty: !tools.added.length && !tools.removed.length && !tools.changed.length && !settings.length && !permissions.added.length && !permissions.removed.length };
 }
 
-// Where an adoption stands against the catalog now. A newer revision marks the verification of
-// every tool it touches as stale, and that is written, so it survives a restart.
+// Where an adoption stands against the catalog now. Pure: it reads and changes nothing. stale
+// lists the tools a newer revision touches, which markStale records.
 export function followStatus({ stateRoot, root, entry }) {
   const adoption = readAdoption(stateRoot, entry.id);
   if (!adoption) return { status: 'not-adopted', id: entry.id };
@@ -71,13 +71,19 @@ export function followStatus({ stateRoot, root, entry }) {
   if (adoption.revision.digest === entry.revision.digest) return { status: 'current', id: entry.id, adoption };
   const { profile } = readRevision(root, entry);
   const diff = diffProfiles(adoption.profile, profile);
-  const touched = [...diff.tools.added, ...diff.tools.changed.map((c) => c.id), ...diff.settings];
-  const verification = { ...adoption.verification };
-  let marked = false;
-  for (const id of touched) if (verification[id] && verification[id] !== 'stale') { verification[id] = 'stale'; marked = true; }
-  if (marked) writeAdoption(stateRoot, { ...adoption, verification });
+  const stale = [...new Set([...diff.tools.added, ...diff.tools.changed.map((c) => c.id), ...diff.settings])].sort();
   const needsConsent = adoption.policy !== 'compatible-auto' || diff.scopeExpands;
-  return { status: 'update-available', id: entry.id, from: adoption.revision, to: entry.revision, diff, needsConsent, reason: diff.scopeExpands ? 'the update asks for ' + [...diff.permissions.added.map((p) => 'permission ' + p), ...diff.tools.added.map((t) => 'adapter ' + t)].join(', ') + ', which needs your approval' : needsConsent ? 'updates wait for your review under the review policy' : 'compatible with what you approved', adoption: { ...adoption, verification } };
+  return { status: 'update-available', id: entry.id, from: adoption.revision, to: entry.revision, diff, stale, needsConsent, reason: diff.scopeExpands ? 'the update asks for ' + [...diff.permissions.added.map((p) => 'permission ' + p), ...diff.tools.added.map((t) => 'adapter ' + t)].join(', ') + ', which needs your approval' : needsConsent ? 'updates wait for your review under the review policy' : 'compatible with what you approved', adoption };
+}
+
+// Records that a newer revision touches these tools, so their earlier verification no longer
+// counts; written, so it survives a restart. Called by a command, never by a read.
+export function markStale(stateRoot, id, tools) {
+  const a = readAdoption(stateRoot, id);
+  if (!a) throw new FollowError('not-adopted', id + ' is not adopted on this machine');
+  const verification = { ...a.verification };
+  for (const t of tools) if (verification[t]) verification[t] = 'stale';
+  return writeAdoption(stateRoot, { ...a, verification });
 }
 
 // The plan to bring this machine to a revision, keeping the person's own resources. Its approval

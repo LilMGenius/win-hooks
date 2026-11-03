@@ -20,7 +20,10 @@ export function machine(values, env = process.env) {
   const stateRoot = path.resolve(values['state-root'] ?? defaultStateRoot(env));
   // The journal is opened, and its directory created, only by a command that writes.
   let journal = null;
-  return { home, stateRoot, platform: process.platform, arch: process.arch, env, journal: () => (journal ??= openJournal({ stateRoot, home })) };
+  // AGENV_CATALOG_ROOT points catalog, adopt, follow and the window at another catalog (a test's
+  // disposable one); unset, the catalog the package ships is used.
+  const catalogRoot = env.AGENV_CATALOG_ROOT ? path.resolve(env.AGENV_CATALOG_ROOT) : undefined;
+  return { home, stateRoot, catalogRoot, platform: process.platform, arch: process.arch, env, journal: () => (journal ??= openJournal({ stateRoot, home })) };
 }
 
 export function profileRoot(values, env = process.env) {

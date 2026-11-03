@@ -6,7 +6,7 @@
 // <resourceKey> keeps that resource the person's own across updates.
 import { builtinRegistry, loadSupport } from '../inventory.mjs';
 import { CATALOG_ROOT, loadCatalog } from '../profiles/catalog.mjs';
-import { FollowError, applyAdoption, followStatus, planAdoption, readAdoption, setFollow } from '../profiles/follow.mjs';
+import { FollowError, applyAdoption, followStatus, markStale, planAdoption, readAdoption, setFollow } from '../profiles/follow.mjs';
 import { EXIT } from '../schema.mjs';
 import { UsageError } from './context.mjs';
 
@@ -48,6 +48,7 @@ export async function follow(values, m) {
     const s = followStatus({ stateRoot: m.stateRoot, root: c.root, entry: c.entry });
     if (s.status === 'not-adopted') return { status: 'failed', exitCode: EXIT.invalidInput, follow: s, lines: [c.entry.id + ' is not adopted here; run agenv adopt --profile ' + c.entry.id] };
     if (s.status !== 'update-available') return { status: 'satisfied', exitCode: EXIT.ok, follow: s, lines: [c.entry.id + ': ' + (s.status === 'stopped' ? 'not following; no update is applied' : 'on the current revision')] };
+    markStale(m.stateRoot, c.entry.id, s.stale);
     const summary = [c.entry.id + ': a newer revision is available (' + s.reason + ')', ...s.diff.tools.added.map((t) => '  adds ' + t), ...s.diff.tools.removed.map((t) => '  drops ' + t), ...s.diff.tools.changed.map((t) => '  ' + t.id + ' ' + t.from + ' -> ' + t.to), ...s.diff.permissions.added.map((p) => '  asks for ' + p)];
     if (!s.needsConsent && !values.approve) {
       const p = await planAdoption({ root: c.root, entry: c.entry, registry: c.registry, support: c.support, ctx: c.ctx, stateRoot: m.stateRoot });

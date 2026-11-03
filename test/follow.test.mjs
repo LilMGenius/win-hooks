@@ -7,7 +7,7 @@ import { createRegistry } from '../src/adapters.mjs';
 import { openJournal } from '../src/journal.mjs';
 import { indexEntry, loadCatalog } from '../src/profiles/catalog.mjs';
 import { profileBytes } from '../src/profiles/export.mjs';
-import { applyAdoption, followStatus, planAdoption, readAdoption, readRevision, setFollow } from '../src/profiles/follow.mjs';
+import { applyAdoption, followStatus, markStale, planAdoption, readAdoption, readRevision, setFollow } from '../src/profiles/follow.mjs';
 import { fakeAdapter, world } from './fixtures/fake-manager.mjs';
 
 const support = { schemaVersion: 1, os: ['windows', 'macos', 'linux'], arch: ['x64', 'arm64'], operations: ['detect', 'install', 'configure', 'update', 'repair', 'auth', 'service', 'uninstall'], default: { status: 'unverified', reason: 'test' }, cells: [] };
@@ -66,6 +66,9 @@ test('a newer revision waits for review, marks what it touches stale across rest
   const v2 = c.publish(profile([{ id: 'faketool', version: '2.0.0' }]));
   const review = followStatus({ stateRoot: m.stateRoot, root: c.root, entry: v2 });
   assert.deepEqual([review.status, review.needsConsent, review.diff.tools.changed], ['update-available', true, [{ id: 'faketool', from: '1.0.0', to: '2.0.0' }]]);
+  assert.deepEqual(review.stale, ['faketool']);
+  assert.equal(readAdoption(m.stateRoot, 'sample-setup').verification.faketool, 'current', 'checking changes nothing');
+  markStale(m.stateRoot, 'sample-setup', review.stale);
   assert.equal(readAdoption(m.stateRoot, 'sample-setup').verification.faketool, 'stale', 'the stale mark is written');
   assert.equal(readAdoption(m.stateRoot, 'sample-setup').revision.digest !== v2.revision.digest, true, 'nothing was applied');
   setFollow(m.stateRoot, 'sample-setup', { policy: 'compatible-auto' });

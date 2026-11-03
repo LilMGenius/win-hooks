@@ -17,7 +17,7 @@ export function catalogView(entry, { platform, arch }) {
 export async function catalog(values, m) {
   const registry = await builtinRegistry();
   try {
-    const entries = loadCatalog({ registry, support: loadSupport() }).map((e) => catalogView(e, m));
+    const entries = loadCatalog({ registry, support: loadSupport(), ...(m.catalogRoot ? { root: m.catalogRoot } : {}) }).map((e) => catalogView(e, m));
     const lines = entries.flatMap((e) => [e.id + ' by ' + e.creator + ' (' + e.label + ', ' + e.authorshipKind + ')' + (e.runsHere ? '' : ' - not for this platform'), '  ' + e.intendedWorkflow, '  tools: ' + e.tools.map((t) => t.id + ' ' + t.version + ' [' + t.support + ']').join(', '), '  asks for: ' + e.permissions.join(', ')]);
     return { status: 'satisfied', exitCode: EXIT.ok, entries, lines: lines.length ? lines : ['the catalog is empty'] };
   } catch (e) {
