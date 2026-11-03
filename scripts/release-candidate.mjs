@@ -14,7 +14,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { build, extractMember, hostTarget } from "./build-native.mjs"
+import { build, extractMember, hostTarget, rerunUnderPinned } from "./build-native.mjs"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SCHEMA = "agenv-release-candidate/1"
@@ -143,7 +143,9 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const { values } = parseArgs({ args: rest, options: { out: { type: "string" }, dir: { type: "string" }, targets: { type: "string" }, downloads: { type: "string" }, smoke: { type: "boolean" } }, strict: true })
   let r
   if (mode === "assemble" && values.out) {
-    r = await assemble({ out: path.resolve(values.out), targets: (values.targets ?? "win-x64,linux-x64,darwin-arm64").split(","), downloads: path.resolve(values.downloads ?? process.env.AGENV_NODE_DOWNLOADS ?? path.join(os.tmpdir(), "agenv-node-dist")) })
+    const downloads = path.resolve(values.downloads ?? process.env.AGENV_NODE_DOWNLOADS ?? path.join(os.tmpdir(), "agenv-node-dist"))
+    await rerunUnderPinned(import.meta.url, downloads)
+    r = await assemble({ out: path.resolve(values.out), targets: (values.targets ?? "win-x64,linux-x64,darwin-arm64").split(","), downloads })
     process.exitCode = r.status === "assembled" ? 0 : 1
   } else if (mode === "verify" && values.dir) {
     const v = verifyCandidate(path.resolve(values.dir))

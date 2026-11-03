@@ -101,6 +101,17 @@ export function extractMember(archive, member, dir) {
   return dest
 }
 
+// --build-sea and the zip writer belong to the pinned release, so a script started by any other
+// Node re-runs itself under it with the same arguments and exits with its status.
+export async function rerunUnderPinned(scriptUrl, downloads) {
+  const sea = JSON.parse(readFileSync(path.join(ROOT, "packaging/sea.json"), "utf8"))
+  const host = hostTarget()
+  if (!host || process.version === "v" + sea.runtime) return
+  const pinned = await runtimeBinary(sea, host, downloads)
+  const child = spawnSync(pinned, ["--disable-warning=ExperimentalWarning", fileURLToPath(scriptUrl), ...process.argv.slice(2)], { stdio: "inherit" })
+  process.exit(child.status ?? 1)
+}
+
 async function runtimeBinary(sea, target, downloads) {
   const t = sea.targets[target]
   const archive = path.join(downloads, t.archive)
@@ -167,15 +178,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const downloads = path.resolve(values.downloads ?? process.env.AGENV_NODE_DOWNLOADS ?? path.join(os.tmpdir(), "agenv-node-dist"))
   let r
   try {
-    // --build-sea and the zip writer belong to the pinned release, so any other Node re-runs this
-    // script under it and passes its result through.
-    const sea = JSON.parse(readFileSync(path.join(ROOT, "packaging/sea.json"), "utf8"))
-    const host = hostTarget()
-    if (host && process.version !== "v" + sea.runtime) {
-      const pinned = await runtimeBinary(sea, host, downloads)
-      const child = spawnSync(pinned, ["--disable-warning=ExperimentalWarning", fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: "inherit" })
-      process.exit(child.status ?? 1)
-    }
+    await rerunUnderPinned(import.meta.url, downloads)
     r = await build({ out: path.resolve(values.out), target, downloads })
   } catch (e) { r = { target, status: "blocked", reason: e.message } }
   process.stdout.write(JSON.stringify(r, null, 2) + "\n")
