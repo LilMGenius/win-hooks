@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { save } from '../src/commands/save.mjs';
+import { neverSaved } from '../src/save.mjs';
 import { profileEntries, readProfileFiles } from '../src/profiles/files.mjs';
 import { fakeCommand } from './fixtures/fake-manager.mjs';
 
@@ -15,6 +16,7 @@ const fs = require('fs'); const a = process.argv.slice(2);
 fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(a) + '\n');
 if (a[0] === 'api') { console.log('someone'); process.exit(0); }
 if (a[0] === 'repo' && a[1] === 'create') { if (a[2].endsWith('/.agenv') && process.env.FAKE_REFUSE_DOT) { console.error('name is invalid'); process.exit(1); } process.exit(0); }
+if (a[0] === 'repo' && a[1] === 'view' && a.includes('.isEmpty')) { if (process.env.FAKE_EXISTING === a[2]) { console.log(process.env.FAKE_EXISTING_EMPTY || 'true'); process.exit(0); } console.error('Could not resolve to a Repository'); process.exit(1); }
 if (a[0] === 'repo' && a[1] === 'view') { console.log(a.includes('.visibility') ? 'PRIVATE' : process.env.FAKE_REMOTE.replace(/\.git$/, '')); process.exit(0); }
 process.exit(9);
 `;
@@ -41,9 +43,9 @@ function machine(t, extra = {}) {
 
 test('every profile file an adapter owns is optional, under configs/ or secrets/, and secret exactly under secrets/', () => {
   const table = readProfileFiles();
-  for (const [id, v] of Object.entries(table)) for (const e of [...v.files, ...v.dirs]) assert.equal(e.optional, true, id + ' ' + e.repo);
+  for (const [id, v] of Object.entries(table)) for (const e of [...v.files, ...v.dirs]) { assert.equal(e.optional, true, id + ' ' + e.repo); assert.equal(neverSaved(e.live, e.repo), null, id + ' declares ' + e.live + ', which save refuses'); }
   const { files } = profileEntries(['codex', 'node']);
-  assert.deepEqual(files.map((f) => f.repo), ['configs/codex/config.toml', 'configs/codex/lsp-client.json', 'secrets/npm/.npmrc']);
+  assert.deepEqual(files.map((f) => f.repo), ['configs/codex/config.toml', 'configs/codex/lsp-client.json', 'configs/codex/lsp-runtime/null-lsp.mjs', 'configs/codex/lsp-runtime/package.json', 'configs/codex/lsp-runtime/pses-stdio.ps1', 'configs/codex/lsp-runtime/tsdk/typescript.js', 'configs/codex/lsp-runtime/unversion-diagnostics.mjs', 'secrets/npm/.npmrc']);
 });
 
 test('save --create makes the private snapshot repository under snapshotDefaults, saves with secrets left out, and pushes after approval', async (t) => {
@@ -72,5 +74,16 @@ test('a name GitHub refuses falls back to the configured fallback', async (t) =>
   const w = machine(t, { FAKE_REFUSE_DOT: '1' });
   await save({ create: true }, w.m);
   assert.deepEqual(w.calls().filter((c) => c[1] === 'create').map((c) => c[2]), ['someone/.agenv', 'someone/dotagenv']);
+});
+
+
+test('an empty repository an interrupted --create left is reused, and one with history is never overwritten', async (t) => {
+  const w = machine(t, { FAKE_EXISTING: 'someone/.agenv' });
+  const r = await save({ create: true }, w.m);
+  assert.equal(r.snapshot.repository, 'someone/.agenv');
+  assert.ok(!w.calls().some((c) => c[1] === 'create'), 'nothing new was created');
+  const full = machine(t, { FAKE_EXISTING: 'someone/.agenv', FAKE_EXISTING_EMPTY: 'false' });
+  const refused = await save({ create: true }, full.m);
+  assert.equal(refused.error, 'exists');
 });
 

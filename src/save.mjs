@@ -65,6 +65,21 @@ export async function prepareSave(options) {
   return withRecords(capture(options));
 }
 
+// Files that hold identity or credentials by what they are, whatever a profile calls them: a person's
+// identity and login records, the GnuPG key store, private keys, and the credential files agents
+// keep. They are never saved, with secrets included or not; the person signs in again or carries
+// them by their own means.
+const NEVER = [
+  [/(^|[\\/])\.gnupg([\\/]|$)/i, 'the GnuPG key store'],
+  [/(^|[\\/])(identity|logins)\.json$/i, 'identity and login records'],
+  [/(^|[\\/])(id_(rsa|dsa|ecdsa|ed25519)|[^\\/]+\.(pem|key|p12|pfx|gpg|asc))$/i, 'a private key'],
+  [/(^|[\\/])(secring|pubring|trustdb)\.[a-z]+$|(^|[\\/])private-keys-v1\.d([\\/]|$)/i, 'the GnuPG key store'],
+];
+// A credential file an agent keeps is saved only under secrets/, which the person includes and
+// confirms; anywhere else it is refused.
+const CREDENTIAL = /(^|[\\/])(\.?credentials(\.json)?|auth\.json|\.git-credentials|\.netrc|_netrc)$/i;
+export const neverSaved = (live, repo = '') => NEVER.find(([re]) => re.test(live) || re.test(repo))?.[1] ?? (!repo.startsWith('secrets/') && CREDENTIAL.test(live) ? 'a credential file outside secrets/' : null);
+
 function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, platform = process.platform, cliProxyApiHome, retries = 2, policy, records, io = nodeIo }) {
   const entries = [];
   const conflicts = [];
@@ -74,6 +89,8 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
   const skipped = [];
   const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
   const take = (repo, live, rewrite) => {
+    const never = neverSaved(live, repo);
+    if (never) { refused.push({ repo, reason: never + ' is never saved' }); return; }
     const got = readStable(live, retries, io);
     if (!got) { conflicts.push({ repo, reason: 'kept changing while it was read' }); return; }
     let bytes = got.bytes;

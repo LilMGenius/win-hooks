@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "The settings files each adapter owns, which a profile captures with agenv save and writes back with agenv load. A path here is a profile file only for a tool the profile selects. secret: true files are credentials: they are left out unless the person includes secrets and confirms, and are represented as a sign-in to repeat on the target machine. rewritePaths turns the home path into a portable token. Every entry is optional: a tool can run without its settings file, and save then records nothing for it.",
+  "$comment": "The settings files each adapter owns, which a profile captures with agenv save and writes back with agenv load. A path here is a profile file only for a tool the profile selects. secret: true files are credentials: they are left out unless the person includes secrets and confirms, and are represented as a sign-in to repeat on the target machine. rewritePaths turns the home path into a portable token. Every entry is optional: a tool can run without its settings file, and save then records nothing for it. The Codex LSP runtime keeps only its own scripts; its node_modules are installed again from package.json. No entry may point into the GnuPG key store, which save refuses by rule.",
   "adapters": {
     "codex": {
       "files": [
@@ -15,6 +15,31 @@
           "live": "{HOME}/.codex/lsp-client.json",
           "rewritePaths": true,
           "optional": true
+        },
+        {
+          "repo": "configs/codex/lsp-runtime/null-lsp.mjs",
+          "live": "{HOME}/.codex/lsp-runtime/null-lsp.mjs",
+          "optional": true
+        },
+        {
+          "repo": "configs/codex/lsp-runtime/package.json",
+          "live": "{HOME}/.codex/lsp-runtime/package.json",
+          "optional": true
+        },
+        {
+          "repo": "configs/codex/lsp-runtime/pses-stdio.ps1",
+          "live": "{HOME}/.codex/lsp-runtime/pses-stdio.ps1",
+          "optional": true
+        },
+        {
+          "repo": "configs/codex/lsp-runtime/unversion-diagnostics.mjs",
+          "live": "{HOME}/.codex/lsp-runtime/unversion-diagnostics.mjs",
+          "optional": true
+        },
+        {
+          "repo": "configs/codex/lsp-runtime/tsdk/typescript.js",
+          "live": "{HOME}/.codex/lsp-runtime/tsdk/typescript.js",
+          "optional": true
         }
       ],
       "dirs": [
@@ -26,11 +51,6 @@
         {
           "repo": "configs/codex/rules",
           "live": "{HOME}/.codex/rules",
-          "optional": true
-        },
-        {
-          "repo": "configs/codex/lsp-runtime",
-          "live": "{HOME}/.codex/lsp-runtime",
           "optional": true
         }
       ]
@@ -110,17 +130,6 @@
           "optional": true
         }
       ]
-    },
-    "gpg": {
-      "files": [
-        {
-          "repo": "configs/gnupg/gpg-agent.conf",
-          "live": "{HOME}/.gnupg/gpg-agent.conf",
-          "windowsOnly": true,
-          "optional": true
-        }
-      ],
-      "dirs": []
     },
     "vscode": {
       "files": [

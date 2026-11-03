@@ -54,6 +54,11 @@ export async function ensureSnapshot(m, { create = false } = {}) {
   const visibility = d.visibility === 'public' ? '--public' : '--private';
   let name = null;
   for (const candidate of [d.repoName, d.repoNameFallback].filter(Boolean)) {
+    // A repository already there is reused only while it is empty, as one an interrupted --create
+    // left behind; one with history is the person's and is cloned, never overwritten.
+    const seen = await call(gh, ['repo', 'view', who.out + '/' + candidate, '--json', 'isEmpty', '--jq', '.isEmpty'], m);
+    if (seen.ok && seen.out === 'true') { name = who.out + '/' + candidate; break; }
+    if (seen.ok) throw new SnapshotError('exists', who.out + '/' + candidate + ' already holds a snapshot; clone it into ' + d.localPath + ' and save again');
     const r = await call(gh, ['repo', 'create', who.out + '/' + candidate, visibility, '--description', 'agenv environment snapshot'], m, d.localPath);
     if (r.ok) { name = who.out + '/' + candidate; break; }
     if (!/name|invalid|already exists/i.test(r.err)) throw new SnapshotError('gh-failed', 'gh repo create failed: ' + r.err);

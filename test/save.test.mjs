@@ -170,3 +170,15 @@ test('session records join only under an enabled policy and inside the window', 
   const on = await prepareSave({ dataRoot, profile, home, records, policy: { collection: 'enabled' } });
   assert.deepEqual(on.preview.changes.filter((c) => c.path.startsWith('records/')).map((c) => c.path), ['records/tool/inside.jsonl']);
 });
+
+test('identity, login and key-store files are never saved, whatever a profile calls them', async (t) => {
+  const { home, dataRoot } = machine(t, { '.tool/settings.json': '{}', '.tool/rules/a.rules': 'x' });
+  for (const [rel, text] of [['.gnupg/gpg-agent.conf', 'default-cache-ttl 600'], ['.secrets/identity.json', '{"name":"x"}'], ['.secrets/logins.json', '{}'], ['.codex/auth.json', '{}'], ['.ssh/id_ed25519', 'k'], ['.tool/rules/signing.key', 'k']]) { mkdirSync(path.dirname(path.join(home, rel)), { recursive: true }); writeFileSync(path.join(home, rel), text); }
+  const files = [['configs/gnupg/gpg-agent.conf', '.gnupg/gpg-agent.conf'], ['configs/me/identity.json', '.secrets/identity.json'], ['configs/me/logins.json', '.secrets/logins.json'], ['configs/codex/auth.json', '.codex/auth.json'], ['configs/ssh/id_ed25519', '.ssh/id_ed25519']].map(([repo, rel]) => ({ repo, live: '{HOME}/' + rel }));
+  const p = { files, dirs: [{ repo: 'configs/tool/rules', live: '{HOME}/.tool/rules' }] };
+  writeFileSync(path.join(dataRoot, 'manifest.json'), JSON.stringify(p));
+  const prepared = await prepareSave({ dataRoot, profile: p, home, includeSecrets: true });
+  assert.deepEqual(prepared.preview.refused.map((r) => r.repo).sort(), ['configs/codex/auth.json', 'configs/gnupg/gpg-agent.conf', 'configs/me/identity.json', 'configs/me/logins.json', 'configs/ssh/id_ed25519', 'configs/tool/rules/signing.key']);
+  assert.deepEqual(prepared.preview.changes.map((c) => c.path), ['configs/tool/rules/a.rules'], 'only the ordinary file is saved');
+});
+
