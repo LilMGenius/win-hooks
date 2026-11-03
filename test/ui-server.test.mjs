@@ -27,10 +27,16 @@ function fakeEngine() {
     status: rec("status", { status: "satisfied", tools: [] }),
     recommendations: rec("recommendations", { recommendations: [] }),
     savePreview: rec("savePreview", { status: "needs-consent", preview: { digest, changes: [] } }),
-    saveApply: rec("saveApply", (d) => (d === digest ? { status: "changed", written: ["x"] } : { status: "needs-consent", stale: true, preview: { digest } })),
+    saveApply: rec("saveApply", ({ digest: d }) => (d === digest ? { status: "changed", written: ["x"] } : { status: "needs-consent", stale: true, preview: { digest } })),
     loadPlan: rec("loadPlan", { status: "needs-consent", plan: { digest, actions: [] } }),
-    loadApply: rec("loadApply", (d) => (d === digest ? { status: "changed", results: [] } : { status: "needs-consent", stale: true, plan: { digest } })),
+    loadApply: rec("loadApply", ({ digest: d }) => (d === digest ? { status: "changed", results: [] } : { status: "needs-consent", stale: true, plan: { digest } })),
     journal: rec("journal", { runs: [] }),
+    catalog: rec("catalog", { status: "satisfied", entries: [] }),
+    adoptPlan: rec("adoptPlan", { status: "needs-consent", plan: { digest, actions: [] } }),
+    adoptApply: rec("adoptApply", ({ digest: d }) => (d === digest ? { status: "changed" } : { status: "needs-consent", plan: { digest } })),
+    followCheck: rec("followCheck", { status: "satisfied", follow: { status: "current" } }),
+    followApply: rec("followApply", ({ digest: d }) => (d === digest ? { status: "changed" } : { status: "needs-consent", plan: { digest } })),
+    followSettings: rec("followSettings", { status: "changed" }),
   }
 }
 
@@ -53,7 +59,7 @@ let server, engine, logDir
 const auth = () => ({ Authorization: "Bearer " + server.secret })
 const origin = () => "http://127.0.0.1:" + server.port
 const post = (p, body, headers = {}) => send(server.port, { method: "POST", path: p, body: typeof body === "string" ? body : JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: origin(), ...auth(), ...headers } })
-const mutations = () => engine.calls.filter((c) => c.name.endsWith("Apply"))
+const mutations = () => engine.calls.filter((c) => /Apply$|^followCheck$|^followSettings$/.test(c.name))
 
 before(async () => {
   engine = fakeEngine()
@@ -166,7 +172,7 @@ describe("origin and mutations", () => {
     const r = await post("/api/load/apply", { digest: stale })
     assert.equal(r.status, 409)
     assert.equal(engine.calls.at(-1).name, "loadApply")
-    assert.equal(engine.calls.at(-1).arg, stale)
+    assert.deepEqual(engine.calls.at(-1).arg, { digest: stale })
     assert.equal(JSON.parse(r.text).plan.digest, engine.digest)
   })
 
@@ -202,7 +208,7 @@ describe("no CORS and side-effect-free reads", () => {
 
   test("every read route calls only read operations", async () => {
     const before = mutations().length
-    for (const p of ["/api/status", "/api/recommendations", "/api/save/preview", "/api/load/plan", "/api/journal"]) {
+    for (const p of ["/api/status", "/api/recommendations", "/api/save/preview", "/api/load/plan", "/api/journal", "/api/catalog", "/api/adopt/plan?profile=sample-setup"]) {
       const r = await send(server.port, { path: p, headers: auth() })
       assert.equal(r.status, 200, p)
     }
@@ -291,3 +297,57 @@ describe("shutdown", () => {
     await assert.rejects(send(port, { path: "/" }))
   })
 })
+
+describe("profiles", () => {
+  test("an adoption plan is read for the one profile named", async () => {
+    const r = await send(server.port, { path: "/api/adopt/plan?profile=sample-setup", headers: auth() })
+    assert.equal(r.status, 200)
+    assert.deepEqual(engine.calls.at(-1), { name: "adoptPlan", arg: "sample-setup" })
+  })
+
+  for (const q of ["", "?profile=", "?profile=..%2Fx", "?profile=Sample", "?profile=a&profile=b", "?profile=a&x=1", "?id=a"]) {
+    test("adopt plan query " + JSON.stringify(q) + " is refused before the engine runs", async () => {
+      const before = engine.calls.length
+      const r = await send(server.port, { path: "/api/adopt/plan" + q, headers: auth() })
+      assert.equal(r.status, 400)
+      assert.equal(engine.calls.length, before)
+    })
+  }
+
+  test("a query on any other read is refused", async () => {
+    const r = await send(server.port, { path: "/api/status?profile=sample-setup", headers: auth() })
+    assert.equal(r.status, 400)
+  })
+
+  test("adopt and follow apply take exactly a profile and the digest, and a stale one is a conflict", async () => {
+    assert.equal((await post("/api/adopt/apply", { profile: "sample-setup", digest: engine.digest })).status, 200)
+    assert.deepEqual(engine.calls.at(-1).arg, { profile: "sample-setup", digest: engine.digest })
+    assert.equal((await post("/api/follow/apply", { profile: "sample-setup", digest: "b".repeat(64) })).status, 409)
+  })
+
+  for (const body of [{ digest: "a".repeat(64) }, { profile: "sample-setup" }, { profile: "sample-setup", digest: "a".repeat(64), approve: true }, { profile: "../x", digest: "a".repeat(64) }]) {
+    test("adopt apply refuses " + JSON.stringify(body).slice(0, 50), async () => {
+      const before = mutations().length
+      assert.equal((await post("/api/adopt/apply", body)).status, 400)
+      assert.equal(mutations().length, before)
+    })
+  }
+
+  test("follow settings take stop or a known policy, one at a time", async () => {
+    assert.equal((await post("/api/follow/settings", { profile: "sample-setup", stop: true })).status, 200)
+    assert.deepEqual(engine.calls.at(-1).arg, { profile: "sample-setup", stop: true })
+    assert.equal((await post("/api/follow/settings", { profile: "sample-setup", policy: "compatible-auto" })).status, 200)
+    const before = mutations().length
+    for (const body of [{ profile: "sample-setup", policy: "always" }, { profile: "sample-setup", stop: false }, { profile: "sample-setup", stop: true, policy: "review" }, { profile: "sample-setup" }]) assert.equal((await post("/api/follow/settings", body)).status, 400, JSON.stringify(body))
+    assert.equal(mutations().length, before)
+  })
+
+  test("checking for an update is a change, so it needs the origin", async () => {
+    const before = mutations().length
+    const r = await send(server.port, { method: "POST", path: "/api/follow/check", body: JSON.stringify({ profile: "sample-setup" }), headers: { "Content-Type": "application/json", ...auth() } })
+    assert.equal(r.status, 403)
+    assert.equal(mutations().length, before)
+    assert.equal((await post("/api/follow/check", { profile: "sample-setup" })).status, 200)
+  })
+})
+

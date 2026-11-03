@@ -18,10 +18,22 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 const SECURITY = { "Content-Security-Policy": CSP, "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin", "Cache-Control": "no-store" }
 
-// Reads take no input; each change takes exactly { digest } and answers 409 when the engine
-// reports the digest stale, with the engine's current preview so the page can show it.
-const READS = { "/api/status": "status", "/api/recommendations": "recommendations", "/api/save/preview": "savePreview", "/api/load/plan": "loadPlan", "/api/journal": "journal" }
-const CHANGES = { "/api/save/apply": "saveApply", "/api/load/apply": "loadApply" }
+// Reads take no body; only the adoption plan takes one query value, the catalog profile id. Each
+// change takes exactly the keys its route declares, every value checked, and answers 409 when the
+// engine reports its digest stale, with the engine's current preview so the page can show it.
+const PROFILE = /^[a-z0-9][a-z0-9-]{0,63}$/
+const READS = { "/api/status": "status", "/api/recommendations": "recommendations", "/api/save/preview": "savePreview", "/api/load/plan": "loadPlan", "/api/journal": "journal", "/api/catalog": "catalog", "/api/adopt/plan": "adoptPlan" }
+const TAKES_PROFILE = new Set(["/api/adopt/plan"])
+const digestOnly = { digest: (v) => typeof v === "string" && DIGEST.test(v) }
+const profileDigest = { profile: (v) => typeof v === "string" && PROFILE.test(v), ...digestOnly }
+const CHANGES = {
+  "/api/save/apply": ["saveApply", [digestOnly]],
+  "/api/load/apply": ["loadApply", [digestOnly]],
+  "/api/adopt/apply": ["adoptApply", [profileDigest]],
+  "/api/follow/apply": ["followApply", [profileDigest]],
+  "/api/follow/check": ["followCheck", [{ profile: profileDigest.profile }]],
+  "/api/follow/settings": ["followSettings", [{ profile: profileDigest.profile, stop: (v) => v === true }, { profile: profileDigest.profile, policy: (v) => v === "review" || v === "compatible-auto" }]],
+}
 
 const SEOUL = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" })
 export const seoulDay = (date) => SEOUL.format(date)
@@ -45,13 +57,22 @@ function readBody(req) {
   })
 }
 
-function parseChange(text) {
+// A body matches when it has exactly one shape's keys and every value passes that shape's check.
+function parseChange(text, shapes) {
   let body
   try { body = JSON.parse(text) } catch { throw new Refusal(400, "body is not JSON") }
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Refusal(400, "body must be an object")
-  const keys = Object.keys(body)
-  if (keys.length !== 1 || keys[0] !== "digest" || typeof body.digest !== "string" || !DIGEST.test(body.digest)) throw new Refusal(400, "body must be exactly { digest: <64 hex> }")
-  return body.digest
+  const keys = Object.keys(body).sort()
+  const fits = (shape) => keys.join() === Object.keys(shape).sort().join() && keys.every((k) => shape[k](body[k]))
+  if (!shapes.some(fits)) throw new Refusal(400, "body must be exactly one of " + shapes.map((sh) => "{ " + Object.keys(sh).join(", ") + " }").join(" or "))
+  return body
+}
+
+function profileQuery(url, allowed) {
+  const entries = [...url.searchParams]
+  if (!allowed) { if (entries.length || url.search) throw new Refusal(400, "this route takes no query"); return undefined }
+  if (entries.length !== 1 || entries[0][0] !== "profile" || !PROFILE.test(entries[0][1])) throw new Refusal(400, "name exactly one catalog profile as ?profile=<id>")
+  return entries[0][1]
 }
 
 export async function startUiServer({ engine, distDir, logDir, host = "127.0.0.1" }) {
@@ -99,21 +120,22 @@ export async function startUiServer({ engine, distDir, logDir, host = "127.0.0.1
       return "ok"
     }
     const read = READS[pathname]
-    const change = CHANGES[pathname]
+    const [change, shapes] = CHANGES[pathname] ?? []
     entry.route = read || change ? pathname : "unknown"
     if (!read && !change) throw new Refusal(404, "not found")
     if (!authorized(req)) throw new Refusal(401, "missing or wrong authorization")
     if (read) {
       if (req.method !== "GET") throw new Refusal(405, "method not allowed")
-      return send(res, 200, await engine[read]())
+      const profile = profileQuery(url, TAKES_PROFILE.has(pathname))
+      return send(res, 200, await (profile === undefined ? engine[read]() : engine[read](profile)))
     }
     if (req.method !== "POST") throw new Refusal(405, "method not allowed")
     if (req.headers.origin !== "http://" + host + ":" + port) throw new Refusal(403, "unexpected Origin")
     if (String(req.headers["content-type"] ?? "").split(";")[0].trim() !== "application/json") throw new Refusal(415, "content type must be application/json")
-    const digest = parseChange(await readBody(req))
-    const out = await engine[change](digest)
-    if (out?.status === "needs-consent") { send(res, 409, out); return "conflict" }
-    return send(res, out?.status === "changed" || out?.status === "satisfied" ? 200 : 422, out)
+    const body = parseChange(await readBody(req), shapes)
+    const out = await engine[change](body)
+    if (out?.status === "needs-consent" && body.digest) { send(res, 409, out); return "conflict" }
+    return send(res, ["changed", "satisfied", "needs-consent"].includes(out?.status) ? 200 : 422, out)
   }
 
   function send(res, status, body) {

@@ -6,6 +6,7 @@ const SCREENS = [
   { id: "recommended", label: "Recommended" },
   { id: "save", label: "Save" },
   { id: "load", label: "Load" },
+  { id: "profiles", label: "Profiles" },
   { id: "history", label: "History" },
 ]
 
@@ -60,6 +61,7 @@ export function App() {
         {screen === "recommended" && <Recommended />}
         {screen === "save" && <Save session={session} />}
         {screen === "load" && <Load session={session} />}
+        {screen === "profiles" && <Profiles />}
         {screen === "history" && <History />}
       </main>
     </div>
@@ -149,7 +151,7 @@ function Recommended() {
   )
 }
 
-function Consent({ count, noun, verb, doing, where, digest, path, onDone, onStale }) {
+function Consent({ count, noun, verb, doing, where, digest, path, body = {}, label, onDone, onStale }) {
   const [step, setStep] = useState("idle")
   const [error, setError] = useState(null)
   const confirmRef = useRef(null)
@@ -158,7 +160,7 @@ function Consent({ count, noun, verb, doing, where, digest, path, onDone, onStal
   const cancel = () => { setStep("idle"); requestAnimationFrame(() => openRef.current?.focus()) }
   const run = async () => {
     setStep("busy"); setError(null)
-    try { onDone(await apply(path, digest)); setStep("idle") }
+    try { onDone(await apply(path, { ...body, digest })); setStep("idle") }
     catch (e) {
       setStep("idle")
       if (e instanceof ApiError && e.kind === "stale" && e.body) onStale(e.body)
@@ -166,12 +168,13 @@ function Consent({ count, noun, verb, doing, where, digest, path, onDone, onStal
     }
   }
   const things = count + " " + noun + (count === 1 ? "" : "s")
+  const action = label ?? verb + " " + things
   return (
     <div class="consent">
-      {step === "idle" && <button type="button" ref={openRef} class="primary" onClick={() => setStep("confirm")}>{verb} {things}…</button>}
+      {step === "idle" && <button type="button" ref={openRef} class="primary" onClick={() => setStep("confirm")}>{action}…</button>}
       {step !== "idle" && (
         <div class="confirm" role="group" aria-labelledby="confirm-title">
-          <p id="confirm-title" tabIndex={-1} ref={confirmRef}><strong>{verb} {things} {where}?</strong></p>
+          <p id="confirm-title" tabIndex={-1} ref={confirmRef}><strong>{action} {where}?</strong></p>
           <p class="muted">This applies the preview shown here (<span class="mono">{digest.slice(0, 12)}</span>). If anything changed since, agenv changes nothing and shows the new preview.</p>
           <div class="row">
             <button type="button" class="primary" onClick={run} disabled={step === "busy"} aria-busy={step === "busy" ? "true" : undefined}>{step === "busy" ? doing + "…" : "Yes, " + verb.toLowerCase()}</button>
@@ -274,3 +277,136 @@ function History() {
     </Loading>
   )
 }
+
+const shortDigest = (d) => (d ? String(d).slice(0, 12) : "—")
+const SUPPORT = { verified: "ok", experimental: "warn", unverified: "warn", unsupported: "bad", "not-applicable": "neutral" }
+
+function Profiles() {
+  const c = useRead("/api/catalog")
+  const entries = c.data?.entries ?? []
+  return (
+    <Loading state={c}>
+      {c.data?.status === "failed" && <div class="note bad" role="alert"><p><strong>The catalog did not pass its checks, so no profile is shown.</strong></p><ul class="list">{(c.data.lines ?? []).map((l) => <li key={l}>{l}</li>)}</ul></div>}
+      {c.data?.status === "satisfied" && (
+        <>
+          <div class="bar"><p class="lede">{entries.length ? "Creator profiles you can adopt. Each lists exactly what it installs and asks for." : "The catalog is empty."}</p><Refresh state={c} what="catalog" /></div>
+          {entries.map((e) => <Profile key={e.id} entry={e} onChanged={c.reload} />)}
+        </>
+      )}
+    </Loading>
+  )
+}
+
+function Profile({ entry: e, onChanged }) {
+  const [open, setOpen] = useState(null)
+  const adopted = Boolean(e.adoption)
+  const status = !adopted ? "Not adopted" : !e.adoption.following ? "Adopted, not following" : e.follow?.status === "update-available" ? "Update available" : e.follow?.status === "unreadable" ? "Revision unreadable" : "Following, up to date"
+  const tone = !adopted ? "neutral" : e.follow?.status === "update-available" ? "warn" : e.follow?.status === "unreadable" ? "bad" : "ok"
+  return (
+    <section class="profile" aria-labelledby={"p-" + e.id}>
+      <div class="bar">
+        <h2 id={"p-" + e.id} class="mono">{e.id}</h2>
+        <span class={"chip " + tone}>{status}</span>
+      </div>
+      <p>{e.intendedWorkflow}</p>
+      <dl class="meta">
+        <div><dt>Creator</dt><dd>{e.creator} ({e.label === "creator" ? "by the creator" : "inspired by the creator"}, {e.authorshipKind})</dd></div>
+        <div><dt>License</dt><dd>{e.license}</dd></div>
+        <div><dt>Platforms</dt><dd>{e.platforms.join(", ")}{e.runsHere ? "" : " (not this machine)"}</dd></div>
+        <div><dt>Asks for</dt><dd>{e.permissions.length ? e.permissions.join(", ") : "nothing"}</dd></div>
+        <div><dt>Revision</dt><dd class="mono">{shortDigest(e.revision?.digest)}</dd></div>
+        {adopted && <div><dt>Follow policy</dt><dd>{e.adoption.policy === "compatible-auto" ? "apply compatible updates on their own" : "review every update"}</dd></div>}
+      </dl>
+      {e.tools.length > 0 && (
+        <div class="scroll"><table>
+          <caption class="sr">Tools in {e.id}</caption>
+          <thead><tr><th scope="col">Tool</th><th scope="col">Version</th><th scope="col">Support here</th></tr></thead>
+          <tbody>{e.tools.map((t) => <tr key={t.id}><th scope="row" class="mono">{t.id}</th><td class="mono">{t.version}</td><td><span class={"chip " + (SUPPORT[t.support] ?? "neutral")}>{t.support}</span></td></tr>)}</tbody>
+        </table></div>
+      )}
+      <div class="row">
+        {!adopted && e.runsHere && <button type="button" class="quiet" aria-expanded={open === "adopt"} onClick={() => setOpen(open === "adopt" ? null : "adopt")}>Review adopting {e.id}</button>}
+        {adopted && <FollowControls entry={e} onChanged={onChanged} />}
+      </div>
+      {open === "adopt" && !adopted && <Adopt id={e.id} onDone={onChanged} />}
+    </section>
+  )
+}
+
+function PlanSteps({ plan, permissions, preserved }) {
+  return (
+    <>
+      {plan.actions.length > 0 ? <ul class="list">{plan.actions.map((a, i) => <li key={i}>{a}</li>)}</ul> : <p class="muted">No change on this machine; adopting records the revision you approve.</p>}
+      <p>Asks for: {permissions?.length ? permissions.join(", ") : "nothing"}</p>
+      {preserved?.length > 0 && <p>Kept as yours: <span class="mono">{preserved.map((x) => x.resourceKey).join(", ")}</span></p>}
+    </>
+  )
+}
+
+function Adopt({ id, onDone }) {
+  const p = useRead("/api/adopt/plan?profile=" + id)
+  const [result, setResult] = useState(null)
+  const d = p.data
+  return (
+    <div class="sub">
+      <Loading state={p}>
+        {d?.status === "unavailable" && <Unavailable data={d} />}
+        {d?.plan && (
+          <>
+            <h3>Adopting {id}</h3>
+            <PlanSteps plan={d.plan} permissions={d.permissions} preserved={d.preserved} />
+            {d.status === "needs-consent" && <Consent count={d.plan.actions.length} noun="step" label={d.plan.actions.length ? undefined : "Adopt " + id} verb="Adopt" doing="Adopting" where={d.plan.actions.length ? <>from <span class="mono">{id}</span> onto this machine</> : <>and record the revision you reviewed</>} digest={d.plan.digest} path="/api/adopt/apply" body={{ profile: id }} onDone={(r) => { setResult(r); onDone() }} onStale={(body) => p.replace(body)} />}
+          </>
+        )}
+        <Outcome result={result} />
+      </Loading>
+    </div>
+  )
+}
+
+function FollowControls({ entry: e, onChanged }) {
+  const [busy, setBusy] = useState(false)
+  const [check, setCheck] = useState(null)
+  const [error, setError] = useState(null)
+  const post = async (path, body, keep) => {
+    setBusy(true); setError(null)
+    try { const r = await apply(path, body); if (keep) setCheck(r); else onChanged() } catch (x) { setError(x) } finally { setBusy(false) }
+  }
+  const nextPolicy = e.adoption.policy === "compatible-auto" ? "review" : "compatible-auto"
+  return (
+    <div class="follow">
+      <div class="row">
+        {e.adoption.following && <button type="button" class="quiet" disabled={busy} onClick={() => post("/api/follow/check", { profile: e.id }, true)}>Check {e.id} for an update</button>}
+        {e.adoption.following && <button type="button" class="quiet" disabled={busy} onClick={() => post("/api/follow/settings", { profile: e.id, policy: nextPolicy })}>{nextPolicy === "review" ? "Review every update" : "Apply compatible updates on their own"}</button>}
+        {e.adoption.following && <button type="button" class="quiet" disabled={busy} onClick={() => post("/api/follow/settings", { profile: e.id, stop: true })}>Stop following {e.id}</button>}
+      </div>
+      {error && <p class="note bad" role="alert">{error.message}</p>}
+      {check && <FollowResult id={e.id} result={check} onDone={() => { setCheck(null); onChanged() }} />}
+    </div>
+  )
+}
+
+function FollowResult({ id, result, onDone }) {
+  const [current, setCurrent] = useState(result)
+  const [done, setDone] = useState(null)
+  const f = current.follow
+  if (!f) return <Outcome result={current} />
+  if (f.status !== "update-available") return <p class="note good" role="status">{(current.lines ?? []).join(" ")}</p>
+  const d = f.diff
+  return (
+    <div class="sub">
+      <h3>A newer revision of {id}</h3>
+      <p>{sentence(f.reason)}</p>
+      <ul class="list">
+        {d.tools.added.map((t) => <li key={"a" + t}>Adds <span class="mono">{t}</span></li>)}
+        {d.tools.removed.map((t) => <li key={"r" + t}>Drops <span class="mono">{t}</span></li>)}
+        {d.tools.changed.map((t) => <li key={"c" + t.id}><span class="mono">{t.id}</span> {t.from} to {t.to}</li>)}
+        {d.permissions.added.map((x) => <li key={"p" + x}>Asks for <strong>{x}</strong></li>)}
+      </ul>
+      {current.status === "needs-consent" && current.plan && <Consent count={current.plan.actions.length} noun="step" label={current.plan.actions.length ? undefined : "Update " + id} verb="Update" doing="Updating" where={<>to the revision shown here</>} digest={current.plan.digest} path="/api/follow/apply" body={{ profile: id }} onDone={(r) => { setDone(r); onDone() }} onStale={(body) => setCurrent(body)} />}
+      {current.status !== "needs-consent" && <Outcome result={current} />}
+      <Outcome result={done} />
+    </div>
+  )
+}
+

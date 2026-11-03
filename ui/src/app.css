@@ -106,3 +106,15 @@ button:disabled { opacity: 0.6; cursor: default; }
   .nav button[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--accent); }
   .main { padding: 1rem 1rem 2rem; }
 }
+
+.profile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.25rem; margin: 1rem 0; }
+.profile h2 { margin: 0; }
+.profile .scroll { margin: 0.75rem 0; }
+.meta { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0.75rem 0; }
+.meta div { display: contents; }
+.meta dt { color: var(--muted); }
+.meta dd { margin: 0; overflow-wrap: anywhere; }
+.sub { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 0.75rem; }
+h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 480px) { .meta { grid-template-columns: 1fr; } .meta dd { margin-bottom: 0.25rem; } }

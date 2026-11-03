@@ -8,6 +8,11 @@ import { doctor } from "../commands/doctor.mjs"
 import { init } from "../commands/init.mjs"
 import { load } from "../commands/load.mjs"
 import { save } from "../commands/save.mjs"
+import { adopt, follow } from "../commands/adopt.mjs"
+import { catalogView } from "../commands/catalog.mjs"
+import { builtinRegistry, loadSupport } from "../inventory.mjs"
+import { CATALOG_ROOT, CatalogError, loadCatalog } from "../profiles/catalog.mjs"
+import { followStatus, readAdoption } from "../profiles/follow.mjs"
 
 export function createEngine(values, m) {
   const base = { "data-root": values["data-root"], "state-root": values["state-root"], "include-secrets": values["include-secrets"], jobs: values.jobs }
@@ -26,12 +31,35 @@ export function createEngine(values, m) {
     // init without a data root only reads; with one it would create a profile.
     recommendations: () => guarded(() => init({}, m)),
     savePreview: () => guarded(() => save(base, m)),
-    saveApply: (digest) => guarded(() => save({ ...base, approve: digest }, m)),
+    saveApply: ({ digest }) => guarded(() => save({ ...base, approve: digest }, m)),
     loadPlan: () => guarded(() => load(base, m)),
-    loadApply: (digest) => guarded(() => load({ ...base, approve: digest }, m)),
+    loadApply: ({ digest }) => guarded(() => load({ ...base, approve: digest }, m)),
+    catalog: () => guarded(async () => {
+      try {
+        const root = m.catalogRoot ?? CATALOG_ROOT
+        const entries = loadCatalog({ registry: await builtinRegistry(), support: loadSupport(), root })
+        return { status: "satisfied", entries: entries.map((e) => ({ ...catalogView(e, m), adoption: adoptionState(readAdoption(m.stateRoot, e.id)), follow: followState(m.stateRoot, root, e) })) }
+      } catch (e) {
+        if (e instanceof CatalogError) return { status: "failed", problems: e.problems, lines: e.problems.map((p) => p.entry + ": " + p.code + " - " + p.detail) }
+        throw e
+      }
+    }),
+    adoptPlan: (profile) => guarded(() => adopt({ profile }, m)),
+    adoptApply: ({ profile, digest }) => guarded(() => adopt({ profile, approve: digest }, m)),
+    // agenv follow without --approve: shows an update, and applies it only under compatible-auto when it asks for nothing new.
+    followCheck: ({ profile }) => guarded(() => follow({ profile }, m)),
+    followApply: ({ profile, digest }) => guarded(() => follow({ profile, approve: digest }, m)),
+    followSettings: ({ profile, stop, policy }) => guarded(() => follow({ profile, ...(stop ? { stop: true } : { policy }) }, m)),
     journal: async () => ({ runs: existsSync(path.join(m.stateRoot, "journal")) ? runs(m.journal().operations()) : [] }),
   }
 }
+
+// followStatus reads only; a revision whose bytes no longer match its digest is shown as such.
+function followState(stateRoot, root, entry) {
+  try { const { adoption, ...s } = followStatus({ stateRoot, root, entry }); return s } catch (e) { return { status: "unreadable", reason: e.code ?? e.message } }
+}
+
+const adoptionState = (a) => (a ? { revision: a.revision, following: a.following, policy: a.policy, overrides: a.overrides, verification: a.verification } : null)
 
 // One row per run, newest first: what it wrote, what finished and what was rolled back.
 export function runs(operations) {

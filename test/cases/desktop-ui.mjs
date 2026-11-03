@@ -40,20 +40,21 @@ function treeDigest(root, skip = []) {
 }
 
 function setup(ctx, { tools = [], bare = false } = {}) {
+  const catalogRoot = ctx.tmp("catalog")
   const home = ctx.tmp("home")
   const dataRoot = ctx.tmp("data")
   const stateRoot = path.join(ctx.tmp("state"), "s")
   put(dataRoot, "manifest.json", JSON.stringify({ files: [{ repo: "configs/tool/settings.json", live: "{HOME}/.tool/settings.json", rewritePaths: true }], dirs: [], tools }))
   put(dataRoot, "configs/tool/settings.json", '{"cache":"{{HOME_FS}}/.tool/cache"}')
   put(home, ".tool/settings.json", '{"cache":"old"}')
-  const env = { ...ctx.env(), HOME: home, USERPROFILE: home, AGENV_STATE_ROOT: stateRoot }
+  const env = { ...ctx.env(), HOME: home, USERPROFILE: home, AGENV_STATE_ROOT: stateRoot, AGENV_CATALOG_ROOT: catalogRoot }
   delete env.AGENV_DATA_ROOT
   if (bare) {
     for (const k of Object.keys(env)) if (k.toUpperCase() === "PATH") delete env[k]
     env.PATH = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32") : ctx.tmp("empty-bin")
   }
   const trees = () => [treeDigest(home), treeDigest(dataRoot), treeDigest(stateRoot, [path.join(stateRoot, "logs")])].join(" ")
-  return { home, dataRoot, stateRoot, env, trees, logDir: path.join(stateRoot, "logs", "ui") }
+  return { home, dataRoot, stateRoot, catalogRoot, env, trees, logDir: path.join(stateRoot, "logs", "ui") }
 }
 
 async function startUi(ctx, s) {
@@ -139,11 +140,28 @@ function logLines(s) {
 }
 
 async function cli(ctx, s, ...args) {
-  const r = await ctx.run(process.execPath, [BIN, ...args, "--data-root", s.dataRoot, "--json"], { env: s.env, timeoutMs: 120_000, expectExit: "any" })
+  const scoped = ["load", "save", "doctor"].includes(args[0]) ? ["--data-root", s.dataRoot] : []
+  const r = await ctx.run(process.execPath, [BIN, ...args, ...scoped, "--json"], { env: s.env, timeoutMs: 120_000, expectExit: "any" })
   let json = null
   try { json = JSON.parse(r.stdout.toString("utf8")) } catch {}
   return { exit: r.record.exit, json }
 }
+
+// A disposable one-profile catalog. Its profile names no tool, so adopting it records the revision
+// and permissions the person approved and installs nothing on the runner.
+const PROFILE_ID = "sample-setup"
+async function publishProfile(dir, permissions) {
+  const { indexEntry } = await import("../../src/profiles/catalog.mjs")
+  const { profileBytes } = await import("../../src/profiles/export.mjs")
+  const { loadSupport } = await import("../../src/inventory.mjs")
+  const here = { win32: "windows", darwin: "macos", linux: "linux" }[process.platform]
+  const profile = { schemaVersion: 1, kind: "public-profile", id: PROFILE_ID, creator: "sample", authorshipKind: "original", license: "MIT", intendedWorkflow: "A disposable profile for the window's adoption test.", platforms: [{ os: here, arch: process.arch === "arm64" ? "arm64" : "x64" }], tools: [], settings: {}, permissions, collectionWindow: { maxAgeDays: 30 } }
+  const bytes = Buffer.from(profileBytes(profile))
+  mkdirSync(path.join(dir, PROFILE_ID), { recursive: true })
+  writeFileSync(path.join(dir, PROFILE_ID, "profile.json"), bytes)
+  writeFileSync(path.join(dir, "index.json"), JSON.stringify({ schemaVersion: 1, profiles: [indexEntry({ profile, bytes, rel: PROFILE_ID + "/profile.json", creatorApproved: true, support: loadSupport() })] }))
+}
+const chipOf = (b) => b.evaluate("document.querySelector('.profile .chip')?.textContent ?? null")
 
 async function withUi(ctx, s, body) {
   const exe = findBrowser()
@@ -169,6 +187,7 @@ export async function happy(ctx) {
   const shots = []
   const dir = ctx.params.shots ? path.resolve(ctx.params.shots) : ctx.tmp("shots")
   mkdirSync(dir, { recursive: true })
+  await publishProfile(s.catalogRoot, ["network"])
   await withUi(ctx, s, async (srv, b) => {
     const before = s.trees()
     const reads = []
@@ -219,6 +238,35 @@ export async function happy(ctx) {
 
     ctx.check("history-lists-the-load", Boolean(await go(b, "History")) && Boolean(await b.waitFor("document.querySelectorAll('main tbody tr').length >= 1")), { rows: await b.evaluate("document.querySelectorAll('main tbody tr').length") })
     shots.push({ view: "history", width: 1280, ...(await b.capture(path.join(dir, "history-1280.jpg"))) })
+    ctx.check("profiles-view-ready", Boolean(await go(b, "Profiles")) && (await chipOf(b)) === "Not adopted", { chip: await chipOf(b) })
+    await sweep(ctx, b, "profiles", dir, shots)
+    await clickButton(b, "Review adopting " + PROFILE_ID)
+    await b.waitFor("[...document.querySelectorAll('main button')].some((x) => x.textContent.startsWith('Adopt '))")
+    await clickStarting(b, "Adopt ")
+    await b.waitFor("document.activeElement?.id === 'confirm-title'", 5000)
+    await clickButton(b, "Yes, adopt")
+    const adopted = await b.waitFor("document.querySelector('.profile .chip')?.textContent === 'Following, up to date'", 30_000)
+    const cliAdopted = await cli(ctx, s, "follow", "--profile", PROFILE_ID)
+    ctx.check("adopted-through-window", Boolean(adopted) && cliAdopted.exit === 0 && cliAdopted.json?.follow?.status === "current", { exit: cliAdopted.exit, follow: cliAdopted.json?.follow?.status, chip: await chipOf(b) })
+    await publishProfile(s.catalogRoot, ["network", "elevate"])
+    await clickButton(b, "Refresh catalog")
+    ctx.check("update-shown", Boolean(await b.waitFor("document.querySelector('.profile .chip')?.textContent === 'Update available'")), { chip: await chipOf(b) })
+    await clickButton(b, "Check " + PROFILE_ID + " for an update")
+    const asks = await b.waitFor("document.body.innerText.includes('Asks for elevate') && [...document.querySelectorAll('main button')].some((x) => x.textContent.startsWith('Update '))")
+    ctx.check("update-asks-for-new-permission", Boolean(asks), null)
+    shots.push({ view: "profiles-update", width: 1280, ...(await b.capture(path.join(dir, "profiles-update-1280.jpg"))) })
+    await clickStarting(b, "Update ")
+    await b.waitFor("document.activeElement?.id === 'confirm-title'", 5000)
+    await clickButton(b, "Yes, update")
+    const updated = await b.waitFor("document.querySelector('.profile .chip')?.textContent === 'Following, up to date'", 30_000)
+    const cliUpdated = await cli(ctx, s, "follow", "--profile", PROFILE_ID)
+    ctx.check("update-approved-through-window", Boolean(updated) && cliUpdated.json?.follow?.status === "current", { follow: cliUpdated.json?.follow?.status, chip: await chipOf(b) })
+    ctx.check("profiles-actions-distinct", (await viewActions(b)).duplicates.length === 0, await viewActions(b))
+    await clickButton(b, "Stop following " + PROFILE_ID)
+    const stopped = await b.waitFor("document.querySelector('.profile .chip')?.textContent === 'Adopted, not following'")
+    const cliStopped = await cli(ctx, s, "follow", "--profile", PROFILE_ID)
+    ctx.check("stop-following-through-window", Boolean(stopped) && cliStopped.json?.follow?.status === "stopped", { follow: cliStopped.json?.follow?.status })
+
     ctx.check("recommended-view-ready", Boolean(await go(b, "Recommended")), null)
     ctx.check("recommended-actions-distinct", (await viewActions(b)).duplicates.length === 0, await viewActions(b))
     shots.push({ view: "recommended", width: 1280, ...(await b.capture(path.join(dir, "recommended-1280.jpg"))) })

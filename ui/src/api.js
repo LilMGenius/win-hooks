@@ -29,4 +29,4 @@ async function call(path, init = {}) {
 }
 
 export const read = (path) => call(path)
-export const apply = (path, digest) => call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ digest }) })
+export const apply = (path, body) => call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
