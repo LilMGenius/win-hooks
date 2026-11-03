@@ -70,6 +70,21 @@ export async function collect(guest, guestPath, dest) {
   return { collected: [{ path: file, bytes: r.raw.length }] }
 }
 
+// Copies a host file or directory into the guest at dest and returns the copy's sha256 (files).
+export async function push(guest, src, dest) {
+  if (guest.os !== "linux") return call(guest, "push", { src, dest }, { timeoutMs: 600_000 })
+  const r = await ssh(guest, ["mkdir", "-p", path.posix.dirname(dest)])
+  if (r.exit !== 0) throw new Error("push could not create " + path.posix.dirname(dest))
+  const scp = await new Promise((resolve) => {
+    const child = spawn("scp", ["-r", "-q", "-i", guest.keyFile, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=" + (process.platform === "win32" ? "NUL" : "/dev/null"), "-o", "LogLevel=ERROR", src, guest.user + "@" + guest.ip + ":" + dest], { windowsHide: true, stdio: "ignore" })
+    child.on("error", () => resolve(null))
+    child.on("close", resolve)
+  })
+  if (scp !== 0) throw new Error("scp exited " + scp)
+  const h = await ssh(guest, ["sh", "-c", "[ -f \"$1\" ] && sha256sum \"$1\" | cut -d' ' -f1; true", "sh", dest])
+  return { dest, sha256: h.stdout.trim() || null }
+}
+
 // Linux guests are reached over SSH with a per-guest key; the address is read from the Hyper-V
 // adapter (KVP) or, without integration daemons, from the host's neighbour table for its MAC.
 const posixQuote = (s) => "'" + String(s).replaceAll("'", "'\\''") + "'"

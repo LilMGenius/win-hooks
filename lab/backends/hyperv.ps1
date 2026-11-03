@@ -296,6 +296,17 @@ function Invoke-Collect {
   @{ collected = @(Get-ChildItem -LiteralPath $req.dest -Recurse -File | ForEach-Object { @{ path = $_.FullName; bytes = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower() } }) }
 }
 
+function Invoke-Push {
+  $cred = Get-GuestCredential
+  $s = New-PSSession -VMName $req.name -Credential $cred
+  try {
+    Invoke-Command -Session $s -ArgumentList (Split-Path -Parent $req.dest) -ScriptBlock { param($d) New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    Copy-Item -ToSession $s -Path $req.src -Destination $req.dest -Recurse -Force
+    $h = Invoke-Command -Session $s -ArgumentList $req.dest -ScriptBlock { param($p) if (Test-Path -LiteralPath $p -PathType Leaf) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLower() } else { $null } }
+  } finally { Remove-PSSession $s }
+  @{ dest = $req.dest; sha256 = $h }
+}
+
 function Invoke-Discard {
   $vm = Get-VM -Name $req.name -ErrorAction SilentlyContinue
   if (-not $vm) { return @{ discarded = $false; reason = 'absent' } }
@@ -328,6 +339,7 @@ try {
     'restore' { Invoke-Restore }
     'run' { Invoke-Run }
     'collect' { Invoke-Collect }
+    'push' { Invoke-Push }
     'discard' { Invoke-Discard }
     'scratch' { Invoke-Scratch }
     'state' { Invoke-State }
