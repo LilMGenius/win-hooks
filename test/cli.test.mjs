@@ -110,3 +110,13 @@ test('init writes a new profile once and recommends missing prerequisites withou
   assert.ok(Array.isArray(bare.json.recommendations));
   assert.equal((await cli('init', '--select', 'no-such-tool')).exit, 2);
 });
+
+test('a load approved with another digest exits 3 and leaves no state root behind', async (t) => {
+  const { home, dataRoot, cli } = world(t);
+  const before = digestTree(home);
+  const declined = await cli('load', '--data-root', dataRoot, '--approve', '0'.repeat(64), '--json');
+  assert.equal(declined.exit, 3);
+  assert.equal(existsSync(path.join(home, 'state')), false, 'a refused approval creates no journal or state directory');
+  assert.equal(digestTree(home), before);
+});
+

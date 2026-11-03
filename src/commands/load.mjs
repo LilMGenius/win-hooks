@@ -20,6 +20,9 @@ export async function load(values, m) {
   if (!actions.length) return { status: 'satisfied', exitCode: EXIT.ok, ...report, lines: ['nothing to load; this machine already matches the profile'] };
   const lines = actions.map((a) => a.operation + ' ' + a.target + (a.blocked ? ' (blocked, ' + a.blocked.status + ': ' + a.blocked.reason + ')' : a.requires !== 'none' ? ' (' + a.requires + ')' : ''));
   if (!values.approve) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: [...lines, 'to apply this plan run: agenv load --approve ' + planned.digest] };
+  // A refused approval is answered before the journal opens, since opening it creates the state
+  // root, and a stale or forged request must leave the machine as it was.
+  if (values.approve !== planned.digest) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: ['approval does not name this plan; the current plan is ' + planned.digest] };
   try {
     const adapters = Object.fromEntries(registry.ids().filter((id) => registry.get(id).lifecycle).map((id) => [id, executorAdapter(registry.get(id), ctx)]));
     const run = await applyLoad({ planned, approval: values.approve, stateRoot: m.stateRoot, journal: m.journal(), jobs: parallel, adapters });
