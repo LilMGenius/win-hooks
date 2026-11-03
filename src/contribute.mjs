@@ -109,6 +109,13 @@ function update(stateRoot, id, change) {
 
 export function withdrawDraft(stateRoot, id) { return update(stateRoot, id, { state: 'withdrawn' }); }
 
+// The stored item { id, state, draft, ref? } for a screen that shows the redacted draft, or null.
+export function readDraft(stateRoot, id) {
+  if (!/^c-[0-9a-f]{16}$/.test(id)) throw new ContributeError('no-draft', 'not a draft id: ' + id);
+  const f = fileOf(stateRoot, id);
+  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+}
+
 export async function submitDraft(stateRoot, id, { approval, submit }) {
   const f = fileOf(stateRoot, id);
   if (!existsSync(f)) throw new ContributeError('no-draft', 'no contribution draft ' + id);

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { builtinRegistry } from '../src/inventory.mjs';
-import { draftContribution, listDrafts, PRODUCT_REPO, saveDraft, submitDraft, withdrawDraft } from '../src/contribute.mjs';
+import { draftContribution, listDrafts, PRODUCT_REPO, readDraft, saveDraft, submitDraft, withdrawDraft } from '../src/contribute.mjs';
 
 const happy = { case: 'win-hooks', variant: 'happy', tier: 'G', status: 'pass', guest: { guestName: 'agenv-win11-eval', guestBuild: '26300.9457', snapshotId: 'e8f52f80-f8b6-447e-8e6a-ecab46c22dfa' }, observedFailures: [] };
 const failing = { case: 'win-hooks', variant: 'failure', tier: 'F', status: 'fail', observedFailures: ['installed-off-windows'] };
@@ -56,5 +56,8 @@ test('nothing is sent before the exact preview is approved, and a withdrawn draf
   assert.deepEqual([done.status, sent.length, sent[0].kind], ['changed', 1, 'issue']);
   assert.equal((await submitDraft(root, item.id, { approval: draft.preview, submit })).status, 'satisfied', 'sent once');
   assert.deepEqual(listDrafts(root).map((d) => d.state).sort(), ['submitted', 'withdrawn']);
+  assert.deepEqual([readDraft(root, item.id).draft.body, readDraft(root, item.id).ref], [draft.body, done.ref]);
+  assert.equal(readDraft(root, 'c-' + '0'.repeat(16)), null);
+  assert.throws(() => readDraft(root, '../escape'), (e) => e.code === 'no-draft');
 });
 
