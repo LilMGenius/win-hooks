@@ -109,12 +109,15 @@ export async function whichAll(command, { env = process.env, platform = process.
 }
 
 // An npm shim on Windows is a batch file the runtime will not start; its target script is
-// named in the file, so the version query runs that script under Node instead.
+// named in the file, so the version query runs that script under Node instead. A package that
+// ships a native program (opencode-ai 1.19.5) gets a shim starting that .exe, which runs as itself.
 async function shimTarget(file) {
   const text = await fs.readFile(file, 'utf8');
-  const m = text.match(/"%(?:dp0|~dp0)%\\([^"]+\.(?:c|m)?js)"/i);
   // The shim spells its path with backslashes; joined per segment, it is a path on any platform.
   const at = (rel) => path.join(path.dirname(file), ...rel.split('\\'));
+  const native = text.match(/"%(?:dp0|~dp0)%\\([^"]+\.exe)"\s+%\*/i);
+  if (native) return { native: at(native[1]) };
+  const m = text.match(/"%(?:dp0|~dp0)%\\([^"]+\.(?:c|m)?js)"/i);
   if (m) return at(m[1]);
   // npm 11's own npm.cmd names its scripts in variables and starts one of them on the line that
   // passes the arguments on: SET "NPM_CLI_JS=%~dp0\...\npm-cli.js" ... "%NODE_EXE%" "%NPM_CLI_JS%" %*.
@@ -137,6 +140,7 @@ export async function launchCommand(file, args, ctx = {}) {
   if (!/\.(cmd|bat)$/i.test(file)) return { executable: file, args };
   const target = await shimTarget(file).catch(() => null);
   if (!target) return { ambiguity: { kind: 'batch-shim', detail: file } };
+  if (target.native) return { executable: target.native, args };
   let node = ctx.nodeExecutable;
   // npm's shims start the node.exe beside them when there is one, as Node's own npm.cmd does.
   const sibling = path.join(path.dirname(file), 'node.exe');

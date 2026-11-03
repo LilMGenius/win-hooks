@@ -202,6 +202,18 @@ test('npm 11 npm.cmd, which names its script in a variable, starts that script u
   assert.deepEqual([l.executable, l.args], [path.join(dir, 'node.exe'), [path.join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js'), '--version']]);
 });
 
+test('an npm shim that starts a native program runs that program directly, without Node', async (t) => {
+  const { mkdtempSync, rmSync, writeFileSync, mkdirSync } = await import('node:fs');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-native-shim-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(path.join(dir, 'node_modules', 'opencode-ai', 'bin'), { recursive: true });
+  // The shape opencode-ai 1.19.5 installs (reported by adapter_ecosystem).
+  writeFileSync(path.join(dir, 'opencode.cmd'), '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\opencode-ai\\bin\\opencode.exe"   %*\r\n');
+  const { launchCommand } = await import('../src/adapters.mjs');
+  const l = await launchCommand(path.join(dir, 'opencode.cmd'), ['--version'], { isSea: true, env: { PATH: '' } });
+  assert.deepEqual([l.executable, l.args, l.ambiguity], [path.join(dir, 'node_modules', 'opencode-ai', 'bin', 'opencode.exe'), ['--version'], undefined]);
+});
+
 // Safe while red: the registry is a stub that records writes, so a missing guard fails the test
 // without touching this user's PATH.
 test('a Windows run acting on another home never writes the user PATH', async (t) => {
