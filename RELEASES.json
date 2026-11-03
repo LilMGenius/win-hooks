@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.40.0",
+      "tag": "v0.40.0",
+      "at": "2026-11-04T03:25:47+09:00",
+      "through": "acf704d193050d6ef9e56ecf6d173af3a0926b5d",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "hermes",
+          "subject": "environment boundaries lacked support evidence",
+          "breaking": false,
+          "sha": "acf704d193050d6ef9e56ecf6d173af3a0926b5d"
+        }
+      ]
+    },
+    {
       "version": "0.39.2",
       "tag": "v0.39.2",
       "at": "2026-11-04T03:14:25+09:00",
