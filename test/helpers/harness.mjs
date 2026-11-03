@@ -90,13 +90,14 @@ export class Context {
     this.notRunChecks = []
     this.expectedFailures = null
     this.guest = null
-    // realpath: macOS hands out /var/... for a directory that lives at /private/var/...
-    this.root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "agenv-qa-")))
+    // The native realpath: macOS hands out /var/... for a directory at /private/var/..., and a
+    // Windows runner hands out C:\Users\RUNNER~1\... where every tool prints the long name.
+    this.root = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "agenv-qa-")))
     this.home = this.tmp("home")
   }
 
   tmp(label = "t") {
-    return realpathSync(mkdtempSync(path.join(this.root, label + "-")))
+    return realpathSync.native(mkdtempSync(path.join(this.root, label + "-")))
   }
 
   // Environment for a child whose HOME, profile and XDG roots point into the temp root, so a

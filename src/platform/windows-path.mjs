@@ -3,7 +3,7 @@
 // this process inherits whatever PATH this process repaired for itself, so its success proves
 // nothing about the next terminal or shortcut; classifyLaunch only accepts fresh-launch evidence.
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -64,7 +64,9 @@ export const writePath = (scope, value) => invoke({ Mode: "write", Scope: scope,
 export const freshLaunch = (command) => invoke({ Mode: "launch", Command: command })
 
 // Adds entries to the user PATH when missing, then reports what a fresh launch selects.
-export function ensureUserCommand({ command, dir }) {
+export function ensureUserCommand({ command, dir: given }) {
+  // The long form: where.exe and Explorer print C:\Users\name where an 8.3 C:\Users\NAME~1 was given.
+  const dir = existsSync(given) ? realpathSync.native(given) : given
   const before = readPath()
   const plan = planPath({ current: before.user.value, entries: [dir] })
   if (plan.changed) writePath("User", plan.value)
