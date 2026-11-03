@@ -100,7 +100,10 @@ export async function live(ctx, target) {
     const r = g.win
       ? await g.ps("$env:AGENV_CATALOG_ROOT = " + psq(catalog) + "; & " + psq(exe) + " " + argv.map(psq).join(" ") + "; exit $LASTEXITCODE", { timeoutMs: 600_000 })
       : await g.run(["/usr/bin/env", "AGENV_CATALOG_ROOT=" + catalog, exe, ...argv], { timeoutMs: 600_000 })
-    return { ...r, json: json(r.stdout.trim()) }
+    const out = { ...r, json: json(r.stdout.trim()) }
+    const shown = argv.map((a) => String(a).replace(g.join(g.base, "app") + (g.win ? "\\" : "/"), "")).join(" ")
+    g.transcript.push("$ " + shown, "  exit " + out.exit + "  status " + (out.json?.status ?? "-") + (out.json?.results ? "  results " + out.json.results.map((x) => x.status + (x.summary ? ": " + x.summary.slice(0, 90) : "")).join(", ") : ""))
+    return out
   }
   await journey(ctx, { app: g.join(g.base, "app"), catalog, home: g.home, state: stateRoot(g), join: g.join, node, read: g.read, write: g.write }, { editByHand: true })
   await g.capture("after")

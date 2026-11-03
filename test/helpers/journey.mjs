@@ -53,7 +53,7 @@ export async function onGuest(ctx, target, { rc } = {}) {
   const home = (win ? await ps("$env:USERPROFILE") : await sh("printf %s \"$HOME\"")).stdout.trim()
   const exe = win ? join(home, "AppData", "Local", "Programs", "agenv", "agenv.exe") : join(home, ".local", "bin", "agenv")
 
-  const g = { guest, win, home, exe, join, base, run, ps, sh, commit: built.commit, captures: [] }
+  const g = { guest, win, home, exe, join, base, run, ps, sh, commit: built.commit, captures: [], transcript: [] }
   g.push = async (src, dest) => { const p = await lab(ctx, ["push", "--name", guest.name, "--src", src, "--dest", dest], { timeoutMs: 1_200_000 }); return p.record.exit === 0 }
   g.install = async (dir) => (win
     ? ps("& " + psq(join(dir, "install.ps1")) + "; exit $LASTEXITCODE", { timeoutMs: 600_000 })
@@ -61,7 +61,18 @@ export async function onGuest(ctx, target, { rc } = {}) {
   // A journey step: the installed binary with --json, its exit and parsed output.
   g.agenv = async (args, opts) => {
     const r = win ? await ps("& " + psq(exe) + " " + args.map(psq).join(" ") + " --json; exit $LASTEXITCODE", { timeoutMs: 600_000, ...opts }) : await run([exe, ...args, "--json"], { timeoutMs: 600_000, ...opts })
-    return { ...r, json: json(r.stdout.trim()) }
+    const out = { ...r, json: json(r.stdout.trim()) }
+    const tilde = (s) => String(s).replaceAll(home, "~")
+    const j = out.json ?? {}
+    const facts = [
+      j.plan?.actions && "plan " + j.plan.actions.length + " action(s), digest " + String(j.plan.digest).slice(0, 12),
+      j.preview?.changes && "preview " + j.preview.changes.length + " change(s), digest " + String(j.preview.digest).slice(0, 12),
+      j.results && "results " + j.results.map((x) => x.status).join(", "),
+      j.draft && "draft " + j.draft.id + " " + (j.draft.kind ?? "") + ": " + tilde(j.draft.title ?? "").slice(0, 70),
+      j.error && "error " + tilde(j.error).slice(0, 100),
+    ].filter(Boolean)
+    g.transcript.push("$ agenv " + args.map(tilde).join(" ").slice(0, 110), "  exit " + out.exit + "  status " + (j.status ?? "-") + (facts.length ? "  " + facts.join("; ") : ""))
+    return out
   }
   g.write = (file, text) => (win
     ? ps("New-Item -ItemType Directory -Force -Path (Split-Path -Parent " + psq(file) + ") | Out-Null; [IO.File]::WriteAllBytes(" + psq(file) + ", [Convert]::FromBase64String(" + psq(b64(text)) + "))")
@@ -86,9 +97,24 @@ export async function onGuest(ctx, target, { rc } = {}) {
   g.capture = async (label) => {
     const dir = ctx.params.shots ? path.resolve(ctx.params.shots) : ctx.tmp("shots")
     const file = path.join(dir, ctx.caseName + "-" + guest.name + "-" + label + ".jpg")
+    await show([ctx.caseName + " on " + guest.name + " (agenv " + built.commit.slice(0, 12) + ")", "", ...g.transcript.slice(-36)].join("\n") + "\n")
     const c = await lab(ctx, ["capture", "--name", guest.name, "--dest", file])
     if (c.json?.bytes) g.captures.push({ label, file: path.basename(file), width: c.json.width, height: c.json.height, sha256: createHash("sha256").update(readFileSync(file)).digest("hex") })
     return c.json
+  }
+  // Puts the journey's transcript on the guest's own display before a capture: the Linux console
+  // (tty1), or on Windows a console window opened in the signed-in desktop session by an
+  // interactive scheduled task, since PowerShell Direct has no desktop.
+  async function show(text) {
+    if (!win) return sh("printf '\\033[2J\\033[H' | sudo -n tee /dev/tty1 >/dev/null; printf %s " + shq(b64(text)) + " | base64 -d | sudo -n tee /dev/tty1 >/dev/null")
+    const file = join(base, "transcript.txt")
+    await g.write(file, text)
+    await g.write(join(base, "show.ps1"), "$Host.UI.RawUI.WindowTitle = 'agenv journey'\nGet-Content -LiteralPath " + psq(file) + "\n")
+    const tr = PS + " -NoExit -NoProfile -ExecutionPolicy Bypass -File " + join(base, "show.ps1")
+    await run(["C:\\Windows\\System32\\schtasks.exe", "/Create", "/TN", "agenv-journey-show", "/TR", tr, "/SC", "ONCE", "/ST", "23:59", "/IT", "/F"])
+    await run(["C:\\Windows\\System32\\schtasks.exe", "/Run", "/TN", "agenv-journey-show"])
+    await ps("Start-Sleep -Seconds 6")
+    await run(["C:\\Windows\\System32\\schtasks.exe", "/Delete", "/TN", "agenv-journey-show", "/F"])
   }
 
   if (!win) {
