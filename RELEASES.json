@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.24.0",
+      "tag": "v0.24.0",
+      "at": "2026-11-04T01:22:17+09:00",
+      "through": "0b3f4ec5f6c6fe9822e8027e31743fdffe707672",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "lazycodex",
+          "subject": "augmentation ownership was implicit",
+          "breaking": false,
+          "sha": "0b3f4ec5f6c6fe9822e8027e31743fdffe707672"
+        }
+      ]
+    },
+    {
       "version": "0.23.1",
       "tag": "v0.23.1",
       "at": "2026-11-04T01:21:10+09:00",
