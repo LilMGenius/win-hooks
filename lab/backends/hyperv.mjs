@@ -1,6 +1,7 @@
 // Hyper-V backend: the six driver operations, each one elevated call into hyperv.ps1. Provision
 // takes minutes, so it starts detached and is finished by polling its result file.
 import { execFileSync, spawn } from "node:child_process"
+import { DEFAULT_RUN_TIMEOUT_MS } from "../driver.mjs"
 import { randomBytes, randomUUID } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -51,13 +52,17 @@ export async function restore(guest) {
   return { ...r, ready: await waitSsh(guest, 70_000), readyAt: new Date().toISOString() }
 }
 
-export async function run(guest, exe, args = []) {
-  if (guest.os !== "linux") return call(guest, "run", { exe, args })
+// A command the watchdog ended has no exit status of its own: whatever code the killed client
+// returned (0 on Windows for ssh.exe) must never read as success.
+export const guestExit = ({ code, timedOut }) => (timedOut ? { exit: null, timedOut: true } : { exit: code, timedOut: false })
+
+export async function run(guest, exe, args = [], { timeoutMs = DEFAULT_RUN_TIMEOUT_MS } = {}) {
+  if (guest.os !== "linux") return { timedOut: false, ...(await call(guest, "run", { exe, args }, { timeoutMs: timeoutMs + 30_000 })) }
   const runStartedAt = new Date().toISOString()
-  const r = await ssh(guest, [exe, ...args])
+  const r = await ssh(guest, [exe, ...args], { timeoutMs })
   const facts = await ssh(guest, ["sh", "-c", ". /etc/os-release; echo \"$PRETTY_NAME $(uname -r)\"; hostname"])
   const [build, computerName] = facts.stdout.trim().split("\n")
-  return { runStartedAt, runEndedAt: r.endedAt, exit: r.exit, stdout: r.stdout, stderr: r.stderr, build, computerName }
+  return { runStartedAt, runEndedAt: r.endedAt, exit: r.exit, timedOut: r.timedOut, timeoutMs, stdout: r.stdout, stderr: r.stderr, build, computerName }
 }
 
 export async function collect(guest, guestPath, dest) {
@@ -97,14 +102,15 @@ function ssh(guest, argv, { timeoutMs = 80_000, raw = false } = {}) {
     ], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] })
     const out = []
     const err = []
-    const timer = setTimeout(() => child.kill(), timeoutMs)
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; child.kill() }, timeoutMs)
     child.stdout.on("data", (b) => out.push(b))
     child.stderr.on("data", (b) => err.push(b))
     child.on("error", () => {})
     child.on("close", (code) => {
       clearTimeout(timer)
       const buf = Buffer.concat(out)
-      resolve({ exit: code, stdout: buf.toString("utf8"), raw: raw ? buf : undefined, stderr: Buffer.concat(err).toString("utf8"), endedAt: new Date().toISOString() })
+      resolve({ ...guestExit({ code, timedOut }), stdout: buf.toString("utf8"), raw: raw ? buf : undefined, stderr: Buffer.concat(err).toString("utf8"), endedAt: new Date().toISOString() })
     })
   })
 }

@@ -6,7 +6,7 @@
 //   node lab/lab.mjs provision --name N --os linux --image F --qemu-img Q   start an Ubuntu cloud-image guest
 //   node lab/lab.mjs status --name N             finish a provision job and register the guest
 //   node lab/lab.mjs restore|state|discard --name N
-//   node lab/lab.mjs run --name N -- <exe> [args...]
+//   node lab/lab.mjs run --name N [--timeout-ms 80000] -- <exe> [args...]
 //   node lab/lab.mjs collect --name N --path <guest path> --dest <host dir>
 //   node lab/lab.mjs push --name N --src <host path> --dest <guest path>
 //   node lab/lab.mjs rebase --name N              re-read guest facts and retake its base snapshot
@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSyn
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { loadBackend, refuseHostTarget, selectRung } from "./driver.mjs"
+import { loadBackend, parseTimeout, refuseHostTarget, selectRung } from "./driver.mjs"
 import { pollElevated } from "./elevate.mjs"
 import { probeHost } from "./probe.mjs"
 import { getGuest, labRoot, listGuests, removeGuest, saveGuest } from "./registry.mjs"
@@ -80,7 +80,7 @@ export async function main(argv) {
     args: own,
     options: {
       name: { type: "string" }, iso: { type: "string" }, consent: { type: "string" }, facts: { type: "string" }, path: { type: "string" }, dest: { type: "string" },
-      os: { type: "string" }, image: { type: "string" }, "qemu-img": { type: "string" }, src: { type: "string" },
+      os: { type: "string" }, image: { type: "string" }, "qemu-img": { type: "string" }, src: { type: "string" }, "timeout-ms": { type: "string" },
     },
     allowPositionals: false,
   })
@@ -194,7 +194,7 @@ export async function main(argv) {
   }
   if (cmd === "run") {
     if (!tail.length) throw Object.assign(new Error("run needs -- <exe> [args...]"), { exitCode: 2 })
-    return out(await backend.run(guest, tail[0], tail.slice(1)))
+    return out(await backend.run(guest, tail[0], tail.slice(1), { timeoutMs: parseTimeout(values["timeout-ms"]) }))
   }
   throw Object.assign(new Error("unknown command " + cmd), { exitCode: 2 })
 }

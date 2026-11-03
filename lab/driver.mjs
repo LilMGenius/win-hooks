@@ -60,3 +60,13 @@ export async function loadBackend(rung) {
   for (const op of OPERATIONS) if (typeof mod[op] !== "function") throw new Error("backend " + rung + " lacks " + op)
   return mod
 }
+
+// How long one guest command may run before lab kills it and reports it timed out.
+export const DEFAULT_RUN_TIMEOUT_MS = 80_000
+
+export function parseTimeout(value) {
+  if (value === undefined) return DEFAULT_RUN_TIMEOUT_MS
+  const n = Number(value)
+  if (!/^\d+$/.test(String(value)) || n < 1000 || n > 3_600_000) throw Object.assign(new Error("--timeout-ms takes whole milliseconds from 1000 to 3600000"), { exitCode: 2 })
+  return n
+}

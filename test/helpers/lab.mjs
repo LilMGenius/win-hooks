@@ -44,8 +44,11 @@ export async function restoreGuest(ctx, guest) {
 }
 
 // Runs one command in the guest; the first one stamps the receipt's run start and build.
-export async function guestRun(ctx, guest, argv) {
-  const r = await lab(ctx, ["run", "--name", guest.name, "--", ...argv])
+// A command longer than lab's 80 s default names its own timeoutMs; one the watchdog ends comes
+// back with exit null and timedOut true, never as a success.
+export async function guestRun(ctx, guest, argv, { timeoutMs } = {}) {
+  const limit = timeoutMs ? ["--timeout-ms", String(timeoutMs)] : []
+  const r = await lab(ctx, ["run", "--name", guest.name, ...limit, "--", ...argv], timeoutMs ? { timeoutMs: timeoutMs + 60_000 } : {})
   if (ctx.guest && !ctx.guest.runStartedAt && r.json?.runStartedAt) {
     ctx.guest.runStartedAt = r.json.runStartedAt
     ctx.guest.guestBuild = r.json.build ?? ctx.guest.guestBuild
