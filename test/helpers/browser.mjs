@@ -43,22 +43,32 @@ export async function launchBrowser(ctx, exe) {
   const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--disable-component-update", "--password-store=basic", "--use-mock-keychain", "--remote-debugging-port=0", "--user-data-dir=" + dir, "about:blank"]
   // GitHub's Ubuntu runners forbid the unprivileged namespaces Chrome's sandbox needs.
   if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox")
-  const child = spawn(exe, args, { stdio: "ignore", windowsHide: true })
+  const child = spawn(exe, args, { stdio: ["ignore", "ignore", "pipe"], windowsHide: true })
+  let stderr = ""
+  child.stderr.on("data", (b) => { stderr = (stderr + b).slice(-4000) })
   const startedAt = new Date().toISOString()
   const portFile = path.join(dir, "DevToolsActivePort")
-  const deadline = Date.now() + 30_000
-  while (!existsSync(portFile) && Date.now() < deadline && child.exitCode === null) await new Promise((r) => setTimeout(r, 100))
+  const deadline = Date.now() + 60_000
+  // Chrome writes the file while the read may already run (EBUSY on Windows), so read until it parses.
+  const readPort = () => { try { const n = Number(readFileSync(portFile, "utf8").split("\n")[0]); return n > 0 ? n : null } catch { return null } }
+  let port = null
+  while (!(port = readPort()) && Date.now() < deadline && child.exitCode === null) await new Promise((r) => setTimeout(r, 100))
   const end = () => {
-    if (child.exitCode !== null) return
-    if (process.platform === "win32") spawnSync(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true })
-    else child.kill("SIGKILL")
+    if (child.exitCode === null) {
+      if (process.platform === "win32") spawnSync(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true })
+      else child.kill("SIGKILL")
+    }
+    child.stderr.destroy()
+    child.unref()
   }
-  if (!existsSync(portFile)) { end(); throw new Error("the browser did not open its DevTools port (exit " + child.exitCode + ")") }
-  const port = Number(readFileSync(portFile, "utf8").split("\n")[0])
-  const list = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json()
-  const page = list.find((t) => t.type === "page")
-  const ws = new WebSocket(page.webSocketDebuggerUrl)
-  await new Promise((resolve, reject) => { ws.addEventListener("open", resolve, { once: true }); ws.addEventListener("error", reject, { once: true }) })
+  if (!port) { const exit = child.exitCode; end(); throw new Error("the browser did not open its DevTools port within 60 s (exit " + exit + "): " + stderr.trim().split("\n").slice(-5).join(" | ")) }
+  let ws
+  try {
+    const list = await (await fetch("http://127.0.0.1:" + port + "/json/list")).json()
+    const page = list.find((t) => t.type === "page")
+    ws = new WebSocket(page.webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => { ws.addEventListener("open", resolve, { once: true }); ws.addEventListener("error", () => reject(new Error("DevTools socket failed")), { once: true }) })
+  } catch (e) { end(); throw e }
   const cdp = new Cdp(ws)
   const events = []
   cdp.on((m) => { if (m.method === "Runtime.exceptionThrown" || m.method === "Log.entryAdded" || (m.method === "Runtime.consoleAPICalled" && m.params.type === "error")) events.push(m) })
@@ -81,7 +91,9 @@ export async function launchBrowser(ctx, exe) {
     async goto(url) {
       const loaded = new Promise((resolve) => cdp.on((m) => { if (m.method === "Page.loadEventFired") resolve() }))
       await cdp.send("Page.navigate", { url })
-      await Promise.race([loaded, new Promise((r) => setTimeout(r, 15_000))])
+      let timer
+      await Promise.race([loaded, new Promise((r) => { timer = setTimeout(r, 15_000) })])
+      clearTimeout(timer)
     },
     async waitFor(expression, timeoutMs = 20_000) {
       const deadline = Date.now() + timeoutMs

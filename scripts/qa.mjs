@@ -75,4 +75,6 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2))
+  // The receipt is written; a child or socket a case leaked must not keep the run alive.
+  setTimeout(() => { process.stderr.write("qa: a case left a process or socket open; exiting\n"); process.exit() }, 5000).unref()
 }

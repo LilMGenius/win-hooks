@@ -17,6 +17,8 @@ export const tier = "F"
 
 const BIN = path.join(ROOT, "bin", "agenv.mjs")
 const WIDTHS = [320, 768, 1280, 1920]
+// A catalog tool the bare PATH below cannot reach on any runner.
+const MISSING = "gh"
 const READS = ["/api/status", "/api/recommendations", "/api/save/preview", "/api/load/plan", "/api/journal"]
 const put = (root, rel, text) => { mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); writeFileSync(path.join(root, rel), text) }
 const q = (s) => JSON.stringify(s)
@@ -69,7 +71,9 @@ async function startUi(ctx, s) {
       if (process.platform === "win32") spawnSync(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true })
       else child.kill("SIGTERM")
     }
-    await Promise.race([exited, new Promise((r) => setTimeout(r, 10_000))])
+    let timer
+    await Promise.race([exited, new Promise((r) => { timer = setTimeout(r, 10_000) })])
+    clearTimeout(timer)
     return record
   }
   ctx.check("ui-server-started", Boolean(m), { stdoutTail: m ? "running at http://127.0.0.1:" + m[2] + "/#token=<secret>" : out.slice(-400), exit: record.exit })
@@ -130,7 +134,7 @@ async function sweep(ctx, b, label, dir, shots) {
 
 function logLines(s) {
   if (!existsSync(s.logDir)) return []
-  return readdirSync(s.logDir).flatMap((f) => readFileSync(path.join(s.logDir, f), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)))
+  return readdirSync(s.logDir).flatMap((f) => readFileSync(path.join(s.logDir, f), "utf8").trim().split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l) } catch { return { unreadable: l.length } } }))
 }
 
 async function cli(ctx, s, ...args) {
@@ -147,7 +151,7 @@ async function withUi(ctx, s, body) {
   if (!srv) return
   let b = null
   try {
-    b = await launchBrowser(ctx, exe)
+    try { b = await launchBrowser(ctx, exe) } catch (e) { ctx.check("browser-started", false, { exe, error: e.message }); return }
     ctx.check("browser-started", Boolean(b.product), { product: b.product })
     await body(srv, b)
   } finally {
@@ -226,7 +230,7 @@ export async function happy(ctx) {
 }
 
 export async function failure(ctx) {
-  const s = setup(ctx, { tools: [{ id: "claude", version: "9.9.9" }], bare: true })
+  const s = setup(ctx, { tools: [{ id: MISSING, version: "9.9.9" }], bare: true })
   await withUi(ctx, s, async (srv, b) => {
     const before = s.trees()
     const plan = await send(srv.port, { path: "/api/load/plan", headers: auth(srv) })
@@ -244,7 +248,7 @@ export async function failure(ctx) {
     await b.viewport(1280, 1000)
     await b.goto(srv.url)
     await ready(b, "This machine")
-    const chip = await b.evaluate("(() => { const row = [...document.querySelectorAll('main tbody tr')].find((r) => r.querySelector('th')?.textContent === 'claude'); return row ? row.querySelector('.chip')?.textContent : null })()")
+    const chip = await b.evaluate("(() => { const row = [...document.querySelectorAll('main tbody tr')].find((r) => r.querySelector('th')?.textContent === " + q(MISSING) + "); return row ? row.querySelector('.chip')?.textContent : null })()")
     ctx.check("missing-tool-named", chip === "Not installed", { chip })
     ctx.check("missing-tool-shown-as-runs", chip === "Runs", { chip })
 
