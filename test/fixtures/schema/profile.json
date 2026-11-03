@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "kind": "public-profile",
+  "id": "example-creator-setup",
+  "creator": "example-creator",
+  "authorshipKind": "original",
+  "license": "MIT",
+  "intendedWorkflow": "Agent-first TypeScript work with one coding agent and one editor.",
+  "platforms": [
+    {
+      "os": "windows",
+      "arch": "x64"
+    },
+    {
+      "os": "linux",
+      "arch": "x64"
+    }
+  ],
+  "tools": [
+    {
+      "id": "codex",
+      "version": "1.2.3",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "id": "vscode",
+      "version": "1.95.0"
+    }
+  ],
+  "settings": {
+    "codex": {
+      "model": "example-model",
+      "approvalPolicy": "on-request"
+    },
+    "vscode": {
+      "editor.fontSize": 14
+    }
+  },
+  "permissions": [
+    "network",
+    "write-home"
+  ],
+  "collectionWindow": {
+    "maxAgeDays": 30
+  }
+}

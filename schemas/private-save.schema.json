@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agenv:private-save",
+  "title": "agenv private save",
+  "$comment": "Credentials are never values here: each is an authRequirements entry the machine satisfies locally.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "profileRevision",
+    "machine",
+    "tools",
+    "settings",
+    "collectionWindow",
+    "authRequirements"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "private-save"
+    },
+    "profileRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "commit",
+        "path",
+        "digest"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^(https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+|git@[A-Za-z0-9.-]+:[A-Za-z0-9._/-]+)$"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "path": {
+          "$ref": "urn:agenv:common#/$defs/relativePath"
+        },
+        "digest": {
+          "$ref": "urn:agenv:common#/$defs/sha256"
+        }
+      }
+    },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{8,64}$"
+        }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "urn:agenv:common#/$defs/tool"
+      }
+    },
+    "settings": {
+      "$ref": "urn:agenv:common#/$defs/settings"
+    },
+    "collectionWindow": {
+      "$ref": "urn:agenv:common#/$defs/collectionWindow"
+    },
+    "authRequirements": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "adapterId",
+          "provider",
+          "kind"
+        ],
+        "properties": {
+          "adapterId": {
+            "$ref": "urn:agenv:common#/$defs/adapterId"
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"
+          },
+          "kind": {
+            "enum": [
+              "oauth",
+              "api-key",
+              "ssh-key",
+              "signing-key",
+              "login"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

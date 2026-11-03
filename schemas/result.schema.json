@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agenv:result",
+  "title": "agenv action result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "operation",
+    "actionId",
+    "status",
+    "evidence",
+    "changedResources",
+    "rollbackCapability",
+    "observations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "operation": {
+      "$ref": "urn:agenv:common#/$defs/operation"
+    },
+    "actionId": {
+      "$ref": "urn:agenv:common#/$defs/sha256"
+    },
+    "status": {
+      "enum": [
+        "satisfied",
+        "changed",
+        "needs-auth",
+        "needs-consent",
+        "unsupported",
+        "conflict",
+        "cancelled",
+        "failed"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "summary"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "command",
+              "file",
+              "http",
+              "observation"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "sha256": {
+            "$ref": "urn:agenv:common#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "changedResources": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "urn:agenv:common#/$defs/resourceKey"
+      }
+    },
+    "rollbackCapability": {
+      "enum": [
+        "none",
+        "reversible",
+        "manual"
+      ]
+    },
+    "observations": {
+      "$comment": "Installed, executable, reachable, authenticated and inference-verified are observed separately; null means not observed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "installed",
+        "executable",
+        "reachable",
+        "authenticated",
+        "inferenceVerified"
+      ],
+      "properties": {
+        "installed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "executable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "reachable": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "authenticated": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "inferenceVerified": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

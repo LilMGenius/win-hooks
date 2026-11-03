@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agenv:common",
+  "$comment": "Shared definitions for every agenv schema. Referenced only by urn:agenv: identifiers, which src/schema.mjs resolves from this directory and never from the network.",
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "adapterId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "operation": {
+      "enum": [
+        "detect",
+        "install",
+        "configure",
+        "update",
+        "repair",
+        "auth",
+        "service",
+        "uninstall"
+      ]
+    },
+    "resourceKey": {
+      "type": "string",
+      "pattern": "^(file|config|path|package|service|task):[^\\u0000-\\u001f]{1,512}$"
+    },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!.*(^|[/\\\\])\\.\\.([/\\\\]|$))[A-Za-z0-9._/-]{1,512}$"
+    },
+    "settingKey": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9._-]{0,127}$",
+      "not": {
+        "pattern": "^(hooks?|commands?|cmd|scripts?|exec|run|shell|preinstall|postinstall|install|uninstall|onLoad|onload|tokens?|password|passwd|secrets?|apiKey|apikey|api_key|accessToken|access_token|refreshToken|refresh_token|credentials?|privateKey|private_key)$"
+      }
+    },
+    "value": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 4096
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/settingKey"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        }
+      ]
+    },
+    "settings": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/adapterId"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "$ref": "#/$defs/settingKey"
+        },
+        "additionalProperties": {
+          "$ref": "#/$defs/value"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/adapterId"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$"
+        },
+        "digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "collectionWindow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxAgeDays"
+      ],
+      "properties": {
+        "maxAgeDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        }
+      }
+    }
+  }
+}

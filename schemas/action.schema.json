@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agenv:action",
+  "title": "agenv action",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "actionId",
+    "adapterId",
+    "operation",
+    "inputs",
+    "resourceKeys",
+    "expectedStateDigest"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "actionId": {
+      "$ref": "urn:agenv:common#/$defs/sha256"
+    },
+    "adapterId": {
+      "$ref": "urn:agenv:common#/$defs/adapterId"
+    },
+    "operation": {
+      "$ref": "urn:agenv:common#/$defs/operation"
+    },
+    "inputs": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "urn:agenv:common#/$defs/settingKey"
+      },
+      "additionalProperties": {
+        "$ref": "urn:agenv:common#/$defs/value"
+      }
+    },
+    "resourceKeys": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "urn:agenv:common#/$defs/resourceKey"
+      }
+    },
+    "expectedStateDigest": {
+      "$ref": "urn:agenv:common#/$defs/sha256"
+    }
+  }
+}

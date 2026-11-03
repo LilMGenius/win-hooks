@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "operation": "configure",
+  "actionId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": "changed",
+  "evidence": [
+    {
+      "kind": "file",
+      "summary": "config.toml rewritten",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "changedResources": [
+    "config:codex/config.toml"
+  ],
+  "rollbackCapability": "reversible",
+  "observations": {
+    "installed": true,
+    "executable": true,
+    "reachable": null,
+    "authenticated": null,
+    "inferenceVerified": null
+  }
+}

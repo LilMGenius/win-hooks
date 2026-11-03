@@ -19,6 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: npm ci
+        run: npm ci --ignore-scripts
+
       - name: verify.ps1 -Mode Repo
         shell: pwsh
         run: pwsh -NoProfile -File ./scripts/verify.ps1 -Mode Repo

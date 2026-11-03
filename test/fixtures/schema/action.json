@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "actionId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "adapterId": "codex",
+  "operation": "configure",
+  "inputs": {
+    "model": "example-model",
+    "features": {
+      "webSearch": true
+    }
+  },
+  "resourceKeys": [
+    "config:codex/config.toml"
+  ],
+  "expectedStateDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
