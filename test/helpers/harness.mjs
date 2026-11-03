@@ -91,7 +91,7 @@ export class Context {
     this.expectedFailures = null
     this.guest = null
     // The native realpath: macOS hands out /var/... for a directory at /private/var/..., and a
-    // Windows runner hands out C:\Users\RUNNER~1\... where every tool prints the long name.
+    // The Windows runner hands out an 8.3 profile alias (RUNNER~1) where every tool prints the long name.
     this.root = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "agenv-qa-")))
     this.home = this.tmp("home")
   }

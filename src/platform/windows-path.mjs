@@ -65,7 +65,7 @@ export const freshLaunch = (command) => invoke({ Mode: "launch", Command: comman
 
 // Adds entries to the user PATH when missing, then reports what a fresh launch selects.
 export function ensureUserCommand({ command, dir: given }) {
-  // The long form: where.exe and Explorer print C:\Users\name where an 8.3 C:\Users\NAME~1 was given.
+  // The long form: where.exe and Explorer print the long profile folder name where its 8.3 alias was given.
   const dir = existsSync(given) ? realpathSync.native(given) : given
   const before = readPath()
   const plan = planPath({ current: before.user.value, entries: [dir] })
