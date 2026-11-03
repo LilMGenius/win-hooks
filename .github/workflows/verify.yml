@@ -1,0 +1,42 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    # Repo mode is the only mode CI can run: Live mode compares against an
+    # installed machine, which a runner is not. Running on all three OSes proves
+    # the scripts are portable, not just that the snapshot is complete.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: verify.ps1 -Mode Repo
+        shell: pwsh
+        run: pwsh -NoProfile -File ./scripts/verify.ps1 -Mode Repo
+
+      - name: bootstrap.ps1 -DryRun
+        shell: pwsh
+        run: pwsh -NoProfile -File ./scripts/bootstrap.ps1 -DryRun
+
+      - name: posix shell syntax
+        if: matrix.os != 'windows-latest'
+        run: git ls-files '*.sh' '*.command' | xargs -r -n1 bash -n
+
+  no-username-leak:
+    # The whole repo is username-tokenized so it restores under any account. A
+    # single leaked absolute home path silently pins the repo to one machine, so
+    # this is a hard gate rather than a lint warning.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: no absolute home paths outside tokens
+        shell: pwsh
+        run: pwsh -NoProfile -File ./scripts/verify.ps1 -Mode Repo -CheckTokenization

@@ -1,0 +1,1394 @@
+{
+  "$comment": "One row per program VibeGhost knows. Categories run in the order a restore needs them: the agents and their model routing first, then where code is written, then the shell and toolchain under it, then cloud and secret tooling, then supporting apps. Within a category, rows run from most to least widely used (developer survey rank where one exists, otherwise judgement). A row names no version and no person, since the registry describes support rather than one machine. level: full = settings and lists are saved, restored and checked live; partial = some state is saved; detect = installed on the reference machine, nothing saved yet; planned = not on the reference machine or not built. captures names manifest entries (files:<repo path>, dirs:<repo path>, list:<dotted key>, key:<dotted key>); scripts/support-table.mjs fails when one does not resolve, when full or partial has none, when detect or planned has any, or when a category's rows are split or out of the categories order.",
+  "levels": [
+    "full",
+    "partial",
+    "detect",
+    "planned"
+  ],
+  "categories": [
+    "Agent CLI",
+    "AI desktop app",
+    "Proxy",
+    "Local model runner",
+    "Editor agent extension",
+    "IDE",
+    "Agent workspace",
+    "Editor",
+    "Terminal",
+    "Shell and prompt",
+    "Runtime and package manager",
+    "Tooling",
+    "Cloud CLI",
+    "Secret manager",
+    "API and database client",
+    "Browser",
+    "Collaboration",
+    "Desktop utility",
+    "Creative tool",
+    "Game engine"
+  ],
+  "programs": [
+    {
+      "name": "Claude Code",
+      "category": "Agent CLI",
+      "level": "full",
+      "what": "CLAUDE.md, settings, plugins and marketplaces, enabled plugin list, skills",
+      "captures": [
+        "files:configs/claude/CLAUDE.md",
+        "files:configs/claude/settings.json",
+        "files:configs/claude/plugins/installed_plugins.json",
+        "list:claudePlugins.enabled",
+        "key:skillPackages"
+      ]
+    },
+    {
+      "name": "Codex CLI",
+      "category": "Agent CLI",
+      "level": "full",
+      "what": "config.toml with MCP servers, agents, rules, LSP runtime, enabled and remote plugin lists, skills",
+      "captures": [
+        "files:configs/codex/config.toml",
+        "dirs:configs/codex/agents",
+        "dirs:configs/codex/rules",
+        "files:configs/codex/lsp-client.json",
+        "list:codexPlugins.enabled",
+        "list:codexPlugins.remote",
+        "key:skillPackages"
+      ]
+    },
+    {
+      "name": "Gemini CLI",
+      "category": "Agent CLI",
+      "level": "partial",
+      "what": "settings.json with MCP servers",
+      "captures": [
+        "files:configs/gemini/settings.json"
+      ]
+    },
+    {
+      "name": "GitHub Copilot CLI",
+      "category": "Agent CLI",
+      "level": "detect",
+      "what": "config.json holds only a first-launch stamp",
+      "captures": []
+    },
+    {
+      "name": "Cursor CLI",
+      "category": "Agent CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "OpenCode",
+      "category": "Agent CLI",
+      "level": "partial",
+      "what": "opencode.json with MCP servers (secret), Antigravity auth plugin settings",
+      "captures": [
+        "files:secrets/opencode/opencode.json",
+        "files:configs/opencode/antigravity.json"
+      ]
+    },
+    {
+      "name": "OpenClaw",
+      "category": "Agent CLI",
+      "level": "partial",
+      "what": "skills",
+      "captures": [
+        "key:skillPackages"
+      ]
+    },
+    {
+      "name": "Aider",
+      "category": "Agent CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Amp",
+      "category": "Agent CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Devin",
+      "category": "Agent CLI",
+      "level": "detect",
+      "what": "installed; account state only",
+      "captures": []
+    },
+    {
+      "name": "Qwen Code",
+      "category": "Agent CLI",
+      "level": "partial",
+      "what": "skills",
+      "captures": [
+        "key:skillPackages"
+      ]
+    },
+    {
+      "name": "Kiro CLI",
+      "category": "Agent CLI",
+      "level": "partial",
+      "what": "MCP server list, skills",
+      "captures": [
+        "files:configs/kiro/mcp.json",
+        "key:skillPackages"
+      ]
+    },
+    {
+      "name": "Grok CLI",
+      "category": "Agent CLI",
+      "level": "partial",
+      "what": "skills; config.toml is empty here",
+      "captures": [
+        "key:skillPackages"
+      ]
+    },
+    {
+      "name": "Grok Build",
+      "category": "Agent CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Factory Droid",
+      "category": "Agent CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Goose",
+      "category": "Agent CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Crush",
+      "category": "Agent CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Kimi CLI",
+      "category": "Agent CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Hermes Agent",
+      "category": "Agent CLI",
+      "level": "partial",
+      "what": "skills",
+      "captures": [
+        "key:skillPackages"
+      ]
+    },
+    {
+      "name": "ChatGPT desktop app",
+      "category": "AI desktop app",
+      "level": "full",
+      "what": "Codex inside it shares the Codex config, plugins and the account's remote plugin list",
+      "captures": [
+        "files:configs/codex/config.toml",
+        "list:codexPlugins.remote"
+      ]
+    },
+    {
+      "name": "Claude desktop app",
+      "category": "AI desktop app",
+      "level": "detect",
+      "what": "installed; no claude_desktop_config.json yet",
+      "captures": []
+    },
+    {
+      "name": "Perplexity",
+      "category": "AI desktop app",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Grok desktop app",
+      "category": "AI desktop app",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Muse",
+      "category": "AI desktop app",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Pickle",
+      "category": "AI desktop app",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Clicky",
+      "category": "AI desktop app",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "OpenCodex",
+      "category": "Proxy",
+      "level": "full",
+      "what": "config.json with known and disabled models, Codex provider config, npm pin",
+      "captures": [
+        "files:configs/opencodex/config.json",
+        "files:configs/codex/opencodex.config.toml",
+        "key:opencodex"
+      ]
+    },
+    {
+      "name": "CLIProxyAPI",
+      "category": "Proxy",
+      "level": "full",
+      "what": "config.yaml, auth tokens (secret), hidden service task, launcher",
+      "captures": [
+        "files:configs/cli-proxy-api/config.yaml",
+        "dirs:secrets/cli-proxy-api-auth",
+        "key:cliProxyApi"
+      ]
+    },
+    {
+      "name": "LiteLLM",
+      "category": "Proxy",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Ollama",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "not installed here; would save the `ollama list` model list, OLLAMA_* variables and Modelfiles",
+      "captures": []
+    },
+    {
+      "name": "LM Studio",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "not installed here; would save the `lms ls` model list and ~/.lmstudio settings",
+      "captures": []
+    },
+    {
+      "name": "llama.cpp",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "not installed here; model sources and server arguments",
+      "captures": []
+    },
+    {
+      "name": "Open WebUI",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "chat front end for local models; settings volume and connections",
+      "captures": []
+    },
+    {
+      "name": "vLLM",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "Linux or WSL server; model ids and launch arguments",
+      "captures": []
+    },
+    {
+      "name": "GPT4All",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Jan",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "LocalAI",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "MLX LM",
+      "category": "Local model runner",
+      "level": "planned",
+      "what": "Apple Silicon only",
+      "captures": []
+    },
+    {
+      "name": "GitHub Copilot for VS Code",
+      "category": "Editor agent extension",
+      "level": "planned",
+      "what": "not installed here; would ride the VS Code extension list",
+      "captures": []
+    },
+    {
+      "name": "Codex for VS Code",
+      "category": "Editor agent extension",
+      "level": "full",
+      "what": "in the VS Code extension list",
+      "captures": [
+        "list:vscodeExtensions"
+      ]
+    },
+    {
+      "name": "Claude Code for VS Code",
+      "category": "Editor agent extension",
+      "level": "full",
+      "what": "in the VS Code extension list",
+      "captures": [
+        "list:vscodeExtensions"
+      ]
+    },
+    {
+      "name": "Cline",
+      "category": "Editor agent extension",
+      "level": "planned",
+      "what": "not installed here; would ride the VS Code extension list",
+      "captures": []
+    },
+    {
+      "name": "Roo Code",
+      "category": "Editor agent extension",
+      "level": "planned",
+      "what": "not installed here; would ride the VS Code extension list",
+      "captures": []
+    },
+    {
+      "name": "Continue",
+      "category": "Editor agent extension",
+      "level": "planned",
+      "what": "not installed here; would ride the VS Code extension list",
+      "captures": []
+    },
+    {
+      "name": "Kilo Code",
+      "category": "Editor agent extension",
+      "level": "planned",
+      "what": "not installed here; would ride the VS Code extension list",
+      "captures": []
+    },
+    {
+      "name": "VS Code",
+      "category": "IDE",
+      "level": "full",
+      "what": "settings, keybindings, extension list",
+      "captures": [
+        "files:configs/ide/vscode/settings.json",
+        "files:configs/ide/vscode/keybindings.json",
+        "list:vscodeExtensions"
+      ]
+    },
+    {
+      "name": "Visual Studio",
+      "category": "IDE",
+      "level": "detect",
+      "what": "installed; workloads not saved yet",
+      "captures": []
+    },
+    {
+      "name": "IntelliJ IDEA",
+      "category": "IDE",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Cursor",
+      "category": "IDE",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "PyCharm",
+      "category": "IDE",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Android Studio",
+      "category": "IDE",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Xcode",
+      "category": "IDE",
+      "level": "planned",
+      "what": "macOS only",
+      "captures": []
+    },
+    {
+      "name": "Windsurf",
+      "category": "IDE",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Zed",
+      "category": "IDE",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Antigravity",
+      "category": "IDE",
+      "level": "detect",
+      "what": "installed; no user settings written yet",
+      "captures": []
+    },
+    {
+      "name": "Kiro",
+      "category": "IDE",
+      "level": "planned",
+      "what": "IDE not installed here; its CLI settings are saved above",
+      "captures": []
+    },
+    {
+      "name": "Trae",
+      "category": "IDE",
+      "level": "partial",
+      "what": "skills",
+      "captures": [
+        "key:skillPackages"
+      ]
+    },
+    {
+      "name": "Orca",
+      "category": "Agent workspace",
+      "level": "planned",
+      "what": "desktop app that runs several CLI agents side by side, one git worktree each; not installed here",
+      "captures": []
+    },
+    {
+      "name": "Conductor",
+      "category": "Agent workspace",
+      "level": "planned",
+      "what": "parallel agent workspace, macOS only; not installed here",
+      "captures": []
+    },
+    {
+      "name": "Notepad++",
+      "category": "Editor",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Vim",
+      "category": "Editor",
+      "level": "detect",
+      "what": "Git's bundled vim; no vimrc",
+      "captures": []
+    },
+    {
+      "name": "Notepad",
+      "category": "Editor",
+      "level": "detect",
+      "what": "Windows built-in; nothing to save",
+      "captures": []
+    },
+    {
+      "name": "Neovim",
+      "category": "Editor",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "nano",
+      "category": "Editor",
+      "level": "detect",
+      "what": "Git's bundled nano; no nanorc",
+      "captures": []
+    },
+    {
+      "name": "Sublime Text",
+      "category": "Editor",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Emacs",
+      "category": "Editor",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Helix",
+      "category": "Editor",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Windows Terminal",
+      "category": "Terminal",
+      "level": "full",
+      "what": "settings.json with profiles",
+      "captures": [
+        "files:configs/terminal/windows-terminal.json"
+      ]
+    },
+    {
+      "name": "iTerm2",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "macOS only",
+      "captures": []
+    },
+    {
+      "name": "macOS Terminal",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "macOS only",
+      "captures": []
+    },
+    {
+      "name": "tmux",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "macOS and Linux; .tmux.conf",
+      "captures": []
+    },
+    {
+      "name": "Warp",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Ghostty",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "WezTerm",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Alacritty",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Kitty",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Zellij",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "cmux",
+      "category": "Terminal",
+      "level": "planned",
+      "what": "terminal for parallel coding agents, macOS only",
+      "captures": []
+    },
+    {
+      "name": "PowerShell 7",
+      "category": "Shell and prompt",
+      "level": "full",
+      "what": "profile script",
+      "captures": [
+        "files:configs/shell/powershell-profile.ps1"
+      ]
+    },
+    {
+      "name": "Bash",
+      "category": "Shell and prompt",
+      "level": "planned",
+      "what": "Linux default shell, and macOS before Catalina (bash 3.2 still ships); .bashrc and .bash_profile; Git Bash here has none",
+      "captures": []
+    },
+    {
+      "name": "Zsh",
+      "category": "Shell and prompt",
+      "level": "planned",
+      "what": "macOS default shell since Catalina; .zshrc",
+      "captures": []
+    },
+    {
+      "name": "Oh My Zsh",
+      "category": "Shell and prompt",
+      "level": "planned",
+      "what": "macOS and Linux",
+      "captures": []
+    },
+    {
+      "name": "Starship",
+      "category": "Shell and prompt",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Oh My Posh",
+      "category": "Shell and prompt",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "fish",
+      "category": "Shell and prompt",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Nerd Fonts",
+      "category": "Shell and prompt",
+      "level": "planned",
+      "what": "terminal and editor fonts",
+      "captures": []
+    },
+    {
+      "name": "Node.js",
+      "category": "Runtime and package manager",
+      "level": "detect",
+      "what": "prerequisite checked by bootstrap",
+      "captures": []
+    },
+    {
+      "name": "npm",
+      "category": "Runtime and package manager",
+      "level": "full",
+      "what": "pinned global CLIs both ways, .npmrc (secret)",
+      "captures": [
+        "list:npmGlobals",
+        "files:secrets/npm/.npmrc"
+      ]
+    },
+    {
+      "name": "Python (Miniconda)",
+      "category": "Runtime and package manager",
+      "level": "detect",
+      "what": "installed; only the base environment and no .condarc here",
+      "captures": []
+    },
+    {
+      "name": "Homebrew",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "macOS; would save a Brewfile from brew bundle dump",
+      "captures": []
+    },
+    {
+      "name": ".NET SDK",
+      "category": "Runtime and package manager",
+      "level": "partial",
+      "what": "global tools (dotnet tool list -g); SDK versions come with Visual Studio",
+      "captures": [
+        "list:packageLists.dotnetTools"
+      ]
+    },
+    {
+      "name": "Go",
+      "category": "Runtime and package manager",
+      "level": "detect",
+      "what": "installed",
+      "captures": []
+    },
+    {
+      "name": "Rust (rustup)",
+      "category": "Runtime and package manager",
+      "level": "full",
+      "what": "installed toolchains, reinstalled on load",
+      "captures": [
+        "list:packageLists.rustupToolchains"
+      ]
+    },
+    {
+      "name": "pnpm",
+      "category": "Runtime and package manager",
+      "level": "detect",
+      "what": "installed; no global packages here",
+      "captures": []
+    },
+    {
+      "name": "Yarn",
+      "category": "Runtime and package manager",
+      "level": "detect",
+      "what": "installed; no global state",
+      "captures": []
+    },
+    {
+      "name": "winget",
+      "category": "Runtime and package manager",
+      "level": "detect",
+      "what": "installs several language servers",
+      "captures": []
+    },
+    {
+      "name": "Bun",
+      "category": "Runtime and package manager",
+      "level": "detect",
+      "what": "installed",
+      "captures": []
+    },
+    {
+      "name": "uv",
+      "category": "Runtime and package manager",
+      "level": "full",
+      "what": "installed tools (uv tool list), reinstalled on load",
+      "captures": [
+        "list:packageLists.uvTools"
+      ]
+    },
+    {
+      "name": "Chocolatey",
+      "category": "Runtime and package manager",
+      "level": "full",
+      "what": "installed packages, reinstalled on load; none beyond Chocolatey itself here",
+      "captures": [
+        "list:packageLists.chocoPackages"
+      ]
+    },
+    {
+      "name": "Scoop",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "nvm",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Poetry",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "pipx",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "pyenv",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Deno",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "fnm",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Volta",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "mise",
+      "category": "Runtime and package manager",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Git",
+      "category": "Tooling",
+      "level": "full",
+      "what": "identity, signing config and key (secret)",
+      "captures": [
+        "key:git"
+      ]
+    },
+    {
+      "name": "Docker Desktop",
+      "category": "Tooling",
+      "level": "detect",
+      "what": "installed; contexts and settings not saved yet",
+      "captures": []
+    },
+    {
+      "name": "GitHub CLI",
+      "category": "Tooling",
+      "level": "full",
+      "what": "config.yml with aliases and the extension list; login stays account state",
+      "captures": [
+        "files:configs/gh/config.yml",
+        "list:ghExtensions"
+      ]
+    },
+    {
+      "name": "SSH",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "no ~/.ssh/config here; keys would go under secrets",
+      "captures": []
+    },
+    {
+      "name": "WSL",
+      "category": "Tooling",
+      "level": "partial",
+      "what": ".wslconfig; host networking stays a manual step",
+      "captures": [
+        "files:configs/wsl/.wslconfig"
+      ]
+    },
+    {
+      "name": "kubectl",
+      "category": "Tooling",
+      "level": "detect",
+      "what": "installed; kubeconfig holds credentials, so it would go under secrets",
+      "captures": []
+    },
+    {
+      "name": "Terraform",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "ripgrep",
+      "category": "Tooling",
+      "level": "detect",
+      "what": "installed; no RIPGREP_CONFIG_PATH here",
+      "captures": []
+    },
+    {
+      "name": "fzf",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Podman",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "bat",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "lazygit",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "GnuPG",
+      "category": "Tooling",
+      "level": "full",
+      "what": "gpg-agent.conf",
+      "captures": [
+        "files:configs/gnupg/gpg-agent.conf"
+      ]
+    },
+    {
+      "name": "Tailscale",
+      "category": "Tooling",
+      "level": "detect",
+      "what": "installed; nothing saved",
+      "captures": []
+    },
+    {
+      "name": "zoxide",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "delta",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "git pager; lives in git config",
+      "captures": []
+    },
+    {
+      "name": "eza",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "k9s",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "direnv",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Atuin",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "shell history sync; history is private",
+      "captures": []
+    },
+    {
+      "name": "chezmoi",
+      "category": "Tooling",
+      "level": "planned",
+      "what": "dotfile manager; an alternative to this repository, not a dependency",
+      "captures": []
+    },
+    {
+      "name": "omo (LazyCodex)",
+      "category": "Tooling",
+      "level": "full",
+      "what": "omo.jsonc, pinned marketplace ref, hourly shim repair",
+      "captures": [
+        "files:configs/omo/omo.jsonc",
+        "key:codexPlugins.omoShimRepair"
+      ]
+    },
+    {
+      "name": "AWS CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Google Cloud CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Azure CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Vercel CLI",
+      "category": "Cloud CLI",
+      "level": "partial",
+      "what": "pinned version; login is account state",
+      "captures": [
+        "list:npmGlobals"
+      ]
+    },
+    {
+      "name": "Firebase CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Supabase CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "Codex Supabase plugin is installed; the CLI is not",
+      "captures": []
+    },
+    {
+      "name": "Cloudflare Wrangler",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Netlify CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Fly CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Railway CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Stripe CLI",
+      "category": "Cloud CLI",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "1Password CLI",
+      "category": "Secret manager",
+      "level": "planned",
+      "what": "would record references, never vault contents",
+      "captures": []
+    },
+    {
+      "name": "Bitwarden CLI",
+      "category": "Secret manager",
+      "level": "planned",
+      "what": "would record server and account settings, never vault contents",
+      "captures": []
+    },
+    {
+      "name": "Postman",
+      "category": "API and database client",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "DBeaver",
+      "category": "API and database client",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Bruno",
+      "category": "API and database client",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Insomnia",
+      "category": "API and database client",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "HTTPie",
+      "category": "API and database client",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Beekeeper Studio",
+      "category": "API and database client",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "TablePlus",
+      "category": "API and database client",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Chrome",
+      "category": "Browser",
+      "level": "detect",
+      "what": "working browser; extensions not saved yet",
+      "captures": []
+    },
+    {
+      "name": "Safari",
+      "category": "Browser",
+      "level": "planned",
+      "what": "macOS only",
+      "captures": []
+    },
+    {
+      "name": "Edge",
+      "category": "Browser",
+      "level": "detect",
+      "what": "Windows default browser; not used for work",
+      "captures": []
+    },
+    {
+      "name": "Firefox",
+      "category": "Browser",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Brave",
+      "category": "Browser",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Arc",
+      "category": "Browser",
+      "level": "detect",
+      "what": "installed; nothing saved",
+      "captures": []
+    },
+    {
+      "name": "Dia",
+      "category": "Browser",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Comet",
+      "category": "Browser",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Zen",
+      "category": "Browser",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Aside",
+      "category": "Browser",
+      "level": "detect",
+      "what": "installed; memory and accounts are account state",
+      "captures": []
+    },
+    {
+      "name": "Slack",
+      "category": "Collaboration",
+      "level": "partial",
+      "what": "Codex Slack plugin and MCP server",
+      "captures": [
+        "files:configs/codex/config.toml"
+      ]
+    },
+    {
+      "name": "Notion",
+      "category": "Collaboration",
+      "level": "partial",
+      "what": "Codex Notion plugin",
+      "captures": [
+        "list:codexPlugins.remote"
+      ]
+    },
+    {
+      "name": "Discord",
+      "category": "Collaboration",
+      "level": "detect",
+      "what": "installed; nothing saved",
+      "captures": []
+    },
+    {
+      "name": "Linear",
+      "category": "Collaboration",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Obsidian",
+      "category": "Collaboration",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "PowerToys",
+      "category": "Desktop utility",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Raycast",
+      "category": "Desktop utility",
+      "level": "planned",
+      "what": "macOS launcher",
+      "captures": []
+    },
+    {
+      "name": "Wispr Flow",
+      "category": "Desktop utility",
+      "level": "planned",
+      "what": "voice dictation into agents",
+      "captures": []
+    },
+    {
+      "name": "Superwhisper",
+      "category": "Desktop utility",
+      "level": "planned",
+      "what": "voice dictation, macOS",
+      "captures": []
+    },
+    {
+      "name": "Mouse Wheel Accelerator",
+      "category": "Desktop utility",
+      "level": "detect",
+      "what": "installed; settings not saved yet",
+      "captures": []
+    },
+    {
+      "name": "OBS Studio",
+      "category": "Desktop utility",
+      "level": "planned",
+      "what": "profiles and scenes; stream keys are secret",
+      "captures": []
+    },
+    {
+      "name": "Figma",
+      "category": "Creative tool",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Adobe Photoshop",
+      "category": "Creative tool",
+      "level": "detect",
+      "what": "installed; settings not saved yet",
+      "captures": []
+    },
+    {
+      "name": "Adobe Illustrator",
+      "category": "Creative tool",
+      "level": "detect",
+      "what": "installed; settings not saved yet",
+      "captures": []
+    },
+    {
+      "name": "Blender",
+      "category": "Creative tool",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Pencil",
+      "category": "Creative tool",
+      "level": "partial",
+      "what": "MCP server in the Codex config and VS Code extension",
+      "captures": [
+        "files:configs/codex/config.toml",
+        "list:vscodeExtensions"
+      ]
+    },
+    {
+      "name": "Unity",
+      "category": "Game engine",
+      "level": "detect",
+      "what": "Unity Editor and Unity Hub installed; editor preferences not saved yet",
+      "captures": []
+    },
+    {
+      "name": "Unreal Engine",
+      "category": "Game engine",
+      "level": "detect",
+      "what": "installed through the Epic Games Launcher; settings not saved yet",
+      "captures": []
+    },
+    {
+      "name": "Godot",
+      "category": "Game engine",
+      "level": "detect",
+      "what": "user data present; editor settings not saved yet",
+      "captures": []
+    },
+    {
+      "name": "GameMaker",
+      "category": "Game engine",
+      "level": "detect",
+      "what": "installed; preferences not saved yet",
+      "captures": []
+    },
+    {
+      "name": "Roblox Studio",
+      "category": "Game engine",
+      "level": "planned",
+      "what": "not installed here",
+      "captures": []
+    },
+    {
+      "name": "Cocos Creator",
+      "category": "Game engine",
+      "level": "detect",
+      "what": "Cocos Dashboard installed",
+      "captures": []
+    }
+  ]
+}

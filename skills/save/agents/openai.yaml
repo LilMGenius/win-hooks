@@ -1,0 +1,4 @@
+interface:
+  display_name: "Save"
+  short_description: "Save environment changes to the VibeGhost repository"
+  default_prompt: "Use $save to save my environment changes to VibeGhost."

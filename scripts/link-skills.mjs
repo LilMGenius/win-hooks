@@ -1,0 +1,184 @@
+#!/usr/bin/env node
+// Node's link/stat primitives own identity and linking; no content-based claim of identity.
+// https://nodejs.org/api/fs.html#fspromiseslinkexistingpath-newpath
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { parseArgs } from 'node:util';
+
+const { values } = parseArgs({ options: {
+  source: { type: 'string', multiple: true }, target: { type: 'string', multiple: true },
+  apply: { type: 'boolean', default: false }, 'link-mode': { type: 'string', default: 'hardlink' },
+  prune: { type: 'boolean', default: false },
+} });
+if (!values.source?.length) throw new Error('Use --source <repository skill directory>... [--target <agent skills root>] [--link-mode junction|hardlink] [--prune] [--apply]');
+if (!['junction', 'hardlink'].includes(values['link-mode'])) throw new Error('--link-mode accepts junction or hardlink');
+const junctionMode = values['link-mode'] === 'junction';
+if (values.prune && !junctionMode) throw new Error('--prune removes dangling directory links and needs --link-mode junction');
+const targets = (values.target ?? [path.join(os.homedir(), '.agents/skills'), path.join(os.homedir(), '.claude/skills')]).map(p => path.resolve(p));
+const operations = [];
+const conflicts = [];
+async function lstat(p) { try { return await fs.lstat(p, { bigint: true }); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
+async function exists(p) { try { await fs.stat(p); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } }
+async function files(p, repo, tracked) {
+  const result = [];
+  for (const item of await fs.readdir(p, { withFileTypes: true })) {
+    const file = path.join(p, item.name);
+    if (item.isSymbolicLink()) throw new Error(`Source contains a symlink: ${file}`);
+    if (item.isDirectory()) result.push(...await files(file, repo, tracked));
+    else if (item.isFile() && tracked.has(path.relative(repo, file).split(path.sep).join('/'))) result.push(file);
+  }
+  return result;
+}
+// A source is a skill, a folder of skills, or a tree of grouped folders (paperthin keeps
+// skills/<group>/<skill>); every folder holding a SKILL.md is a skill and is not descended into.
+async function findSkills(dir) {
+  if (await lstat(path.join(dir, 'SKILL.md'))) return [dir];
+  const found = [];
+  for (const item of await fs.readdir(dir, { withFileTypes: true })) {
+    if (item.isDirectory() && !item.name.startsWith('.') && item.name !== 'node_modules') found.push(...await findSkills(path.join(dir, item.name)));
+  }
+  return found;
+}
+const sources = await Promise.all(values.source.map(s => fs.realpath(path.resolve(s))));
+const skills = [];
+for (const source of sources) {
+  const git = args => execFileSync('git', args, { cwd: source, encoding: 'utf8', windowsHide: true }).trim();
+  const repo = await fs.realpath(git(['rev-parse', '--show-toplevel']));
+  const tracked = new Set(git(['ls-files', '-z', '--full-name']).split('\0'));
+  const found = await findSkills(source);
+  if (!found.length) throw new Error(`No skill found: ${source}`);
+  for (const skill of found) skills.push({ skill, source, repo, tracked });
+}
+const names = new Map();
+for (const { skill } of skills) {
+  const name = path.basename(skill);
+  if (names.has(name)) throw new Error(`Two sources ship the skill ${name}: ${names.get(name)} and ${skill}`);
+  names.set(name, skill);
+}
+for (const { skill, source, repo, tracked } of skills) {
+  const members = await files(skill, repo, tracked);
+  // A directory link serves the folder whatever its git state, so a skill being written is
+  // live in every host before its first commit; a hardlinked copy only carries tracked files.
+  if (!junctionMode && !members.includes(path.join(skill, 'SKILL.md'))) throw new Error(`SKILL.md must be tracked: ${skill}`);
+  for (const target of targets) {
+    const directory = path.join(target, path.basename(skill));
+    if (directory === skill || source.startsWith(directory + path.sep)) throw new Error('Destination overlaps source');
+    const dirInfo = await lstat(directory);
+    // One link at the directory carries every later change to the source: a checkout that
+    // replaces file inodes, a file the source adds, and a file it deletes all arrive without
+    // a rerun, which per-file hardlinks cannot do. The cost is that the source checkout must
+    // stay where it is, so this mode is chosen rather than assumed.
+    if (junctionMode) {
+      if (dirInfo?.isSymbolicLink()) {
+        if (await exists(directory)) {
+          if (await fs.realpath(directory) === skill) continue;
+          // A link into another checkout is that checkout's install, never displaced from here.
+          conflicts.push(`Directory points elsewhere: ${directory} -> ${await fs.realpath(directory)}`);
+          continue;
+        }
+        operations.push({ kind: 'relink', directory, skill });
+        continue;
+      }
+      let differs = 0;
+      if (dirInfo) for (const file of members) {
+        const installed = path.join(directory, path.relative(skill, file));
+        const present = await lstat(installed);
+        if (!present || present.isSymbolicLink() || !(await fs.readFile(file)).equals(await fs.readFile(installed))) differs++;
+      }
+      operations.push({ kind: 'junction', directory, skill, existing: Boolean(dirInfo), differs });
+      continue;
+    }
+    if (dirInfo?.isSymbolicLink()) {
+      const resolved = await fs.realpath(directory);
+      if (resolved === skill || targets.some(root => path.join(root, path.basename(skill)) === resolved)) {
+        // Preserve the previous directory link as a recoverable sibling before materializing file links.
+        operations.push({ kind: 'directory', directory });
+      } else { conflicts.push(`Directory points elsewhere: ${directory}`); continue; }
+    }
+    for (const file of members) {
+      const destination = path.join(directory, path.relative(skill, file));
+      let parent = path.dirname(destination);
+      while (parent !== directory) {
+        if ((await lstat(parent))?.isSymbolicLink()) throw new Error(`Nested destination link requires review: ${parent}`);
+        parent = path.dirname(parent);
+      }
+      const a = await fs.stat(file, { bigint: true });
+      const b = await lstat(destination);
+      if (b && !b.isSymbolicLink() && a.dev === b.dev && a.ino === b.ino && !dirInfo?.isSymbolicLink()) continue;
+      if (b && !(await fs.readFile(file)).equals(await fs.readFile(destination))) { conflicts.push(`Content conflict: ${destination}`); continue; }
+      operations.push({ kind: 'file', file, destination });
+    }
+  }
+}
+// A skill a source deleted or renamed leaves its link dangling in every target; --prune removes
+// such a link when it named a source or another target root, and nothing that resolves.
+if (values.prune) {
+  const within = (p, roots) => roots.some(root => p === root || p.toLowerCase().startsWith(root.toLowerCase() + path.sep));
+  for (const target of targets) {
+    let entries = [];
+    try { entries = await fs.readdir(target, { withFileTypes: true }); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    for (const item of entries) {
+      const directory = path.join(target, item.name);
+      if (names.has(item.name) || !(await lstat(directory))?.isSymbolicLink() || await exists(directory)) continue;
+      const pointed = path.resolve(target, (await fs.readlink(directory)).replace(/^\\\\\?\\/, ''));
+      if (within(pointed, [...sources, ...targets])) operations.push({ kind: 'prune', directory, pointed });
+    }
+  }
+}
+if (conflicts.length) throw new Error(conflicts.join('\n'));
+console.log(`${skills.length} skills; ${operations.length} repairs; link=${values['link-mode']}; mode=${values.apply ? 'apply' : 'audit'}`);
+if (values.apply) {
+  for (const op of operations) {
+    if (op.kind === 'prune' || op.kind === 'relink') {
+      // Removes the link entry alone; its target is already gone.
+      await fs.rm(op.directory, { recursive: false, force: false }).catch(async e => { if (e.code === 'EISDIR' || e.code === 'EPERM' || e.code === 'ERR_FS_EISDIR') await fs.rmdir(op.directory); else throw e; });
+      console.log(op.kind === 'prune' ? `Removed dangling link: ${op.directory} -> ${op.pointed}` : `Relinked dangling link: ${op.directory}`);
+      if (op.kind === 'prune') continue;
+      await fs.symlink(op.skill, op.directory, 'junction');
+      if (await fs.realpath(op.directory) !== op.skill) throw new Error(`Identity check failed: ${op.directory}`);
+      continue;
+    }
+    if (op.kind === 'junction') {
+      if (op.existing) {
+        // The installed directory is preserved whole rather than compared away: a junction
+        // displaces content it did not write, and differing bytes stay readable for review.
+        const backupRoot = path.join(path.dirname(path.dirname(op.directory)), 'skill-link-backups.local');
+        await fs.mkdir(backupRoot, { recursive: true });
+        const backup = path.join(backupRoot, path.basename(op.directory) + '-' + Date.now());
+        await fs.rename(op.directory, backup);
+        console.log(`Previous install preserved: ${backup}${op.differs ? ' (' + op.differs + ' files differed)' : ''}`);
+      }
+      await fs.mkdir(path.dirname(op.directory), { recursive: true });
+      await fs.symlink(op.skill, op.directory, 'junction');
+      if (await fs.realpath(op.directory) !== op.skill) throw new Error(`Identity check failed: ${op.directory}`);
+      continue;
+    }
+    if (op.kind === 'directory') {
+      const backupRoot = path.join(path.dirname(path.dirname(op.directory)), 'skill-link-backups.local');
+      await fs.mkdir(backupRoot, { recursive: true });
+      const backup = path.join(backupRoot, path.basename(op.directory) + '-' + Date.now());
+      await fs.rename(op.directory, backup);
+      console.log(`Previous directory link preserved: ${backup}`);
+      await fs.mkdir(op.directory, { recursive: true });
+      continue;
+    }
+    await fs.mkdir(path.dirname(op.destination), { recursive: true });
+    // Create first: unsupported filesystems or cross-device links fail without touching the destination.
+    const temporary = op.destination + '.link.local-' + process.pid;
+    await fs.link(op.file, temporary);
+    try {
+      const previous = await lstat(op.destination);
+      if (previous && !(await fs.readFile(op.file)).equals(await fs.readFile(op.destination))) throw new Error(`Destination changed during reconciliation: ${op.destination}`);
+      if (previous) await fs.unlink(op.destination); // Preflight proved identical bytes; source stays intact.
+      await fs.rename(temporary, op.destination);
+    } catch (e) { await fs.unlink(temporary).catch(() => {}); throw e; }
+    const a = await fs.stat(op.file, { bigint: true });
+    const b = await fs.stat(op.destination, { bigint: true });
+    if (a.dev !== b.dev || a.ino !== b.ino) throw new Error(`Identity check failed: ${op.destination}`);
+  }
+  console.log(junctionMode
+    ? 'PASS: every target resolves to the source directory; no rerun is needed after checkout or file replacement'
+    : 'PASS: all repaired files share source device and inode; rerun after checkout or atomic file replacement');
+} else for (const op of operations) console.log(op.destination ?? op.directory);

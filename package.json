@@ -1,0 +1,14 @@
+{
+  "name": "show-me-the-env",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Save and restore your whole agent and coding environment as one versioned .agenv repository.",
+  "type": "module",
+  "keywords": ["agent-skills", "codex", "claude-code", "environment-restore", "dotfiles"],
+  "author": "LilMGenius (https://github.com/LilMGenius)",
+  "license": "MIT",
+  "homepage": "https://github.com/LilMGenius/show-me-the-env#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/LilMGenius/show-me-the-env.git" },
+  "bugs": { "url": "https://github.com/LilMGenius/show-me-the-env/issues" },
+  "engines": { "node": ">=22" }
+}

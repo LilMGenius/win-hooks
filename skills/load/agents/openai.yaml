@@ -1,0 +1,4 @@
+interface:
+  display_name: "Load"
+  short_description: "Restore a VibeGhost environment from its repository"
+  default_prompt: "Use $load to restore my VibeGhost environment here."

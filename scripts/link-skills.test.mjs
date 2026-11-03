@@ -1,0 +1,112 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+test('copied files fail identity, repair shares source inode, repeat is empty, replacement is repaired', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-link-test-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const source = path.join(repo, 'skills/example');
+    const target = path.join(root, 'runtime');
+    await fs.mkdir(source, { recursive: true });
+    await fs.mkdir(path.join(target, 'example'), { recursive: true });
+    const original = path.join(source, 'SKILL.md');
+    const installed = path.join(target, 'example/SKILL.md');
+    await fs.writeFile(original, 'skill content');
+    await fs.copyFile(original, installed);
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    execFileSync('git', ['-C', repo, 'add', 'skills'], { windowsHide: true });
+    const run = (...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', source, '--target', target, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    assert.match(run(), /1 repairs/);
+    run('--apply');
+    assert.equal((await fs.stat(original, { bigint: true })).ino, (await fs.stat(installed, { bigint: true })).ino);
+    assert.match(run(), /0 repairs/);
+    await fs.unlink(original);
+    await fs.writeFile(original, 'skill content');
+    assert.match(run(), /1 repairs/);
+    run('--apply');
+    await fs.unlink(installed);
+    await fs.writeFile(installed, 'unreviewed changes');
+    assert.throws(() => run('--apply'), /Content conflict/);
+    assert.equal(await fs.readFile(installed, 'utf8'), 'unreviewed changes');
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('a junction preserves the displaced install and survives inode replacement and a new file without a rerun', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-junction-test-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const source = path.join(repo, 'skills/example');
+    const target = path.join(root, 'runtime');
+    await fs.mkdir(source, { recursive: true });
+    await fs.mkdir(path.join(target, 'example'), { recursive: true });
+    const original = path.join(source, 'SKILL.md');
+    await fs.writeFile(original, 'skill content');
+    await fs.writeFile(path.join(target, 'example/SKILL.md'), 'drifted content');
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    execFileSync('git', ['-C', repo, 'add', 'skills'], { windowsHide: true });
+    const run = (...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', source, '--target', target, '--link-mode', 'junction', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    assert.match(run(), /1 repairs; link=junction/);
+    assert.match(run('--apply'), /1 files differed/);
+    const backups = path.join(root, 'skill-link-backups.local');
+    const preserved = (await fs.readdir(backups))[0];
+    assert.equal(await fs.readFile(path.join(backups, preserved, 'SKILL.md'), 'utf8'), 'drifted content');
+    assert.equal(await fs.realpath(path.join(target, 'example')), await fs.realpath(source));
+    assert.match(run(), /0 repairs/);
+    // The property hardlinks lack: a replaced inode and a file the source gained both arrive through the link.
+    await fs.unlink(original);
+    await fs.writeFile(original, 'rewritten by checkout');
+    await fs.writeFile(path.join(source, 'references.md'), 'added later');
+    execFileSync('git', ['-C', repo, 'add', 'skills'], { windowsHide: true });
+    assert.match(run(), /0 repairs/);
+    assert.equal(await fs.readFile(path.join(target, 'example/SKILL.md'), 'utf8'), 'rewritten by checkout');
+    assert.equal(await fs.readFile(path.join(target, 'example/references.md'), 'utf8'), 'added later');
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('a grouped tree links every skill, an uncommitted one included, and --prune drops the link of a deleted skill', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-tree-test-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const skills = path.join(repo, 'skills');
+    const target = path.join(root, 'runtime');
+    const chained = path.join(root, 'chained');
+    for (const s of ['depth/kept', 'depth/retired']) { await fs.mkdir(path.join(skills, s), { recursive: true }); await fs.writeFile(path.join(skills, s, 'SKILL.md'), s); }
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    execFileSync('git', ['-C', repo, 'add', 'skills'], { windowsHide: true });
+    await fs.mkdir(path.join(skills, 'coil/drafted'), { recursive: true });
+    await fs.writeFile(path.join(skills, 'coil/drafted/SKILL.md'), 'not committed yet');
+    const run = (...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', skills, '--target', target, '--target', chained, '--link-mode', 'junction', '--prune', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    assert.match(run('--apply'), /3 skills; 6 repairs/);
+    assert.equal(await fs.readFile(path.join(target, 'drafted/SKILL.md'), 'utf8'), 'not committed yet');
+    await fs.rm(path.join(skills, 'depth/retired'), { recursive: true });
+    assert.match(run('--apply'), /Removed dangling link: .*retired/);
+    await assert.rejects(fs.lstat(path.join(target, 'retired')));
+    await assert.rejects(fs.lstat(path.join(chained, 'retired')));
+    assert.equal(await fs.readFile(path.join(target, 'kept/SKILL.md'), 'utf8'), 'depth/kept');
+    assert.match(run(), /0 repairs/);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('a link into another checkout is a conflict, never displaced', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-owner-test-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const other = path.join(root, 'other/same');
+    const target = path.join(root, 'runtime');
+    await fs.mkdir(path.join(repo, 'skills/same'), { recursive: true });
+    await fs.writeFile(path.join(repo, 'skills/same/SKILL.md'), 'mine');
+    await fs.mkdir(other, { recursive: true });
+    await fs.mkdir(target, { recursive: true });
+    await fs.symlink(other, path.join(target, 'same'), 'junction');
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    const run = (...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', path.join(repo, 'skills'), '--target', target, '--link-mode', 'junction', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    assert.throws(() => run('--apply'), /points elsewhere/);
+    assert.equal(await fs.realpath(path.join(target, 'same')), await fs.realpath(other));
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
