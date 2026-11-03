@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.51.4",
+      "tag": "v0.51.4",
+      "at": "2026-11-04T08:27:14+09:00",
+      "through": "70f90fb225797a1c79a925f10d24bfc18ded87d5",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lazycodex",
+          "subject": "a clean Windows load could not clone the marketplace",
+          "breaking": false,
+          "sha": "70f90fb225797a1c79a925f10d24bfc18ded87d5"
+        }
+      ]
+    },
+    {
       "version": "0.51.3",
       "tag": "v0.51.3",
       "at": "2026-11-04T08:20:33+09:00",
