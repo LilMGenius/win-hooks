@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.41.2",
+      "tag": "v0.41.2",
+      "at": "2026-11-04T04:20:38+09:00",
+      "through": "a133a65478cc79c525793de10f4ff09a187a5376",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "an update proved itself by a payload that need not change",
+          "breaking": false,
+          "sha": "a133a65478cc79c525793de10f4ff09a187a5376"
+        }
+      ]
+    },
+    {
       "version": "0.41.1",
       "tag": "v0.41.1",
       "at": "2026-11-04T04:06:13+09:00",
