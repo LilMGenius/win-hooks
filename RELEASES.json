@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.45.0",
+      "tag": "v0.45.0",
+      "at": "2026-11-04T06:59:59+09:00",
+      "through": "7ccc5f9249ad1471b6ec9a7e13ad509e7d911376",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "aside",
+          "subject": "the Aside CLI and its settings had no adapter",
+          "breaking": false,
+          "sha": "7ccc5f9249ad1471b6ec9a7e13ad509e7d911376"
+        }
+      ]
+    },
+    {
       "version": "0.44.1",
       "tag": "v0.44.1",
       "at": "2026-11-04T06:49:46+09:00",
