@@ -64,7 +64,13 @@ async function personalSplit(ctx, repo) {
 }
 
 async function visibility(ctx) {
-  const v = await ctx.run("gh", ["repo", "view", "LilMGenius/show-me-the-env", "--json", "visibility", "-q", ".visibility"], { inheritHome: true, timeoutMs: 30_000, expectExit: "any" })
+  // A read, so a transient upstream failure is retried at most twice; measured 2026-11-03, one
+  // macOS runner got a GitHub GraphQL 504 that the next run did not.
+  let v
+  for (let attempt = 0; attempt < 3; attempt++) {
+    v = await ctx.run("gh", ["repo", "view", "LilMGenius/show-me-the-env", "--json", "visibility", "-q", ".visibility"], { inheritHome: true, timeoutMs: 30_000, expectExit: "any" })
+    if (v.record.exit === 0 || v.record.error) break
+  }
   if (v.record.exit !== 0 || v.record.error) {
     ctx.inconclusive("gh could not read the repository visibility (exit " + v.record.exit + (v.record.error ? ", " + v.record.error : "") + ")")
     return
