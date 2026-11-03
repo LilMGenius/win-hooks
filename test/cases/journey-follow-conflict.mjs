@@ -8,7 +8,7 @@
 // happy and failure run on this host in a temp home; failure leaves the setting as adopted, so the
 // update applies and every conflict check must break. live runs the happy steps on a clean guest.
 import { createHash } from "node:crypto"
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { ROOT } from "../helpers/harness.mjs"
 import { finish, onGuest, stateRoot } from "../helpers/journey.mjs"
@@ -21,10 +21,17 @@ const NODE_VERSION = "v26.13.0"
 const FIXTURES = path.join(ROOT, "test", "helpers", "journey-follow")
 const json = (t) => { try { return JSON.parse(t) } catch { return null } }
 
-// The package source plus the fixture adapter and the publisher, as one folder.
-function stage(ctx) {
+// The package source of the committed HEAD (never the shared working tree, which may hold another
+// member's unfinished edits), its installed dependencies, the fixture adapter and the publisher.
+async function stage(ctx) {
   const app = path.join(ctx.tmp("stage"), "app")
-  for (const part of ["bin", "src", "schemas", "adapters", "node_modules", "package.json"]) cpSync(path.join(ROOT, part), path.join(app, part), { recursive: true })
+  mkdirSync(app, { recursive: true })
+  const tar = path.join(ctx.tmp("archive"), "head.tar")
+  const head = (await ctx.run("git", ["-C", ROOT, "rev-parse", "HEAD"])).stdout.toString().trim()
+  await ctx.run("git", ["-C", ROOT, "archive", "--format=tar", "-o", tar, head, "bin", "src", "schemas", "adapters", "package.json"])
+  await ctx.run(process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar", ["-xf", tar, "-C", app])
+  cpSync(path.join(ROOT, "node_modules"), path.join(app, "node_modules"), { recursive: true })
+  ctx.check("staged-committed-source", existsSync(path.join(app, "bin", "agenv.mjs")), { commit: head })
   mkdirSync(path.join(app, "adapters", "settingtool"), { recursive: true })
   cpSync(path.join(FIXTURES, "adapter.mjs"), path.join(app, "adapters", "settingtool", "adapter.mjs"))
   cpSync(path.join(FIXTURES, "publish.mjs"), path.join(app, "publish.mjs"))
@@ -55,8 +62,8 @@ async function journey(ctx, s, { editByHand }) {
   ctx.check("adoption-stays-on-approved-revision", Boolean(rev1?.digest) && rev1.digest !== rev2?.digest && adoption?.revision?.digest === rev1.digest, { approved: rev1?.digest, offered: rev2?.digest, recorded: adoption?.revision?.digest })
 }
 
-function hostSurface(ctx) {
-  const app = stage(ctx)
+async function hostSurface(ctx) {
+  const app = await stage(ctx)
   const catalog = ctx.tmp("catalog")
   const env = ctx.env({ AGENV_CATALOG_ROOT: catalog })
   const state = process.platform === "win32" ? path.join(ctx.home, "AppData", "Local", "show-me-the-env") : path.join(ctx.home, ".local", "state", "show-me-the-env")
@@ -67,18 +74,18 @@ function hostSurface(ctx) {
 }
 
 export async function happy(ctx) {
-  await journey(ctx, hostSurface(ctx), { editByHand: true })
+  await journey(ctx, await hostSurface(ctx), { editByHand: true })
 }
 
 export async function failure(ctx) {
   ctx.expectFail(["adoption-stays-on-approved-revision", "follow-conflict-exits-4", "user-data-unmodified"])
-  await journey(ctx, hostSurface(ctx), { editByHand: false })
+  await journey(ctx, await hostSurface(ctx), { editByHand: false })
 }
 
 export async function live(ctx, target) {
   const g = await onGuest(ctx, target)
   if (!g) return
-  const app = stage(ctx)
+  const app = await stage(ctx)
   const plat = g.win ? "win-x64" : "linux-x64"
   const downloads = process.env.AGENV_NODE_DOWNLOADS
   if (!downloads) return ctx.inconclusive("AGENV_NODE_DOWNLOADS names no folder holding the pinned Node archives and SHASUMS256.txt")
