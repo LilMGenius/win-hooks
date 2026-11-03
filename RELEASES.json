@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.41.5",
+      "tag": "v0.41.5",
+      "at": "2026-11-04T04:30:31+09:00",
+      "through": "7fb08720c0d099d92330834431e4c7d855735459",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "version-only profiles could not install three adapters",
+          "breaking": false,
+          "sha": "7fb08720c0d099d92330834431e4c7d855735459"
+        }
+      ]
+    },
+    {
       "version": "0.41.4",
       "tag": "v0.41.4",
       "at": "2026-11-04T04:28:58+09:00",
