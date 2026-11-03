@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.51.5",
+      "tag": "v0.51.5",
+      "at": "2026-11-04T08:29:57+09:00",
+      "through": "3c2c6df2f6a342b9b3c2a6a5f626ae2e23ecae12",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "Windows app detection failed where no PowerShell exists",
+          "breaking": false,
+          "sha": "3c2c6df2f6a342b9b3c2a6a5f626ae2e23ecae12"
+        }
+      ]
+    },
+    {
       "version": "0.51.4",
       "tag": "v0.51.4",
       "at": "2026-11-04T08:27:14+09:00",
