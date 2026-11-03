@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "$comment": "Cells for lazycodex: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "cells": [
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "experimental",
+      "reason": "same commands under a real Codex CLI 0.166.0 in a disposable CODEX_HOME on a Windows host (tier F)",
+      "evidence": "task-27/happy.json tier F"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "LazyCodex settings live in Codex config.toml and its own config, which load restores as profile files",
+      "source": "https://lazycodex.ai/docs"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "update",
+      "status": "experimental",
+      "reason": "v5.1.58 to v5.1.59 on a Windows host (tier F)",
+      "evidence": "task-27/happy.json tier F"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "repair",
+      "status": "experimental",
+      "reason": "a helper shim naming a removed version was repointed to the cached one; none left is named (tier F)",
+      "evidence": "task-27/failure.json tier F"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "LazyCodex uses the sign-in of the Codex it augments, which the codex adapter reports",
+      "source": "https://lazycodex.ai/docs"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "LazyCodex runs inside Codex sessions and ships no background service",
+      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "uninstall",
+      "status": "experimental",
+      "reason": "plugin and marketplace removed, Codex kept (tier F)",
+      "evidence": "task-27/happy.json tier F"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "LazyCodex settings live in Codex config.toml and its own config, which load restores as profile files",
+      "source": "https://lazycodex.ai/docs"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "LazyCodex uses the sign-in of the Codex it augments, which the codex adapter reports",
+      "source": "https://lazycodex.ai/docs"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "LazyCodex runs inside Codex sessions and ships no background service",
+      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "verified",
+      "reason": "pinned sisyphuslabs marketplace and cached omo version read from CODEX_HOME in a clean guest",
+      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "codex plugin marketplace add --ref v5.1.58 and codex plugin add omo@sisyphuslabs under a real Codex CLI 0.166.0; a marketplace refresh kept the pin",
+      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "LazyCodex settings live in Codex config.toml and its own config, which load restores as profile files",
+      "source": "https://lazycodex.ai/docs"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "update",
+      "status": "verified",
+      "reason": "re-added the marketplace at v5.1.59 and installed that version; Codex itself unchanged",
+      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "LazyCodex uses the sign-in of the Codex it augments, which the codex adapter reports",
+      "source": "https://lazycodex.ai/docs"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "LazyCodex runs inside Codex sessions and ships no background service",
+      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "lazycodex",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "uninstall",
+      "status": "verified",
+      "reason": "plugin and marketplace removed; codex --version unchanged",
+      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+    }
+  ]
+}
