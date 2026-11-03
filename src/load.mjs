@@ -56,7 +56,7 @@ function wanted({ dataRoot, profile, home, platform, includeSecrets }) {
 
 // toolPlan is what planTools (src/lifecycle.mjs) found the profile's tools need; without it a
 // tool the inventory does not find becomes a plain install action for its adapter.
-export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, toolPlan = null, support, profileRevision = null }) {
+export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, toolPlan = null, support, profileRevision = null, overrides = [] }) {
   const os = { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform];
   const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
   const files = new Map();
@@ -88,7 +88,7 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
       if (inventory && !found.has(tool.id)) desired.push({ id: 'tool:' + tool.id, adapterId: tool.id, operation: 'install', inputs: { version: tool.version }, writes: ['package:' + tool.id], permissions: ['network'] });
     }
   }
-  const compiled = compilePlan({ profileRevision, platform: { os, arch: arch === 'arm64' ? 'arm64' : 'x64' }, desired, observed, support, approvedPermissions: ['write-home'], home });
+  const compiled = compilePlan({ profileRevision, platform: { os, arch: arch === 'arm64' ? 'arm64' : 'x64' }, desired, observed, support, approvedPermissions: ['write-home'], overrides, home });
   return { ...compiled, files };
 }
 

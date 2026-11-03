@@ -120,3 +120,19 @@ test('a load approved with another digest exits 3 and leaves no state root behin
   assert.equal(digestTree(home), before);
 });
 
+
+test('catalog lists the founder profile, and adopt and follow change nothing without approval', async (t) => {
+  const { home, cli } = world(t);
+  const listed = await cli('catalog', '--json');
+  assert.equal(listed.exit, 0);
+  assert.equal(listed.json.entries[0].id, 'lilmgenius-agent-setup');
+  const proposed = await cli('adopt', '--profile', 'lilmgenius-agent-setup', '--json');
+  assert.equal(proposed.exit, 3);
+  assert.match(proposed.json.plan.digest, /^[0-9a-f]{64}$/);
+  const refused = await cli('adopt', '--profile', 'lilmgenius-agent-setup', '--approve', '0'.repeat(64), '--json');
+  assert.equal(refused.exit, 3);
+  assert.equal(existsSync(path.join(home, 'state')), false, 'neither proposing nor a refused approval creates state');
+  assert.equal((await cli('follow', '--profile', 'lilmgenius-agent-setup')).exit, 2, 'following needs an adoption first');
+  assert.equal((await cli('adopt', '--profile', 'no-such-profile')).exit, 2);
+});
+

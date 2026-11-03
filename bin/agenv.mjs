@@ -5,6 +5,8 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { adopt, follow } from '../src/commands/adopt.mjs';
+import { catalog } from '../src/commands/catalog.mjs';
 import { doctor } from '../src/commands/doctor.mjs';
 import { init } from '../src/commands/init.mjs';
 import { load } from '../src/commands/load.mjs';
@@ -23,6 +25,9 @@ const HELP = [
   "  save     Show what would be saved from this machine; --approve <digest> writes it",
   "  load     Show what this machine lacks from the profile; --approve <digest> applies it",
   "  doctor   Report tools, orphaned installers, commit signing and pending saves; changes nothing",
+  "  catalog  List the creator profiles agenv ships, with what each installs and asks for",
+  "  adopt    Show what adopting a catalog profile would change; --approve <digest> applies it",
+  "  follow   Check an adopted profile for a newer revision; changes need --approve unless compatible",
   "  ui       Open a local window for status, install, save and load (127.0.0.1 only)",
   "",
   "Options",
@@ -33,6 +38,10 @@ const HELP = [
   "  --select <ids>        init: tools to record in a new profile, comma separated",
   "  --role <roles>        init: suggest a tool per role for this platform (terminal, session)",
   "  --gaps                doctor: inspect every known tool, not only the profile's",
+  "  --profile <id>        adopt and follow: the catalog profile",
+  "  --policy <p>          follow: review (default) or compatible-auto, which never approves new permissions",
+  "  --keep <resource>     follow: keep that resource (e.g. config:codex/settings) yours across updates",
+  "  --stop                follow: stop following; no later revision is applied",
   "  --readiness           doctor: ask the selected agent CLIs for sign-in and sandbox state",
   "  --no-open             ui: print the address instead of opening the default browser",
   "  --include-secrets     save and load: include secrets/ entries (off by default)",
@@ -44,8 +53,8 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor, ui };
-const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
+const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, ui };
+const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, profile: { type: 'string' }, policy: { type: 'string' }, keep: { type: 'string' }, stop: { type: 'boolean' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
 export async function main(argv, env = process.env) {
   let parsed;
