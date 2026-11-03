@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.5.0",
+      "tag": "v0.5.0",
+      "at": "2026-11-03T22:14:06+09:00",
+      "through": "91338fe3b560d1fa9c6f143a0d8299305331d7dc",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "inventory",
+          "subject": "installed state obscured the active route",
+          "breaking": false,
+          "sha": "91338fe3b560d1fa9c6f143a0d8299305331d7dc"
+        }
+      ]
+    },
+    {
       "version": "0.4.0",
       "tag": "v0.4.0",
       "at": "2026-11-03T22:05:44+09:00",
