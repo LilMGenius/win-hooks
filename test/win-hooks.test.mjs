@@ -43,7 +43,7 @@ test('install runs npm at the pinned release and counts only a fresh launch of t
   const wh = (await builtinRegistry()).get('win-hooks');
   const out = await applyOperation(wh, 'install', m.ctx, { version: '1.14.0' }, { observation: { installed: false } });
   assert.equal(out.status, 'changed', out.summary);
-  assert.match(out.summary, /win-hooks 1\.14\.0 starts from a fresh launch/);
+  assert.match(out.summary, /win-hooks 1\.14\.0 is found by a fresh launch/);
   assert.deepEqual(m.calls()[0], ['npm', 'install', '-g', '@lilmgenius/win-hooks@1.14.0']);
   const seen = await wh.detect(m.onPath());
   assert.deepEqual([seen.installed, seen.executable, seen.route.version, seen.hosts.claude.healthy, seen.hosts.codex.healthy], [true, true, '1.14.0', true, true]);

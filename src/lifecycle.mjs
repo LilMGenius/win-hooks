@@ -376,7 +376,7 @@ async function applyVerified(adapter, operation, ctx, inputs, ready) {
   const ok = r.verify ? (await r.verify(after, inputs, ctx)) === true : operation === 'uninstall' ? after.installed === false : true;
   if (!ok) return { status: 'failed', code: 'postcondition', summary: operation + ' ran but a fresh detection does not show its postcondition', records, after };
   // A verify that read a fresh launch records it on after.launch, so the summary names what started.
-  const launchedAt = after.launch?.selected ? adapter.id + ' ' + (after.launch.version ?? '') + ' starts from a fresh launch at ' + after.launch.selected : null;
+  const launchedAt = after.launch?.selected ? adapter.id + ' ' + (after.launch.version ?? '') + (after.launch.foundOnly ? ' is found by a fresh launch at ' : ' starts from a fresh launch at ') + after.launch.selected : null;
   return { status: 'changed', summary: outcome?.summary ?? launchedAt ?? operation + ' verified by a fresh detection', records, after, ...(outcome?.detail ? { detail: outcome.detail } : {}) };
 }
 

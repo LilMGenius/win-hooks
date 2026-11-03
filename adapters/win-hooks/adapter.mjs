@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { launchCommand, whichAll } from '../../src/adapters.mjs';
-import { freshLaunch, lifecycleAdapter, notApplicable, route, unsupported, versionMatches } from '../../src/lifecycle.mjs';
+import { freshWhich, lifecycleAdapter, notApplicable, route, unsupported, versionMatches } from '../../src/lifecycle.mjs';
 import { probe, run } from '../../src/runtime.mjs';
 
 export const PACKAGE = '@lilmgenius/win-hooks';
@@ -25,6 +25,9 @@ export const HOSTS = Object.freeze({ claude: 'claude-code', codex: 'codex' });
 
 // The package.json of the CLI a shim or link starts: <pkg>/bin/win-hooks.mjs -> <pkg>/package.json.
 async function packageOf(file) {
+  // npm puts three launchers in its global bin; the extensionless one is a shell script, so the
+  // batch shim beside it is the one that names the package on Windows.
+  if (!/\.(cmd|mjs|js)$/i.test(file) && (await fs.stat(file + '.cmd').then(() => true, () => false))) file += '.cmd';
   let target = file;
   if (/\.cmd$/i.test(file)) {
     const text = await fs.readFile(file, 'utf8').catch(() => '');
@@ -95,11 +98,12 @@ async function npmApply(ctx, { version }, { runSteps }) {
   return { records: await runSteps([{ run: ['npm', 'install', '-g', PACKAGE + '@' + version] }], ctx) };
 }
 
-// A fresh launch must start win-hooks, and its package must be the pinned release.
+// A fresh launch must find win-hooks at the pinned release. It is found, not started: run with no
+// command, win-hooks heals every host, and a version check must change nothing.
 async function installed(after, { version }, ctx) {
-  const l = await freshLaunch(ctx, 'win-hooks', ['status']);
-  if (l.status !== 'satisfied') return false;
-  after.launch = { selected: l.selected, version: (await packageOf(l.selected))?.version ?? null };
+  const found = await freshWhich('win-hooks', ctx).catch(() => null);
+  if (!found) return false;
+  after.launch = { selected: found, foundOnly: true, version: (await packageOf(found))?.version ?? null };
   return versionMatches(after.launch.version, version);
 }
 

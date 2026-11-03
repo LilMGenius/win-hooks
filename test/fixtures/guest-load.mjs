@@ -102,7 +102,7 @@ export async function guestLoad(ctx, target, selected, prepare = {}) {
   ctx.check("guest-plan-installs-only-what-is-missing", plan.exit === 3 && JSON.stringify(actions.map((a) => a.adapterId + ":" + a.operation)) === JSON.stringify(want.map((w) => w.id + ":install")) && !actions.some((a) => a.blocked), { exit: plan.exit, actions })
   const applied = await load("apply", plan.json?.plan?.digest ?? "0".repeat(64))
   const results = applied.json?.results ?? []
-  ctx.check("guest-install-verified-by-fresh-launch", applied.exit === 0 && results.length === want.length && want.every((w, i) => results[i]?.status === "changed" && new RegExp(w.id + " " + w.version.replaceAll(".", "\\.") + " starts from a fresh launch").test(results[i]?.summary ?? "")), { exit: applied.exit, results })
+  ctx.check("guest-install-verified-by-fresh-launch", applied.exit === 0 && results.length === want.length && want.every((w, i) => results[i]?.status === "changed" && new RegExp(w.id + " " + w.version.replaceAll(".", "\\.") + " (?:starts from|is found by) a fresh launch").test(results[i]?.summary ?? "")), { exit: applied.exit, results })
   const again = await load("again")
   ctx.check("guest-second-load-noop", again.exit === 0 && (again.json?.plan?.actions ?? []).length === 0, { exit: again.exit, actions: again.json?.plan?.actions })
 }

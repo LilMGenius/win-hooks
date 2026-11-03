@@ -73,7 +73,8 @@ export function machine(home, extra = {}) {
     return { status: r.status === 'satisfied' ? 'satisfied' : 'failed', selected: file, versionText: r.stdout.text, reason: 'exit ' + r.exit };
   };
   const added = [];
-  const ctx = { env, platform: process.platform, arch: process.arch, home, freshLaunch, addToPath: async (d) => { added.push(d); return { changed: true }; } };
+  const freshWhich = async (cmd) => (await whichAll(cmd, { env: { PATH: bin, PATHEXT: '.CMD;.EXE' }, platform: process.platform }))[0] ?? null;
+  const ctx = { env, platform: process.platform, arch: process.arch, home, freshLaunch, freshWhich, addToPath: async (d) => { added.push(d); return { changed: true }; } };
   const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
   return { home, env, prefix, bin, ctx, added, calls, onPath: () => ({ ...ctx, env: { ...env, PATH: bin + path.delimiter + env.PATH } }) };
 }
