@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.13.2",
+      "tag": "v0.13.2",
+      "at": "2026-11-03T23:08:05+09:00",
+      "through": "1858ca77f3989651b39992392328ffe885e71d07",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "path",
+          "subject": "an 8.3 temp path hid the intended command on Windows CI",
+          "breaking": false,
+          "sha": "1858ca77f3989651b39992392328ffe885e71d07"
+        }
+      ]
+    },
+    {
       "version": "0.13.1",
       "tag": "v0.13.1",
       "at": "2026-11-03T23:01:50+09:00",
