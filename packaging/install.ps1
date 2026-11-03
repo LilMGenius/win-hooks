@@ -24,3 +24,20 @@ Copy-Item -LiteralPath (Join-Path $here 'win-x64\agenv.exe') -Destination $tmp
 if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLower() -ne $want) { Remove-Item -LiteralPath $tmp; [Console]::Error.WriteLine('agenv: the copy does not match SHA256SUMS; nothing was installed'); exit 5 }
 Move-Item -LiteralPath $tmp -Destination (Join-Path $Target 'agenv.exe') -Force
 'installed ' + (Join-Path $Target 'agenv.exe') + ' ' + $want
+# A new process finds agenv by name: the target joins the user's PATH once, written back in the
+# registry's own form (REG_EXPAND_SZ) so variables already in it stay unexpanded, and running
+# programs are told the environment changed so the next launch sees it.
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+$parts = @($raw -split ';' | Where-Object { $_ })
+$present = $parts | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ieq $Target.TrimEnd('\') }
+if (-not $present) {
+  $kind = if ($key.GetValueNames() -contains 'Path') { $key.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+  $key.SetValue('Path', (@($parts) + $Target) -join ';', $kind)
+  Add-Type -Namespace AgenvInstall -Name Native -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);'
+  $result = [UIntPtr]::Zero
+  [AgenvInstall.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result) | Out-Null
+  'added ' + $Target + ' to your PATH; new terminals find agenv by name'
+}
+$key.Close()
+
