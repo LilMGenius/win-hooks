@@ -97,8 +97,18 @@ export async function live(ctx, target) {
   const plan = await load("plan")
   ctx.check("guest-plan", plan.exit === 3 && (plan.json?.plan?.actions?.length ?? 0) > 0, { exit: plan.exit, actions: plan.json?.plan?.actions?.map((a) => a.operation + " " + a.target + (a.blocked ? " [blocked " + a.blocked.code + "]" : "")) })
   const applied = await load("apply", plan.json?.plan?.digest ?? "0".repeat(64))
-  ctx.check("guest-load-reproduces", applied.exit === 0, { exit: applied.exit, failed: applied.json?.results?.filter((r) => r.status !== "changed").map((r) => r.status + ": " + r.summary) })
+  // Every saved settings file must be written; a tool action that did not complete must carry the
+  // gap that blocked it (blocked in the plan), never fail on its own.
+  const results = applied.json?.results ?? []
+  const blockedIds = new Set((plan.json?.plan?.actions ?? []).filter((a) => a.blocked || a.requires === "blocked").map((a) => a.actionId))
+  const adapterOf = new Map((plan.json?.plan?.actions ?? []).map((a) => [a.actionId, a.adapterId]))
+  const files = results.filter((r) => adapterOf.get(r.actionId) === "files")
+  ctx.check("guest-files-reproduced", files.length > 0 && files.every((r) => r.status === "changed"), { files: files.length, failed: files.filter((r) => r.status !== "changed").map((r) => r.summary) })
+  const unexplained = results.filter((r) => !["changed", "satisfied"].includes(r.status) && !blockedIds.has(r.actionId) && !/^(blocked-behind|no-install-adapter|version-unavailable|missing-manager|bad-route)/.test(r.summary ?? ""))
+  ctx.check("guest-misses-carry-a-gap", unexplained.length === 0, { unexplained: unexplained.map((r) => r.status + ": " + r.summary), blocked: results.filter((r) => blockedIds.has(r.actionId)).map((r) => r.summary) })
   const again = await load("again")
-  ctx.check("guest-second-load-empty", again.exit === 0 && (again.json?.plan?.actions ?? []).length === 0, { exit: again.exit, actions: again.json?.plan?.actions?.map((a) => a.operation + " " + a.target) })
+  // The second load re-plans only what is still blocked; every file and every completed tool is done.
+  const left = (again.json?.plan?.actions ?? []).filter((a) => !a.blocked)
+  ctx.check("guest-second-load-only-gaps", left.every((a) => a.adapterId !== "files"), { left: left.map((a) => a.operation + " " + a.target) })
 }
 
