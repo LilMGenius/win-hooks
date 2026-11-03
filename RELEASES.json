@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.10.2",
+      "tag": "v0.10.2",
+      "at": "2026-11-03T22:45:20+09:00",
+      "through": "70d9a5ee52b39ff4df647a125f8953bd5bb67b14",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "a file rewritten during a save could still be captured",
+          "breaking": false,
+          "sha": "70d9a5ee52b39ff4df647a125f8953bd5bb67b14"
+        }
+      ]
+    },
+    {
       "version": "0.10.1",
       "tag": "v0.10.1",
       "at": "2026-11-03T22:39:14+09:00",
