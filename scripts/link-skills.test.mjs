@@ -36,7 +36,7 @@ test('copied files fail identity, repair shares source inode, repeat is empty, r
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
-test('a junction preserves the displaced install and survives inode replacement and a new file without a rerun', async () => {
+test('a junction leaves a same-named directory it did not create byte for byte, replaces an exact copy, and survives inode replacement and a new file without a rerun', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-junction-test-'));
   try {
     const repo = path.join(root, 'repo');
@@ -50,11 +50,15 @@ test('a junction preserves the displaced install and survives inode replacement 
     execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
     execFileSync('git', ['-C', repo, 'add', 'skills'], { windowsHide: true });
     const run = (...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', source, '--target', target, '--link-mode', 'junction', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    assert.throws(() => run('--apply'), /did not create/);
+    assert.equal(await fs.readFile(path.join(target, 'example/SKILL.md'), 'utf8'), 'drifted content');
+    assert.equal((await fs.lstat(path.join(target, 'example'))).isSymbolicLink(), false);
+    await fs.writeFile(path.join(target, 'example/SKILL.md'), 'skill content');
     assert.match(run(), /1 repairs; link=junction/);
-    assert.match(run('--apply'), /1 files differed/);
+    assert.match(run('--apply'), /Previous copy preserved/);
     const backups = path.join(root, 'skill-link-backups.local');
     const preserved = (await fs.readdir(backups))[0];
-    assert.equal(await fs.readFile(path.join(backups, preserved, 'SKILL.md'), 'utf8'), 'drifted content');
+    assert.equal(await fs.readFile(path.join(backups, preserved, 'SKILL.md'), 'utf8'), 'skill content');
     assert.equal(await fs.realpath(path.join(target, 'example')), await fs.realpath(source));
     assert.match(run(), /0 repairs/);
     // The property hardlinks lack: a replaced inode and a file the source gained both arrive through the link.
@@ -107,6 +111,55 @@ test('a link into another checkout is a conflict, never displaced', async () => 
     const run = (...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', path.join(repo, 'skills'), '--target', target, '--link-mode', 'junction', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     assert.throws(() => run('--apply'), /points elsewhere/);
     assert.equal(await fs.realpath(path.join(target, 'same')), await fs.realpath(other));
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+const git = (repo, ...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+const linkSkills = (source, target, ...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', source, '--target', target, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+
+test('a hard link left stale by a source rewrite is repaired, never mistaken for an edit', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-stale-link-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const source = path.join(repo, 'skills/example');
+    const target = path.join(root, 'runtime');
+    await fs.mkdir(source, { recursive: true });
+    const original = path.join(source, 'SKILL.md');
+    await fs.writeFile(original, 'version one');
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    git(repo, 'add', 'skills');
+    git(repo, 'commit', '-qm', 'one');
+    linkSkills(source, target, '--apply');
+    // An editor or checkout that writes a new file breaks the link: the install keeps version one.
+    await fs.unlink(original);
+    await fs.writeFile(original, 'version two');
+    git(repo, 'commit', '-qam', 'two');
+    const installed = path.join(target, 'example/SKILL.md');
+    assert.equal(await fs.readFile(installed, 'utf8'), 'version one');
+    assert.match(linkSkills(source, target), /1 repairs/);
+    linkSkills(source, target, '--apply');
+    assert.equal(await fs.readFile(installed, 'utf8'), 'version two');
+    assert.equal((await fs.stat(original, { bigint: true })).ino, (await fs.stat(installed, { bigint: true })).ino);
+    assert.equal(await fs.readFile(original, 'utf8'), 'version two');
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('a link that cannot be made fails the run and never prints a pass', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-link-fail-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const source = path.join(repo, 'skills/example');
+    const target = path.join(root, 'runtime');
+    await fs.mkdir(source, { recursive: true });
+    await fs.writeFile(path.join(source, 'SKILL.md'), 'content');
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    git(repo, 'add', 'skills');
+    // A file where the target root must be a directory makes every link impossible.
+    await fs.writeFile(target, 'not a directory');
+    let out = '';
+    assert.throws(() => { out = linkSkills(source, target, '--apply'); });
+    assert.doesNotMatch(out, /PASS/);
+    assert.equal(await fs.readFile(target, 'utf8'), 'not a directory');
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 

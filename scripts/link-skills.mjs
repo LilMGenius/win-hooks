@@ -21,6 +21,17 @@ const operations = [];
 const conflicts = [];
 async function lstat(p) { try { return await fs.lstat(p, { bigint: true }); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
 async function exists(p) { try { await fs.stat(p); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } }
+// The device of the nearest existing ancestor, which is where a new link would be created.
+async function deviceOf(p) { for (let at = p; ; at = path.dirname(at)) { const s = await lstat(at); if (s) return s.dev; if (path.dirname(at) === at) return null; } }
+// Bytes git once committed at this path: an installed file holding them is an earlier link to
+// this source left behind by a replacement, not someone's edit.
+function committedBefore(repo, file, installed) {
+  try {
+    const blob = execFileSync('git', ['-C', repo, 'hash-object', '--', installed], { encoding: 'utf8', windowsHide: true }).trim();
+    const history = execFileSync('git', ['-C', repo, 'log', '--all', '--format=', '--raw', '--no-abbrev', '--', path.relative(repo, file).split(path.sep).join('/')], { encoding: 'utf8', windowsHide: true });
+    return history.split('\n').some((line) => line.split(' ').includes(blob));
+  } catch { return false; }
+}
 async function files(p, repo, tracked) {
   const result = [];
   for (const item of await fs.readdir(p, { withFileTypes: true })) {
@@ -66,6 +77,12 @@ for (const { skill, source, repo, tracked } of skills) {
     const directory = path.join(target, path.basename(skill));
     if (directory === skill || source.startsWith(directory + path.sep)) throw new Error('Destination overlaps source');
     const dirInfo = await lstat(directory);
+    // A hard link cannot cross filesystems; say so before anything is written, instead of
+    // failing halfway or falling back to a copy that would not follow the source.
+    if (!junctionMode && (await deviceOf(directory)) !== (await fs.stat(skill, { bigint: true })).dev) {
+      conflicts.push(`Hard links cannot cross filesystems: ${skill} -> ${directory}; use --link-mode junction`);
+      continue;
+    }
     // One link at the directory carries every later change to the source: a checkout that
     // replaces file inodes, a file the source adds, and a file it deletes all arrive without
     // a rerun, which per-file hardlinks cannot do. The cost is that the source checkout must
@@ -81,13 +98,18 @@ for (const { skill, source, repo, tracked } of skills) {
         operations.push({ kind: 'relink', directory, skill });
         continue;
       }
-      let differs = 0;
-      if (dirInfo) for (const file of members) {
-        const installed = path.join(directory, path.relative(skill, file));
-        const present = await lstat(installed);
-        if (!present || present.isSymbolicLink() || !(await fs.readFile(file)).equals(await fs.readFile(installed))) differs++;
+      // A real directory of the same name is replaced only when it is an exact copy of this
+      // skill; anything else is a person's directory and is left byte for byte as it is.
+      if (dirInfo) {
+        const installedFiles = [];
+        const walk = async (d) => { for (const item of await fs.readdir(d, { withFileTypes: true })) { const f = path.join(d, item.name); if (item.isDirectory()) await walk(f); else installedFiles.push(path.relative(directory, f)); } };
+        await walk(directory);
+        const expected = new Set(members.map((f) => path.relative(skill, f)));
+        let same = installedFiles.length === expected.size;
+        for (const rel of installedFiles) if (same && (!expected.has(rel) || !(await fs.readFile(path.join(skill, rel))).equals(await fs.readFile(path.join(directory, rel))))) same = false;
+        if (!same) { conflicts.push(`A directory this source did not create holds the name: ${directory}; move or rename it to link the skill`); continue; }
       }
-      operations.push({ kind: 'junction', directory, skill, existing: Boolean(dirInfo), differs });
+      operations.push({ kind: 'junction', directory, skill, existing: Boolean(dirInfo) });
       continue;
     }
     if (dirInfo?.isSymbolicLink()) {
@@ -107,8 +129,9 @@ for (const { skill, source, repo, tracked } of skills) {
       const a = await fs.stat(file, { bigint: true });
       const b = await lstat(destination);
       if (b && !b.isSymbolicLink() && a.dev === b.dev && a.ino === b.ino && !dirInfo?.isSymbolicLink()) continue;
-      if (b && !(await fs.readFile(file)).equals(await fs.readFile(destination))) { conflicts.push(`Content conflict: ${destination}`); continue; }
-      operations.push({ kind: 'file', file, destination });
+      const stale = b && !(await fs.readFile(file)).equals(await fs.readFile(destination));
+      if (stale && !committedBefore(repo, file, destination)) { conflicts.push(`Content conflict: ${destination}`); continue; }
+      operations.push({ kind: 'file', file, destination, stale: Boolean(stale) });
     }
   }
 }
@@ -148,7 +171,7 @@ if (values.apply) {
         await fs.mkdir(backupRoot, { recursive: true });
         const backup = path.join(backupRoot, path.basename(op.directory) + '-' + Date.now());
         await fs.rename(op.directory, backup);
-        console.log(`Previous install preserved: ${backup}${op.differs ? ' (' + op.differs + ' files differed)' : ''}`);
+        console.log(`Previous copy preserved: ${backup}`);
       }
       await fs.mkdir(path.dirname(op.directory), { recursive: true });
       await fs.symlink(op.skill, op.directory, 'junction');
@@ -170,8 +193,8 @@ if (values.apply) {
     await fs.link(op.file, temporary);
     try {
       const previous = await lstat(op.destination);
-      if (previous && !(await fs.readFile(op.file)).equals(await fs.readFile(op.destination))) throw new Error(`Destination changed during reconciliation: ${op.destination}`);
-      if (previous) await fs.unlink(op.destination); // Preflight proved identical bytes; source stays intact.
+      if (previous && !op.stale && !(await fs.readFile(op.file)).equals(await fs.readFile(op.destination))) throw new Error(`Destination changed during reconciliation: ${op.destination}`);
+      if (previous) await fs.unlink(op.destination); // Preflight proved identical bytes or an earlier committed version; source stays intact.
       await fs.rename(temporary, op.destination);
     } catch (e) { await fs.unlink(temporary).catch(() => {}); throw e; }
     const a = await fs.stat(op.file, { bigint: true });
