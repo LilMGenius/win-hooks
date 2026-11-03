@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.21.0",
+      "tag": "v0.21.0",
+      "at": "2026-11-04T00:59:15+09:00",
+      "through": "2f5ff4932489fe540f228a8a27723c52623e607f",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "claude",
+          "subject": "installation routes lacked verified lifecycle support",
+          "breaking": false,
+          "sha": "2f5ff4932489fe540f228a8a27723c52623e607f"
+        }
+      ]
+    },
+    {
       "version": "0.20.2",
       "tag": "v0.20.2",
       "at": "2026-11-04T00:58:12+09:00",
