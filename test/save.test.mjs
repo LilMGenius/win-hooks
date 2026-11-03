@@ -48,8 +48,8 @@ test('home tokens match the PowerShell implementation byte for byte', async (t) 
   const input = path.join(tmp(t, 'tok'), 'in.txt');
   writeFileSync(input, sample);
   const script = '. ' + JSON.stringify(path.join(app, 'scripts', 'common.ps1')).replaceAll('"', "'") + '; [Console]::Out.Write((ConvertTo-Portable ([IO.File]::ReadAllText(' + "'" + input + "'" + '))))';
-  const env = { ...process.env, USERPROFILE: win ? home : '', HOME: home };
-  if (!win) delete env.USERPROFILE;
+  // common.ps1 reads USERPROFILE before HOME; HOME stays real because pwsh needs it to start.
+  const env = { ...process.env, USERPROFILE: home };
   const r = await run({ executable: pwsh, args: ['-NoProfile', '-NonInteractive', '-Command', script], env, timeoutMs: 60_000 });
   assert.equal(r.exit, 0, r.stderr.text);
   assert.equal(toPortable(sample, home), r.stdout.text);
@@ -110,7 +110,8 @@ test('a file that keeps changing never yields a successful save', async (t) => {
   writeManifest(dataRoot);
   const target = path.join(home, '.tool/settings.json');
   const writer = run({ executable: process.execPath, args: ['-e', 'const fs = require("fs"); const end = Date.now() + 4000; let i = 0; while (Date.now() < end) { try { fs.writeFileSync(' + JSON.stringify(target) + ', "{\\"n\\":" + (i++) + "}" + " ".repeat(i % 97)); } catch {} }'], timeoutMs: 20_000 });
-  await new Promise((r) => setTimeout(r, 300));
+  for (let i = 0; i < 100 && readFileSync(target, 'utf8') === '{}'; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.notEqual(readFileSync(target, 'utf8'), '{}', 'the writer never started');
   const prepared = await prepareSave({ dataRoot, profile, home, retries: 2 });
   await writer;
   assert.notEqual(prepared.status, 'needs-consent');
