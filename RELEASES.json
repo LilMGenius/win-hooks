@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.44.0",
+      "tag": "v0.44.0",
+      "at": "2026-11-04T06:36:17+09:00",
+      "through": "52a94b71fdb0dbf206f72f4f34f21e8e775af3b6",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "profiles",
+          "subject": "kiro, Windows Terminal and WSL settings had no owner",
+          "breaking": false,
+          "sha": "52a94b71fdb0dbf206f72f4f34f21e8e775af3b6"
+        }
+      ]
+    },
+    {
       "version": "0.43.0",
       "tag": "v0.43.0",
       "at": "2026-11-04T06:33:21+09:00",
