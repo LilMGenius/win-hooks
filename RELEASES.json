@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.23.1",
+      "tag": "v0.23.1",
+      "at": "2026-11-04T01:21:10+09:00",
+      "through": "5206b590de1a0544697b9590967fbd04aff84310",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lifecycle",
+          "subject": "a verified install hid what a fresh launch started",
+          "breaking": false,
+          "sha": "5206b590de1a0544697b9590967fbd04aff84310"
+        }
+      ]
+    },
+    {
       "version": "0.23.0",
       "tag": "v0.23.0",
       "at": "2026-11-04T01:15:18+09:00",
