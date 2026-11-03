@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.43.0",
+      "tag": "v0.43.0",
+      "at": "2026-11-04T06:33:21+09:00",
+      "through": "93cc7cba48d11043fc843742877ec39412e1bc9f",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "wsl",
+          "subject": "WSL and its .wslconfig had no adapter",
+          "breaking": false,
+          "sha": "93cc7cba48d11043fc843742877ec39412e1bc9f"
+        },
+        {
+          "type": "feat",
+          "scope": "windows-terminal",
+          "subject": "Windows Terminal settings had no owner",
+          "breaking": false,
+          "sha": "0fc39467d4e198a072f5d26c0bf452f6933355bf"
+        }
+      ]
+    },
+    {
       "version": "0.42.0",
       "tag": "v0.42.0",
       "at": "2026-11-04T06:32:21+09:00",
