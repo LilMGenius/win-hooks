@@ -52,7 +52,7 @@ const DRIVER = [
   "  out.wider = { needsConsent: s.needsConsent, added: s.diff.permissions.added }",
   "  const v2 = publish(profile([{ id: 'faketool', version: '2.0.0' }]))",
   "  const plan = await F.planAdoption({ root: cat, entry: v2, registry, support, ctx: fresh, stateRoot })",
-  "  fs.writeFileSync(path.join(w.fresh, 'faketool.cjs'), 'console.log(\"faketool version 1.5.0\")')",
+  "  const edit = 'console.log(\"faketool version 1.5.0\")'; fs.writeFileSync(path.join(w.fresh, 'faketool.cjs'), edit); if (process.platform !== 'win32') fs.writeFileSync(path.join(w.fresh, 'faketool'), '#!/usr/bin/env node\\n' + edit)",
   "  const r = await F.applyAdoption({ entry: v2, adoptionPlan: plan, approval: plan.consent, registry, ctx: fresh, stateRoot, journal: openJournal({ stateRoot, home: w.root }) })",
   "  out.edited = { statuses: r.run.results.map((x) => x.status), keptRevision: F.readAdoption(stateRoot, 'sample-setup').revision.digest === v1.revision.digest }",
   "  fs.appendFileSync(path.join(cat, v2.revision.path), ' ')",
