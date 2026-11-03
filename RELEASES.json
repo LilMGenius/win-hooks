@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.6.0",
+      "tag": "v0.6.0",
+      "at": "2026-11-03T22:19:00+09:00",
+      "through": "d7ed16a1835415469dadc93f7ac7b590724e4519",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "inventory",
+          "subject": "a linked temp home read user tools as system ones",
+          "breaking": false,
+          "sha": "d7ed16a1835415469dadc93f7ac7b590724e4519"
+        },
+        {
+          "type": "feat",
+          "scope": "plan",
+          "subject": "environment changes lacked reproducible plans",
+          "breaking": false,
+          "sha": "eb1fb8b0aef0b3a67995ab53c520d72d285d5979"
+        }
+      ]
+    },
+    {
       "version": "0.5.1",
       "tag": "v0.5.1",
       "at": "2026-11-03T22:14:41+09:00",
