@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.37.1",
+      "tag": "v0.37.1",
+      "at": "2026-11-04T02:49:08+09:00",
+      "through": "6e17466a6efd334ac353cf1d71951cbe1142ce65",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "profiles",
+          "subject": "a support upgrade made the shipped catalog fail",
+          "breaking": false,
+          "sha": "6e17466a6efd334ac353cf1d71951cbe1142ce65"
+        }
+      ]
+    },
+    {
       "version": "0.37.0",
       "tag": "v0.37.0",
       "at": "2026-11-04T02:47:25+09:00",
