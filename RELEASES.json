@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.10.1",
+      "tag": "v0.10.1",
+      "at": "2026-11-03T22:39:14+09:00",
+      "through": "b5b9624675b7fd380e1c4c7fa251b9a7f031d5e8",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "two save tests failed on macOS and Linux runners",
+          "breaking": false,
+          "sha": "b5b9624675b7fd380e1c4c7fa251b9a7f031d5e8"
+        }
+      ]
+    },
+    {
       "version": "0.10.0",
       "tag": "v0.10.0",
       "at": "2026-11-03T22:37:37+09:00",
