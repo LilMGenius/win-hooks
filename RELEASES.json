@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.13.0",
+      "tag": "v0.13.0",
+      "at": "2026-11-03T23:00:39+09:00",
+      "through": "682c39c53751b2e0403028a39465d7246d56b496",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "lab",
+          "subject": "cases could not copy a file into a guest",
+          "breaking": false,
+          "sha": "682c39c53751b2e0403028a39465d7246d56b496"
+        }
+      ]
+    },
+    {
       "version": "0.12.0",
       "tag": "v0.12.0",
       "at": "2026-11-03T22:58:48+09:00",
