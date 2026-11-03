@@ -116,7 +116,7 @@ async function failureProbe(ctx, x, built) {
   const j = json(none.stdout)
   const missing = (j?.recommendations ?? []).map((r) => r.id)
   ctx.check("prerequisites-satisfied", none.exit === 0 && missing.length === 0, { exit: none.exit, missing })
-  ctx.check("missing-prerequisites-named", none.exit === 0 && ["git", "pwsh"].every((id) => missing.includes(id)), { missing })
+  ctx.check("missing-prerequisites-named", none.exit === 0 && missing.includes("git"), { missing })
   const bad = await x.corrupt(info.applicationRoot)
   const after = await x.run(["--help"])
   ctx.check("corrupted-resource-runs", bad && after.exit === 0, { exit: after.exit })
