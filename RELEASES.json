@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.27.1",
+      "tag": "v0.27.1",
+      "at": "2026-11-04T01:30:19+09:00",
+      "through": "6ddd88898bf83e9a50d0ccaf9aaca71b4941aff8",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "claude",
+          "subject": "Windows runners' 8.3 temp paths hid the native route",
+          "breaking": false,
+          "sha": "6ddd88898bf83e9a50d0ccaf9aaca71b4941aff8"
+        }
+      ]
+    },
+    {
       "version": "0.27.0",
       "tag": "v0.27.0",
       "at": "2026-11-04T01:26:43+09:00",
