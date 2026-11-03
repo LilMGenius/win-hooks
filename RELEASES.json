@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.3.0",
+      "tag": "v0.3.0",
+      "at": "2026-11-03T21:56:50+09:00",
+      "through": "54eeb580317b0bc25d0bd6fafbe66f9b92ec0dd1",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "lab",
+          "subject": "live verification had no host but the founder's machine",
+          "breaking": false,
+          "sha": "54eeb580317b0bc25d0bd6fafbe66f9b92ec0dd1"
+        }
+      ]
+    },
+    {
       "version": "0.2.1",
       "tag": "v0.2.1",
       "at": "2026-11-03T21:56:24+09:00",
