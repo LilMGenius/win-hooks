@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.13.4",
+      "tag": "v0.13.4",
+      "at": "2026-11-03T23:14:58+09:00",
+      "through": "6d41d225d75ca53e0919cc55939aed4da43074d8",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "path",
+          "subject": "two comments spelled a profile path the verify gate rejects",
+          "breaking": false,
+          "sha": "6d41d225d75ca53e0919cc55939aed4da43074d8"
+        }
+      ]
+    },
+    {
       "version": "0.13.3",
       "tag": "v0.13.3",
       "at": "2026-11-03T23:10:05+09:00",
