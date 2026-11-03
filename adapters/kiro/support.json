@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "$comment": "Cells for kiro: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "cells": [
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "verified",
+      "reason": "winget Amazon.Kiro 1.4.86 read back from its install on a clean guest",
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "winget installed Amazon.Kiro 1.4.86 exactly and a fresh read found it",
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.kiro/settings/mcp.json is a profile file, which load restores",
+      "source": "https://kiro.dev/docs/mcp/configuration/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "Kiro documents no repair; reinstall it",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Kiro yourself; agenv copies no credential",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "Kiro runs no background service agenv manages",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "kiro",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "uninstall",
+      "status": "verified",
+      "reason": "winget removed Amazon.Kiro and a fresh read found nothing",
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)"
+    },
+    {
+      "adapter": "kiro",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on macos yet"
+    },
+    {
+      "adapter": "kiro",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: download Kiro for this OS from https://kiro.dev/downloads/ and install it yourself",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.kiro/settings/mcp.json is a profile file, which load restores",
+      "source": "https://kiro.dev/docs/mcp/configuration/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "not-applicable",
+      "reason": "Kiro updates itself on macOS and Linux",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "Kiro documents no repair; reinstall it",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Kiro yourself; agenv copies no credential",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "Kiro runs no background service agenv manages",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: remove Kiro through the OS (Trash on macOS, the package manager on Linux) yourself",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "official route declared; no receipt on linux yet"
+    },
+    {
+      "adapter": "kiro",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: download Kiro for this OS from https://kiro.dev/downloads/ and install it yourself",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "not-applicable",
+      "reason": "~/.kiro/settings/mcp.json is a profile file, which load restores",
+      "source": "https://kiro.dev/docs/mcp/configuration/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "not-applicable",
+      "reason": "Kiro updates itself on macOS and Linux",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "Kiro documents no repair; reinstall it",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Kiro yourself; agenv copies no credential",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "Kiro runs no background service agenv manages",
+      "source": "https://kiro.dev/downloads/"
+    },
+    {
+      "adapter": "kiro",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "only the person can take this step; agenv reports needs-consent: remove Kiro through the OS (Trash on macOS, the package manager on Linux) yourself",
+      "source": "https://kiro.dev/downloads/"
+    }
+  ]
+}

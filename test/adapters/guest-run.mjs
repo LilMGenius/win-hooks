@@ -24,6 +24,16 @@ export function lockGuest(name, caseName) {
   return { held: true, file, release: () => rmSync(file, { force: true }) }
 }
 
+// Waits while another run (D's load, E's lab work) holds the guest, then takes it by exclusive create.
+export async function lockGuestWait(name, caseName, { timeoutMs = 3_600_000 } = {}) {
+  const end = Date.now() + timeoutMs
+  for (;;) {
+    const lock = lockGuest(name, caseName)
+    if (lock.held || Date.now() > end) return lock
+    await new Promise((r) => setTimeout(r, 15_000))
+  }
+}
+
 export const ps = (script) => ["C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]
 
 export async function stage(ctx, guest, { driver, extra = [] }) {
@@ -59,7 +69,8 @@ export async function stage(ctx, guest, { driver, extra = [] }) {
     base, join, url, nodeExe, win,
     async run(args) {
       if (win) {
-        const r = await guestRun(ctx, guest, [nodeExe, join("driver.mjs"), ...args])
+        // An install inside the driver outlasts lab's 80 s default, so the run names its own limit.
+        const r = await guestRun(ctx, guest, [nodeExe, join("driver.mjs"), ...args], { timeoutMs: 1_500_000 })
         let out = null
         try { out = JSON.parse(String(r?.stdout ?? "").trim().split("\n").pop()) } catch {}
         return { exit: r?.exit, out, stderr: String(r?.stderr ?? "").slice(-600) }

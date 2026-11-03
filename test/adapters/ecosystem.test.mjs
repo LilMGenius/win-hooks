@@ -45,8 +45,9 @@ for (const folder of folders) {
       assert.ok(ids.has(c.adapter), folder + "/support.json names " + c.adapter)
       assert.ok(SUPPORT_STATUSES.includes(c.status), c.status)
       assert.ok(c.reason, "cell without a reason")
-      // A receipt path under task-N, then the tier it ran at: "task-25/live-linux/happy.json tier G (...)" or "... (tier G, ...)".
-      if (c.status === "verified") assert.match(c.evidence ?? "", /task-\d+\/\S+\.json\b.*\btier G\b/, [c.adapter, c.os, c.operation].join(" ") + " verified without a tier G receipt")
+      // A receipt path under task-N (or a named task-N-<part> folder), then the tier it ran at:
+      // "task-25/live-linux/happy.json tier G (...)" or "task-45-adapters/kiro/... (tier G, ...)".
+      if (c.status === "verified") assert.match(c.evidence ?? "", /task-\d+(?:-[a-z]+)*\/\S+\.json\b.*\btier G\b/, [c.adapter, c.os, c.operation].join(" ") + " verified without a tier G receipt")
       if (c.status === "verified") assert.doesNotMatch(c.evidence ?? "", /\btier [FH]\b/, [c.adapter, c.os, c.operation].join(" ") + " verified from a tier F or H receipt")
       if (c.status === "experimental") assert.match(c.evidence ?? "", /task-\d+\b/, [c.adapter, c.os, c.operation].join(" ") + " experimental without a receipt")
       if (c.operation !== "detect" && ["verified", "experimental"].includes(c.status)) assert.doesNotMatch(c.evidence ?? "", /\bdetect\b/)
