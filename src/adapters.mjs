@@ -114,7 +114,9 @@ export function commandAdapter({ id, commands, versionArgs = ['--version'], vers
     capabilities,
     async detect(ctx) {
       const env = ctx.env ?? process.env;
-      const home = ctx.home ?? null;
+      // Compared as real paths, since a home reached through a link (macOS /var -> /private/var)
+      // would otherwise make the user's own tool look like a system one.
+      const home = ctx.home ? await fs.realpath(ctx.home).catch(() => ctx.home) : null;
       const matches = [];
       for (const c of commands) matches.push(...(await whichAll(c, { env, platform: ctx.platform })));
       const observation = { id, installed: matches.length > 0, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [] };

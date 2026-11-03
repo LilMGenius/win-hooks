@@ -172,8 +172,9 @@ test('only records inside the window are read, and older ones are never opened',
   const { calls, io } = countingIo();
   const r = await collectRecords({ sources: [{ id: 'codex', roots: [root] }], window: { maxAgeDays: 30 }, now, policy: { collection: 'enabled' }, io, env: {} });
   assert.deepEqual(r.records.map((x) => x.identity), ['inside-1']);
-  assert.ok(calls.some(([n, f]) => n === 'readFile' && f === inside));
-  assert.ok(!calls.some(([n, f]) => n === 'readFile' && f === outside));
+  const real = await nodeFs.realpath(root);
+  assert.ok(calls.some(([n, f]) => n === 'readFile' && f === path.join(real, path.basename(inside))));
+  assert.ok(!calls.some(([n, f]) => n === 'readFile' && path.basename(f) === path.basename(outside)));
 });
 
 test('a second collection parses nothing unchanged, and a changed input invalidates', async (t) => {
