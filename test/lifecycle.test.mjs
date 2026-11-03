@@ -245,3 +245,9 @@ test('an exact pin falls through to the next route that offers it, and blocks na
   assert.deepEqual(entries.map((e) => [e.id, e.preflight.blocked?.code]), [['needy', 'blocked-behind'], ['pinned', 'version-unavailable']], 'the dependent is blocked behind, not failed');
 });
 
+test('a run on another home never falls back to this user\'s PATH to find a command', async (t) => {
+  const { runSteps } = await import('../src/lifecycle.mjs');
+  const w = world(t);
+  // A name no machine has, so the parent's fallback asks the fresh launch and says so, and nothing real runs.
+  await assert.rejects(runSteps([{ run: ['agenv-no-such-tool-7c1', '--version'] }], { ...w.ctx, env: { PATH: w.bin } }), (e) => e.code === 'command-missing' && !/fresh launch/.test(e.message));
+});

@@ -10,7 +10,7 @@
 // Folded from adapter_ecosystem's draft (plan tasks 25-33) with three changes: a batch shim runs
 // its script under Node through launchCommand instead of through cmd.exe, which task 3 refuses;
 // the preflight above; and the fresh-launch postcondition.
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { OPERATIONS, defineAdapter, launchCommand, whichAll } from './adapters.mjs';
@@ -223,6 +223,12 @@ export async function freshWhich(command, ctx) {
   return r.status === 'satisfied' && path.isAbsolute(found ?? '') ? found : null;
 }
 
+function sameHome(home) {
+  if (!home) return true;
+  const real = (p) => { try { return realpathSync.native(p).toLowerCase(); } catch { return path.resolve(p).toLowerCase(); } };
+  return real(home) === real(os.homedir());
+}
+
 // The command's file and the PATH its child needs: a command found only by a fresh launch runs
 // with its own folder first on PATH, so a script that starts with #!/usr/bin/env node finds the
 // Node beside it.
@@ -230,6 +236,10 @@ async function resolveCommand(command, ctx) {
   if (path.isAbsolute(command)) return { file: command, fresh: false };
   const found = await whichAll(command, { env: ctx.env ?? process.env, platform: ctx.platform });
   if (found.length) return { file: found[0], fresh: false };
+  // A fresh launch reads this user's own PATH, so it is asked only for a run acting on this user's
+  // home; a run on another home (a test's disposable one) would otherwise start the person's real
+  // tool (reported by adapter_ecosystem: a fixture's codex step ran the founder's codex.exe).
+  if (!ctx.freshWhich && !sameHome(ctx.home)) throw new LifecycleError('command-missing', command + ' is not on PATH');
   const fresh = await freshWhich(command, ctx).catch(() => null);
   if (!fresh) throw new LifecycleError('command-missing', command + ' is not on PATH, here or in a fresh launch');
   return { file: fresh, fresh: true };
