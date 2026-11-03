@@ -1,0 +1,96 @@
+// Task 43's repository-split assertions as a repeatable case. The product repository holds no
+// private path, its whole history carries no personal home path or email, the copy-forward tool
+// refuses private paths and copies nothing, and the repository is private. Runs on a public clean
+// runner without the personal repository: the check that needs it runs only when a checkout is
+// passed as --param personal=<path>, and is otherwise listed as not run.
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { ROOT } from "../helpers/harness.mjs"
+
+export const name = "repo-split"
+export const tier = "F"
+
+const PRIVATE_DIRS = ["secrets/", "configs/"]
+// Absolute home paths and email addresses. Reserved example domains, .invalid and GitHub noreply
+// addresses are synthetic by definition.
+const HOME_PATH = /[A-Za-z]:\\Users\\(?!<|\{|%|\$)[A-Za-z0-9._-]+|\/Users\/(?!<|\{|\$)[A-Za-z0-9._-]+|\/home\/(?!<|\{|\$|runner\b)[A-Za-z0-9._-]+/g
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+const SYNTHETIC_EMAIL = /@(example\.(com|org|net)|[a-z0-9.-]+\.invalid|users\.noreply\.github\.com)$/i
+
+async function inspect(ctx, repo, { copyTool }) {
+  const files = await ctx.run("git", ["-C", repo, "ls-files", "-z"])
+  const tracked = files.stdout.toString("utf8").split("\0").filter(Boolean)
+  const privatePaths = tracked.filter((p) => PRIVATE_DIRS.some((d) => p.startsWith(d)))
+  ctx.check("no-private-paths", files.record.exit === 0 && tracked.length > 0 && privatePaths.length === 0, { tracked: tracked.length, privatePaths })
+
+  const hist = await ctx.run("git", ["-C", repo, "log", "--all", "-p", "--format=", "--no-color", "--no-ext-diff"], { timeoutMs: 120_000 })
+  const text = hist.stdout.toString("utf8")
+  const homes = [...new Set(text.match(HOME_PATH) ?? [])]
+  const emails = [...new Set((text.match(EMAIL) ?? []).filter((e) => !SYNTHETIC_EMAIL.test(e)))]
+  ctx.check("history-canary-free", hist.record.exit === 0 && hist.stdout.length > 0 && homes.length + emails.length === 0, { homePaths: homes.length, emails: emails.length })
+
+  // A disposable personal repository with a secret and a product file, committed once.
+  const fixture = ctx.tmp("personal")
+  mkdirSync(path.join(fixture, "secrets"))
+  mkdirSync(path.join(fixture, "scripts"))
+  writeFileSync(path.join(fixture, "secrets", "token.txt"), "agenv-canary-token\n")
+  writeFileSync(path.join(fixture, "scripts", "tool.ps1"), "Write-Output ok\n")
+  await ctx.run("git", ["init", "-q", fixture])
+  await ctx.run("git", ["-C", fixture, "add", "-A"])
+  const commit = await ctx.run("git", ["-C", fixture, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture"])
+  ctx.check("fixture-committed", commit.record.exit === 0, null)
+
+  const refusedDest = ctx.tmp("dest-refused")
+  const refused = await ctx.run(process.execPath, [copyTool, "--from", fixture, "--rev", "HEAD", "secrets/"], { cwd: refusedDest, expectExit: "any" })
+  const traversal = await ctx.run(process.execPath, [copyTool, "--from", fixture, "--rev", "HEAD", "scripts/../secrets/"], { cwd: refusedDest, expectExit: "any" })
+  const leftovers = readdirSync(refusedDest)
+  ctx.check("copy-refuses-private", refused.record.exit === 2 && traversal.record.exit === 2 && leftovers.length === 0, { exits: [refused.record.exit, traversal.record.exit], leftovers })
+
+  const okDest = ctx.tmp("dest-ok")
+  const copied = await ctx.run(process.execPath, [copyTool, "--from", fixture, "--rev", "HEAD", "scripts/"], { cwd: okDest })
+  ctx.check("copy-forwards-product", copied.record.exit === 0 && existsSync(path.join(okDest, "scripts", "tool.ps1")) && /^scripts\/tool\.ps1 [0-9a-f]{40}$/m.test(copied.stdout.toString()), { exit: copied.record.exit })
+}
+
+async function personalSplit(ctx, repo) {
+  const personal = ctx.params.personal
+  if (!personal) {
+    ctx.notRun("no-shared-history", "no personal repository checkout passed (--param personal=<path>)")
+    return
+  }
+  const roots = await ctx.run("git", ["-C", repo, "rev-list", "--max-parents=0", "HEAD"])
+  const root = roots.stdout.toString().trim().split(/\s+/)[0]
+  const inPersonal = await ctx.run("git", ["-C", personal, "cat-file", "-e", root + "^{commit}"], { expectExit: "any" })
+  ctx.check("no-shared-history", roots.record.exit === 0 && Boolean(root) && inPersonal.record.exit !== 0, { productRoot: root })
+}
+
+async function visibility(ctx) {
+  const v = await ctx.run("gh", ["repo", "view", "LilMGenius/show-me-the-env", "--json", "visibility", "-q", ".visibility"], { inheritHome: true, timeoutMs: 30_000, expectExit: "any" })
+  if (v.record.exit !== 0 || v.record.error) {
+    ctx.inconclusive("gh could not read the repository visibility (exit " + v.record.exit + (v.record.error ? ", " + v.record.error : "") + ")")
+    return
+  }
+  ctx.check("repository-private", v.stdout.toString().trim() === "PRIVATE", { visibility: v.stdout.toString().trim() })
+}
+
+export async function happy(ctx) {
+  await inspect(ctx, ROOT, { copyTool: path.join(ROOT, "tools", "copy-forward.mjs") })
+  await personalSplit(ctx, ROOT)
+  await visibility(ctx)
+}
+
+// Plants each defect in a disposable clone: a tracked secrets/ file, a home path and a personal
+// email in history, and a copy tool whose allowlist admits secrets/. Exactly those checks fail.
+export async function failure(ctx) {
+  const clone = path.join(ctx.tmp("clone"), "p")
+  await ctx.run("git", ["clone", "-q", "--no-hardlinks", ROOT, clone], { timeoutMs: 120_000 })
+  mkdirSync(path.join(clone, "secrets"))
+  writeFileSync(path.join(clone, "secrets", "api.txt"), "planted\n")
+  writeFileSync(path.join(clone, "planted.md"), ["C:", "Users", "plantedperson", "notes"].join("\\") + "\nplanted.person@" + "gmail.com\n")
+  const tool = path.join(clone, "tools", "copy-forward.mjs")
+  const { readFileSync } = await import("node:fs")
+  writeFileSync(tool, readFileSync(tool, "utf8").replace('export const ALLOW = [', 'export const ALLOW = ["secrets/", '))
+  await ctx.run("git", ["-C", clone, "add", "-A"])
+  await ctx.run("git", ["-C", clone, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "-m", "planted"])
+  await inspect(ctx, clone, { copyTool: tool })
+  ctx.expectFail(["no-private-paths", "history-canary-free", "copy-refuses-private"])
+}

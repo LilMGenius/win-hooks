@@ -1,0 +1,47 @@
+name: qa
+
+# Tier F (fixture) receipts are simulated and never promote a support cell; they are uploaded so a red run can be read.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: node --test test/
+        run: node --test test/
+      - name: scenario cases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          rc=0
+          for c in repo-split qa-runner; do
+            for v in happy failure; do
+              node scripts/qa.mjs --case "$c" --variant "$v" --evidence-dir "$RUNNER_TEMP/qa/$c" || rc=1
+            done
+          done
+          exit $rc
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-receipts-${{ matrix.os }}
+          path: ${{ runner.temp }}/qa
+          if-no-files-found: ignore
