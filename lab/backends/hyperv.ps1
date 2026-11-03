@@ -195,8 +195,47 @@ function Invoke-Restore {
   Restore-VMSnapshot -VMSnapshot $s -Confirm:$false
   $restored = Get-Date
   if ((Get-VM -Name $req.name).State -ne 'Running') { Start-VM -Name $req.name }
-  $ready = Wait-GuestReady -Seconds ([int]$req.readySeconds)
+  # A Linux guest has no PowerShell Direct; its caller waits for SSH instead.
+  $ready = if ($req.os -eq 'linux') { $null } else { Wait-GuestReady -Seconds ([int]$req.readySeconds) }
   @{ snapshotId = "$($s.Id)"; snapshotName = $s.Name; restoreStartedAt = Iso $began; restoredAt = Iso $restored; readyAt = Iso (Get-Date); ready = $ready; state = "$((Get-VM -Name $req.name).State)" }
+}
+
+# A Linux guest boots the Ubuntu cloud image converted to VHDX, with a small FAT32 disk labelled
+# CIDATA carrying cloud-init's NoCloud user-data and meta-data, so no installer runs.
+function Invoke-ProvisionLinux {
+  if (Get-VM -Name $req.name -ErrorAction SilentlyContinue) { throw "a VM named $($req.name) already exists" }
+  New-Item -ItemType Directory -Force -Path $req.vmDir | Out-Null
+  $vhd = Join-Path $req.vmDir "$($req.name).vhdx"
+  $seed = Join-Path $req.vmDir "$($req.name)-seed.vhdx"
+  Move-Item -LiteralPath $req.convertedVhd -Destination $vhd
+  Resize-VHD -Path $vhd -SizeBytes ([int64]$req.sizeGB * 1GB)
+  New-VHD -Path $seed -SizeBytes 64MB -Dynamic | Out-Null
+  $disk = Mount-VHD -Path $seed -Passthru | Get-Disk
+  try {
+    Initialize-Disk -Number $disk.Number -PartitionStyle MBR
+    $part = New-Partition -DiskNumber $disk.Number -UseMaximumSize -AssignDriveLetter
+    $part | Format-Volume -FileSystem FAT32 -NewFileSystemLabel CIDATA -Confirm:$false | Out-Null
+    $l = (Get-Partition -DiskNumber $disk.Number -PartitionNumber $part.PartitionNumber).DriveLetter
+    if (-not $l) { throw 'seed disk got no drive letter' }
+    [IO.File]::WriteAllText("$($l):\user-data", $req.userData)
+    [IO.File]::WriteAllText("$($l):\meta-data", $req.metaData)
+  } finally { Dismount-VHD -Path $seed }
+  Log "create vm"
+  $vm = New-VM -Name $req.name -Generation 2 -MemoryStartupBytes ([int64]$req.memoryMB * 1MB) -VHDPath $vhd -SwitchName $req.switch -Path $req.vmDir
+  Add-VMHardDiskDrive -VM $vm -Path $seed
+  Set-VMFirmware -VM $vm -SecureBootTemplate MicrosoftUEFICertificateAuthority
+  Set-VM -VM $vm -ProcessorCount $req.cpus -StaticMemory -CheckpointType Standard -AutomaticCheckpointsEnabled $false -AutomaticStopAction TurnOff -Notes 'agenv validation lab guest'
+  Start-VM -VM $vm
+  $mac = (Get-VMNetworkAdapter -VM $vm).MacAddress
+  @{ vmId = "$($vm.Id)"; vhd = $vhd; seed = $seed; mac = $mac; startedAt = Iso (Get-Date) }
+}
+
+function Invoke-Ip {
+  $a = Get-VMNetworkAdapter -VMName $req.name
+  $mac = ($a.MacAddress -replace '(..)(?!$)', '$1-').ToUpper()
+  $kvp = @($a.IPAddresses | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' })
+  $arp = @(Get-NetNeighbor -LinkLayerAddress $mac -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object State -ne 'Unreachable' | ForEach-Object IPAddress)
+  @{ mac = $mac; kvp = $kvp; arp = $arp }
 }
 
 function Invoke-Run {
@@ -263,6 +302,8 @@ try {
     'scratch' { Invoke-Scratch }
     'state' { Invoke-State }
     'facts' { Get-GuestFacts }
+    'provision-linux' { Invoke-ProvisionLinux }
+    'ip' { Invoke-Ip }
     default { throw "unknown op $($req.op)" }
   }
   Write-Result @{ ok = $true; op = $req.op; result = $result }

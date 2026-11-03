@@ -41,8 +41,15 @@ export async function happy(ctx, wanted = ctx.params.guest) {
   ctx.check("restored-from-base", restored.json?.ready === true && restored.json?.snapshotId === guest.snapshotId, { snapshotId: restored.json?.snapshotId, ready: restored.json?.ready })
 
   const token = "agenv-" + randomUUID()
-  const marker = "C:\\agenv-marker.txt"
-  const dirty = await lab(ctx, ["run", "--name", guest.name, "--", "powershell.exe", "-NoProfile", "-Command", "Set-Content -LiteralPath " + marker + " -Value " + token + "; Get-Content -LiteralPath " + marker])
+  const linux = guest.os === "linux"
+  const marker = linux ? "/home/agenv/agenv-marker.txt" : "C:\\agenv-marker.txt"
+  const write = linux
+    ? ["sh", "-c", "printf '%s\\n' " + token + " > " + marker + " && cat " + marker]
+    : ["powershell.exe", "-NoProfile", "-Command", "Set-Content -LiteralPath " + marker + " -Value " + token + "; Get-Content -LiteralPath " + marker]
+  const probeMarker = linux
+    ? ["sh", "-c", "if [ -e " + marker + " ]; then echo dirty; else echo clean; fi"]
+    : ["powershell.exe", "-NoProfile", "-Command", "if (Test-Path -LiteralPath " + marker + ") { 'dirty' } else { 'clean' }"]
+  const dirty = await lab(ctx, ["run", "--name", guest.name, "--", ...write])
   ctx.check("guest-ran-command", dirty.json?.exit === 0 && dirty.json?.stdout?.trim() === token, { exit: dirty.json?.exit, stdoutBytes: dirty.json?.stdout?.length })
   ctx.check("ran-inside-guest", Boolean(dirty.json?.computerName) && dirty.json.computerName.toLowerCase() !== os.hostname().toLowerCase(), { computerName: dirty.json?.computerName })
 
@@ -53,7 +60,7 @@ export async function happy(ctx, wanted = ctx.params.guest) {
   ctx.check("collected-guest-file", content === token, { files: collected.json?.collected?.length ?? 0 })
 
   const again = await lab(ctx, ["restore", "--name", guest.name])
-  const clean = await lab(ctx, ["run", "--name", guest.name, "--", "powershell.exe", "-NoProfile", "-Command", "if (Test-Path -LiteralPath " + marker + ") { 'dirty' } else { 'clean' }"])
+  const clean = await lab(ctx, ["run", "--name", guest.name, "--", ...probeMarker])
   ctx.check("restore-discards-run-state", again.json?.ready === true && clean.json?.exit === 0 && clean.json?.stdout?.trim() === "clean", { second: clean.json?.stdout?.trim() })
 
   const scratch = "agenv-scratch-" + randomUUID().slice(0, 8)

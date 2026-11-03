@@ -3,6 +3,7 @@
 //   node lab/lab.mjs probe                       host facts and the rung they select
 //   node lab/lab.mjs list                        registered guests
 //   node lab/lab.mjs provision --name N --iso F  start building a Windows evaluation guest
+//   node lab/lab.mjs provision --name N --os linux --image F --qemu-img Q   start an Ubuntu cloud-image guest
 //   node lab/lab.mjs status --name N             finish a provision job and register the guest
 //   node lab/lab.mjs restore|state|discard --name N
 //   node lab/lab.mjs run --name N -- <exe> [args...]
@@ -38,6 +39,37 @@ export function evaluationExpiry(facts) {
 
 const jobFile = (name) => path.join(labRoot(), "jobs", name + ".json")
 
+// A Linux job is finished in steps a poll can afford: find the address, wait for SSH, let
+// cloud-init finish, read the release, then take the base snapshot and register the guest.
+async function finishLinux(name, job, started) {
+  const backend = await loadBackend("hyperv")
+  const guest = { name, os: "linux", backend: "hyperv", keyFile: job.keyFile, user: job.user }
+  guest.ip = await backend.address(guest)
+  if (!guest.ip) return { done: false, phase: "waiting for an address" }
+  if (!(await backend.waitSsh(guest, 30_000))) return { done: false, phase: "waiting for ssh", ip: guest.ip }
+  const ci = await backend.ssh(guest, ["cloud-init", "status", "--wait"], { timeoutMs: 60_000 })
+  if (ci.exit !== 0) return { done: false, phase: "cloud-init", exit: ci.exit, status: ci.stdout.trim() }
+  const rel = await backend.ssh(guest, ["sh", "-c", ". /etc/os-release; echo \"$PRETTY_NAME $(uname -r)\"; cat /etc/cloud/build.info 2>/dev/null | sed -n 's/^serial: //p'"])
+  const [build, serial] = rel.stdout.trim().split("\n")
+  const snap = await backend.snapshot(guest, "base")
+  const record = saveGuest({
+    ...guest,
+    vmId: started.vmId,
+    vhd: started.vhd,
+    mac: started.mac,
+    image: { file: job.image, serial: serial ?? null },
+    guestBuild: build,
+    evaluation: null,
+    snapshotId: snap.snapshotId,
+    snapshotName: snap.snapshotName,
+    snapshotCreatedAt: snap.createdAt,
+    provisionedAt: new Date().toISOString(),
+    probe: job.probe,
+    selection: job.selection,
+  })
+  return { done: true, ok: true, registered: record }
+}
+
 export async function main(argv) {
   const [cmd, ...rest] = argv
   const dash = rest.indexOf("--")
@@ -45,7 +77,10 @@ export async function main(argv) {
   const tail = dash === -1 ? [] : rest.slice(dash + 1)
   const { values } = parseArgs({
     args: own,
-    options: { name: { type: "string" }, iso: { type: "string" }, consent: { type: "string" }, facts: { type: "string" }, path: { type: "string" }, dest: { type: "string" } },
+    options: {
+      name: { type: "string" }, iso: { type: "string" }, consent: { type: "string" }, facts: { type: "string" }, path: { type: "string" }, dest: { type: "string" },
+      os: { type: "string" }, image: { type: "string" }, "qemu-img": { type: "string" },
+    },
     allowPositionals: false,
   })
   const out = (o) => process.stdout.write(JSON.stringify(o, null, 2) + "\n")
@@ -57,6 +92,17 @@ export async function main(argv) {
   const refusal = refuseHostTarget(values.name)
   if (refusal) throw Object.assign(new Error(refusal), { exitCode: 2 })
   if (cmd === "provision") {
+    if (values.os === "linux") {
+      if (!values.image || !existsSync(values.image) || !values["qemu-img"]) throw Object.assign(new Error("--os linux needs --image and --qemu-img"), { exitCode: 2 })
+      const facts = probeHost()
+      const selection = selectRung(facts)
+      if (selection.rung !== "hyperv") throw Object.assign(new Error("provision needs the hyperv rung; probe selected " + selection.rung), { exitCode: 3 })
+      const backend = await loadBackend("hyperv")
+      const job = backend.provisionLinux({ name: values.name, image: path.resolve(values.image), qemuImg: values["qemu-img"] })
+      mkdirSync(path.dirname(jobFile(values.name)), { recursive: true })
+      writeFileSync(jobFile(values.name), JSON.stringify({ ...job, os: "linux", probe: facts, selection }, null, 2))
+      return out({ started: true, ...job })
+    }
     if (!values.iso || !existsSync(values.iso)) throw Object.assign(new Error("--iso must name an existing image"), { exitCode: 2 })
     const facts = probeHost()
     const selection = selectRung(facts)
@@ -73,6 +119,7 @@ export async function main(argv) {
     const logTail = existsSync(job.log) ? readFileSync(job.log, "utf8").trim().split("\n").slice(-3) : []
     if (!st.done) return out({ done: false, logTail })
     if (!st.ok) return out({ done: true, ok: false, error: st.error, logTail })
+    if (job.os === "linux") return out(await finishLinux(values.name, job, st.result))
     const r = st.result
     const record = saveGuest({
       name: values.name,
