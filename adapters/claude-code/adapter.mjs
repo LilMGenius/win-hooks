@@ -13,7 +13,7 @@
 // and through which provider route (Anthropic, Bedrock, Vertex), and names the recovery step.
 // The Claude desktop app can put its own claude.exe on PATH on Windows; that copy is the desktop
 // app, so detection reports it as a competing command and never starts it.
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { commandAdapter, whichAll } from '../../src/adapters.mjs';
 import { download } from '../../src/download.mjs';
@@ -59,8 +59,13 @@ const baseDetect = commandAdapter({ id: 'claude-code', commands: ['claude'], par
 // behind it, if any, is the one that counts.
 export async function detect(ctx) {
   const env = ctx.env ?? process.env;
+  // Compared through the long real path: a home given as an 8.3 alias (RUNNER~1) never matches
+  // the long path a resolved executable has.
+  let home = ctx.home;
+  try { home = realpathSync.native(ctx.home); } catch {}
   const found = await whichAll('claude', { env, platform: ctx.platform });
-  const routes = found.map((f) => ({ path: f, route: routeOf(f, ctx.home) }));
+  const real = (f) => { try { return realpathSync.native(f); } catch { return f; } };
+  const routes = found.map((f) => ({ path: f, route: routeOf(real(f), home) ?? routeOf(f, ctx.home) }));
   const desktop = routes.filter((r) => r.route === 'desktop');
   const usable = routes.filter((r) => r.route !== 'desktop');
   let obs;
@@ -71,7 +76,7 @@ export async function detect(ctx) {
     const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
     obs = await baseDetect({ ...ctx, env: { ...env, [key]: [dir, rest].join(ctx.platform === 'win32' ? ';' : ':') } });
     obs.ambiguities = obs.ambiguities.filter((a) => a.kind !== 'unknown-manager' && a.kind !== 'collision');
-    if (obs.route) obs.route.manager = routeOf(obs.route.realPath, ctx.home) ?? obs.route.manager;
+    if (obs.route) obs.route.manager = routeOf(obs.route.realPath, home) ?? routeOf(obs.route.path, ctx.home) ?? obs.route.manager;
     obs.candidates = usable.map((u) => ({ path: u.path, realPath: u.path, manager: u.route }));
     const owners = [...new Set(usable.map((u) => u.route ?? 'unknown'))];
     if (owners.length > 1) obs.ambiguities.push({ kind: 'collision', detail: usable.map((u) => u.path + ' (' + (u.route ?? 'unknown') + ')') });

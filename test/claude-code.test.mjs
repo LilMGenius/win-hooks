@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { collectRecords } from '../src/collect.mjs';
@@ -111,8 +111,9 @@ test('sessions in an explicit root and the environment-selected root appear once
   writeFileSync(path.join(other, 'b.jsonl'), line('s-2'));
   // A clean scheduler environment: nothing but what is passed.
   const env = { CLAUDE_CONFIG_DIR: alias };
-  const failing = path.join(home, 'unreadable', 'projects');
-  mkdirSync(failing, { recursive: true });
+  // collectRecords reads roots through their real path, so the planted failure matches that path.
+  mkdirSync(path.join(home, 'unreadable', 'projects'), { recursive: true });
+  const failing = realpathSync.native(path.join(home, 'unreadable', 'projects'));
   const source = recordSource({ home }, [path.join(home, 'other', 'projects'), failing]);
   const io = { ...(await import('node:fs/promises')).default };
   const real = io.readdir;

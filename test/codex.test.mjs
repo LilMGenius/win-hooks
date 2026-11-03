@@ -42,13 +42,14 @@ test('codex needs node, which brings npm: a machine without either plans node fi
   const m = machine(t);
   const real = await builtinRegistry();
   const registry = createRegistry(['codex', 'node', 'git', 'pwsh'].map((id) => real.get(id)));
-  // tar is all node's tarball route needs; npm is absent and arrives with node.
+  // winget is all node's Windows route needs; npm is absent and arrives with node. Planned as
+  // Windows on every runner, since a Windows temp path cannot be split as a POSIX PATH.
   const bin = tmp(t, 'bin');
-  writeFileSync(path.join(bin, 'tar'), '');
-  const ctx = { ...m.ctx, env: { PATH: bin }, platform: 'linux', arch: 'x64' };
+  writeFileSync(path.join(bin, 'winget.exe'), '');
+  const ctx = { ...m.ctx, env: { PATH: bin, PATHEXT: '.EXE' }, platform: 'win32', arch: 'x64' };
   const entries = await planTools({ registry, profile: { tools: [{ id: 'codex', version: '0.166.0' }] }, inventory: null, ctx });
   assert.deepEqual(entries.map((e) => [e.id, e.operation, e.after, e.preflight?.status]), [['codex', 'install', ['node'], 'planned'], ['node', 'install', [], 'planned']]);
-  const planned = planLoad({ dataRoot: m.home, profile: { tools: [{ id: 'codex', version: '0.166.0' }] }, home: m.home, platform: 'linux', toolPlan: entries, support: loadSupport() });
+  const planned = planLoad({ dataRoot: m.home, profile: { tools: [{ id: 'codex', version: '0.166.0' }] }, home: m.home, platform: 'win32', toolPlan: entries, support: loadSupport() });
   const byId = Object.fromEntries(planned.plan.actions.map((a) => [a.action.adapterId, a]));
   assert.deepEqual(byId.codex.dependsOn, [byId.node.action.actionId]);
 });
