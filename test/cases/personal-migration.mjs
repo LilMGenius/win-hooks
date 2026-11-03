@@ -82,12 +82,25 @@ export async function live(ctx, target) {
     const out = base + "\\out\\" + step
     const task = "agenv-migrate-" + step
     await guestRun(ctx, guest, ps("$u = [Security.Principal.WindowsIdentity]::GetCurrent().Name; $arg = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + base + "\\run.ps1\" -Out \"" + out + "\"" + (approve ? " -Approve " + approve : "") + "'; Register-ScheduledTask -TaskName '" + task + "' -Action (New-ScheduledTaskAction -Execute '" + PS + "' -Argument $arg) -Settings (New-ScheduledTaskSettingsSet -Hidden -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Principal (New-ScheduledTaskPrincipal -UserId $u -LogonType Interactive -RunLevel Highest) -Force | Out-Null; Start-ScheduledTask -TaskName '" + task + "'; 'started'"))
+    // Progress is the journal and the load's own run log growing; a load that adds no line for
+    // STALL_MS is stopped and the step it was on (a start with no end in the log) is recorded.
+    const STALL_MS = 12 * 60_000
     const deadline = Date.now() + 110 * 60_000
+    const logGlob = base + "\\state\\logs\\load-*.jsonl"
+    const journal = base + "\\state\\journal\\operations.jsonl"
+    let seen = -1
+    let grewAt = Date.now()
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 15_000))
-      const polled = await guestRun(ctx, guest, ps("if (Test-Path -LiteralPath '" + out + ".exit') { 'EXIT=' + (Get-Content -Raw -LiteralPath '" + out + ".exit').Trim(); Get-Content -Raw -LiteralPath '" + out + ".json' } else { 'pending' }"))
+      const polled = await guestRun(ctx, guest, ps("if (Test-Path -LiteralPath '" + out + ".exit') { 'EXIT=' + (Get-Content -Raw -LiteralPath '" + out + ".exit').Trim(); Get-Content -Raw -LiteralPath '" + out + ".json' } else { $n = @(Get-Content -LiteralPath '" + journal + "' -ErrorAction SilentlyContinue).Count + @(Get-Content -Path '" + logGlob + "' -ErrorAction SilentlyContinue).Count; 'PENDING=' + $n }"))
       const m = (polled?.stdout ?? "").match(/EXIT=(\d+)/)
-      if (!m) continue
+      if (!m) {
+        const n = Number((polled?.stdout ?? "").match(/PENDING=(\d+)/)?.[1] ?? -1)
+        if (n !== seen) { seen = n; grewAt = Date.now(); continue }
+        if (Date.now() - grewAt < STALL_MS) continue
+        const stalled = await guestRun(ctx, guest, ps("$l = @(Get-Content -Path '" + logGlob + "' -ErrorAction SilentlyContinue | ForEach-Object { $_ | ConvertFrom-Json }); $ended = @($l | Where-Object type -eq 'end' | ForEach-Object actionId); $l | Where-Object { $_.type -eq 'start' -and $ended -notcontains $_.actionId } | ForEach-Object { 'OPEN ' + $_.adapterId + ' ' + $_.operation + ' since ' + $_.at }; Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt (Get-Date).AddHours(-3) -and $_.Name -notmatch '^(svchost|WmiPrvSE|conhost)\\.exe$' } | ForEach-Object { 'PROC ' + $_.ProcessId + ' ' + $_.ParentProcessId + ' ' + $_.Name }; Stop-ScheduledTask -TaskName '" + task + "' -ErrorAction SilentlyContinue; Get-Process agenv -ErrorAction SilentlyContinue | Stop-Process -Force; 'stopped'"))
+        return { exit: null, json: null, stalled: { quietMs: Date.now() - grewAt, lines: seen, report: (stalled?.stdout ?? "").trim().split(/\r?\n/) } }
+      }
       let json = null
       try { json = JSON.parse(polled.stdout.slice(polled.stdout.indexOf("{"))) } catch {}
       return { exit: Number(m[1]), json }
@@ -97,6 +110,8 @@ export async function live(ctx, target) {
   const plan = await load("plan")
   ctx.check("guest-plan", plan.exit === 3 && (plan.json?.plan?.actions?.length ?? 0) > 0, { exit: plan.exit, actions: plan.json?.plan?.actions?.map((a) => a.operation + " " + a.target + (a.blocked ? " [blocked " + a.blocked.code + "]" : "")) })
   const applied = await load("apply", plan.json?.plan?.digest ?? "0".repeat(64))
+  ctx.check("guest-load-finished", applied.exit !== null, applied.stalled ?? null)
+  if (applied.exit === null) return
   // Every saved settings file must be written; a tool action that did not complete must carry the
   // gap that blocked it (blocked in the plan), never fail on its own.
   const results = applied.json?.results ?? []
