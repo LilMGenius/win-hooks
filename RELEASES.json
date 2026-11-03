@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.7.0",
+      "tag": "v0.7.0",
+      "at": "2026-11-03T22:23:14+09:00",
+      "through": "d1424c405cd5311df9b6642e1d3d86aa5a0e8e0a",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "executor",
+          "subject": "parallel changes lacked resource ownership",
+          "breaking": false,
+          "sha": "d1424c405cd5311df9b6642e1d3d86aa5a0e8e0a"
+        }
+      ]
+    },
+    {
       "version": "0.6.0",
       "tag": "v0.6.0",
       "at": "2026-11-03T22:19:00+09:00",
