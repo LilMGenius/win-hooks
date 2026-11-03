@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.46.0",
+      "tag": "v0.46.0",
+      "at": "2026-11-04T07:05:35+09:00",
+      "through": "0c2bfe625290efd52c1e0a4bac5557a3994ce0b2",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "profiles",
+          "subject": "Aside settings could carry the person's cards",
+          "breaking": false,
+          "sha": "0c2bfe625290efd52c1e0a4bac5557a3994ce0b2"
+        }
+      ]
+    },
+    {
       "version": "0.45.0",
       "tag": "v0.45.0",
       "at": "2026-11-04T06:59:59+09:00",
