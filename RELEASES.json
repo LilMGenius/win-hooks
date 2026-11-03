@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.8.0",
+      "tag": "v0.8.0",
+      "at": "2026-11-03T22:27:26+09:00",
+      "through": "617b1886c90fb0d4faf82525428ce01ecf24bc61",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "recovery",
+          "subject": "interrupted changes lacked bounded recovery evidence",
+          "breaking": false,
+          "sha": "617b1886c90fb0d4faf82525428ce01ecf24bc61"
+        }
+      ]
+    },
+    {
       "version": "0.7.0",
       "tag": "v0.7.0",
       "at": "2026-11-03T22:23:14+09:00",
