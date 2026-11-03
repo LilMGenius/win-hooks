@@ -20,8 +20,12 @@ export function asRoot(ctx, argv) {
   return uid === 0 ? argv : ['sudo', '-n', ...argv];
 }
 
+// The package index is refreshed first, as Ubuntu documents (apt update, then apt install): a
+// machine restored from an older image names package files the mirror has since replaced, and
+// installing from that index fails with 404 (measured 2026-11-03 on the clean Ubuntu 24.04 guest).
 export function apt(ctx, pkg, { upgrade = false } = {}) {
-  return [{ run: asRoot(ctx, ['apt-get', 'install', '-y', '--no-install-recommends', ...(upgrade ? ['--only-upgrade'] : []), pkg]), env: { DEBIAN_FRONTEND: 'noninteractive' } }];
+  const env = { DEBIAN_FRONTEND: 'noninteractive' };
+  return [{ run: asRoot(ctx, ['apt-get', 'update']), env }, { run: asRoot(ctx, ['apt-get', 'install', '-y', '--no-install-recommends', ...(upgrade ? ['--only-upgrade'] : []), pkg]), env }];
 }
 
 export function brew(verb, name, { cask = false } = {}) {

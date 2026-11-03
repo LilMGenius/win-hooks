@@ -51,8 +51,9 @@ test('Ghostty on macOS goes through the Homebrew cask and its app bundle is read
 test('tmux installs from the platform packages, and on Windows names WSL instead of another tool', async (t) => {
   const registry = await builtinRegistry();
   const tmux = registry.get('tmux');
-  assert.deepEqual(declarationFor(tmux, 'install', 'linux').plan({ uid: 1000 }, {}), [{ run: ['sudo', '-n', 'apt-get', 'install', '-y', '--no-install-recommends', 'tmux'], env: { DEBIAN_FRONTEND: 'noninteractive' } }]);
-  assert.deepEqual(declarationFor(tmux, 'install', 'linux').plan({ uid: 0 }, {})[0].run.slice(0, 2), ['apt-get', 'install']);
+  const env = { DEBIAN_FRONTEND: 'noninteractive' };
+  assert.deepEqual(declarationFor(tmux, 'install', 'linux').plan({ uid: 1000 }, {}), [{ run: ['sudo', '-n', 'apt-get', 'update'], env }, { run: ['sudo', '-n', 'apt-get', 'install', '-y', '--no-install-recommends', 'tmux'], env }], 'the index is refreshed before installing');
+  assert.deepEqual(declarationFor(tmux, 'install', 'linux').plan({ uid: 0 }, {})[1].run.slice(0, 2), ['apt-get', 'install']);
   assert.deepEqual(declarationFor(tmux, 'install', 'darwin').plan({}, {}), [{ run: ['brew', 'install', 'tmux'] }]);
   const win = await preflight(tmux, 'install', ctxFor(t, 'win32'), { version: '3.4' }, { installed: false });
   assert.deepEqual([win.blocked?.status, win.blocked?.reason], ['unsupported', TMUX_NO_WINDOWS]);
