@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.27.6",
+      "tag": "v0.27.6",
+      "at": "2026-11-04T01:53:45+09:00",
+      "through": "7c175ce8c819aab87eb2604cf70432700593d9fa",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lifecycle",
+          "subject": "npm 11 ran its prefix helper instead of npm",
+          "breaking": false,
+          "sha": "7c175ce8c819aab87eb2604cf70432700593d9fa"
+        }
+      ]
+    },
+    {
       "version": "0.27.5",
       "tag": "v0.27.5",
       "at": "2026-11-04T01:50:48+09:00",
