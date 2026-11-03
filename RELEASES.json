@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.27.2",
+      "tag": "v0.27.2",
+      "at": "2026-11-04T01:31:55+09:00",
+      "through": "2a0256204a1b8ca273abdc7ae0598560fb1b4191",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lifecycle",
+          "subject": "npm 11's npm.cmd was read as an unknown batch shim",
+          "breaking": false,
+          "sha": "2a0256204a1b8ca273abdc7ae0598560fb1b4191"
+        }
+      ]
+    },
+    {
       "version": "0.27.1",
       "tag": "v0.27.1",
       "at": "2026-11-04T01:30:19+09:00",
