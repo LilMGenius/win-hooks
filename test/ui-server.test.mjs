@@ -37,6 +37,9 @@ function fakeEngine() {
     followCheck: rec("followCheck", { status: "satisfied", follow: { status: "current" } }),
     followApply: rec("followApply", ({ digest: d }) => (d === digest ? { status: "changed" } : { status: "needs-consent", plan: { digest } })),
     followSettings: rec("followSettings", { status: "changed" }),
+    contributions: rec("contributions", { drafts: [] }),
+    contributeSend: rec("contributeSend", ({ digest: d }) => (d === digest ? { status: "changed", ref: "https://example.invalid/1" } : { status: "needs-consent", reason: "stale" })),
+    contributeWithdraw: rec("contributeWithdraw", { status: "changed" }),
   }
 }
 
@@ -59,7 +62,7 @@ let server, engine, logDir
 const auth = () => ({ Authorization: "Bearer " + server.secret })
 const origin = () => "http://127.0.0.1:" + server.port
 const post = (p, body, headers = {}) => send(server.port, { method: "POST", path: p, body: typeof body === "string" ? body : JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: origin(), ...auth(), ...headers } })
-const mutations = () => engine.calls.filter((c) => /Apply$|^followCheck$|^followSettings$/.test(c.name))
+const mutations = () => engine.calls.filter((c) => /Apply$|^followCheck$|^followSettings$|^contribute(Send|Withdraw)$/.test(c.name))
 
 before(async () => {
   engine = fakeEngine()
@@ -348,6 +351,41 @@ describe("profiles", () => {
     assert.equal(r.status, 403)
     assert.equal(mutations().length, before)
     assert.equal((await post("/api/follow/check", { profile: "sample-setup" })).status, 200)
+  })
+})
+
+
+describe("contributions", () => {
+  const id = "c-0123456789abcdef"
+  test("drafts are read without a query", async () => {
+    assert.equal((await send(server.port, { path: "/api/contributions", headers: auth() })).status, 200)
+    assert.equal(engine.calls.at(-1).name, "contributions")
+  })
+
+  test("send takes exactly a draft id and the preview digest, and a stale preview is a conflict", async () => {
+    assert.equal((await post("/api/contribute/send", { id, digest: engine.digest })).status, 200)
+    assert.deepEqual(engine.calls.at(-1), { name: "contributeSend", arg: { id, digest: engine.digest } })
+    assert.equal((await post("/api/contribute/send", { id, digest: "b".repeat(64) })).status, 409)
+  })
+
+  test("withdraw takes exactly a draft id", async () => {
+    assert.equal((await post("/api/contribute/withdraw", { id })).status, 200)
+    assert.deepEqual(engine.calls.at(-1), { name: "contributeWithdraw", arg: { id } })
+  })
+
+  for (const body of [{ id: "../c-0123456789abcdef", digest: "a".repeat(64) }, { id: "c-0123", digest: "a".repeat(64) }, { id, digest: "a".repeat(64), head: "main" }, { digest: "a".repeat(64) }]) {
+    test("send refuses " + JSON.stringify(body).slice(0, 60), async () => {
+      const before = mutations().length
+      assert.equal((await post("/api/contribute/send", body)).status, 400)
+      assert.equal(mutations().length, before)
+    })
+  }
+
+  test("a send without the page's origin never reaches the engine", async () => {
+    const before = mutations().length
+    const r = await send(server.port, { method: "POST", path: "/api/contribute/send", body: JSON.stringify({ id, digest: engine.digest }), headers: { "Content-Type": "application/json", ...auth(), Origin: "http://evil.example" } })
+    assert.equal(r.status, 403)
+    assert.equal(mutations().length, before)
   })
 })
 

@@ -267,6 +267,17 @@ export async function happy(ctx) {
     const cliStopped = await cli(ctx, s, "follow", "--profile", PROFILE_ID)
     ctx.check("stop-following-through-window", Boolean(stopped) && cliStopped.json?.follow?.status === "stopped", { follow: cliStopped.json?.follow?.status })
 
+    const drafted = await cli(ctx, s, "contribute", "--adapter", "git", "--os", "linux", "--operation", "uninstall", "--kind", "gap", "--summary", "uninstall has no route")
+    const draftId = drafted.json?.draft?.id
+    ctx.check("contributions-view-ready", drafted.exit === 3 && Boolean(draftId) && Boolean(await go(b, "Contributions")) && Boolean(await b.waitFor("document.querySelector('pre.draft')?.textContent.includes('uninstall has no route')")), { exit: drafted.exit, id: draftId })
+    ctx.check("send-waits-for-consent", Boolean(await b.evaluate("[...document.querySelectorAll('main button')].some((x) => x.textContent === 'Send this issue…')")), null)
+    ctx.check("contributions-actions-distinct", (await viewActions(b)).duplicates.length === 0, await viewActions(b))
+    await sweep(ctx, b, "contributions", dir, shots)
+    await clickStarting(b, "Withdraw ")
+    const withdrawn = await b.waitFor("document.querySelector('.profile .chip')?.textContent === 'Withdrawn'")
+    const again = await cli(ctx, s, "contribute", "--adapter", "git", "--os", "linux", "--operation", "uninstall", "--kind", "gap", "--summary", "uninstall has no route")
+    ctx.check("withdrawn-through-window-stays-withdrawn", Boolean(withdrawn) && again.exit === 4, { exit: again.exit })
+
     ctx.check("recommended-view-ready", Boolean(await go(b, "Recommended")), null)
     ctx.check("recommended-actions-distinct", (await viewActions(b)).duplicates.length === 0, await viewActions(b))
     shots.push({ view: "recommended", width: 1280, ...(await b.capture(path.join(dir, "recommended-1280.jpg"))) })
@@ -281,6 +292,10 @@ export async function happy(ctx) {
 export async function failure(ctx) {
   const s = setup(ctx, { tools: [{ id: MISSING, version: "9.9.9" }], bare: true })
   await withUi(ctx, s, async (srv, b) => {
+    const drafted = await cli(ctx, s, "contribute", "--adapter", "git", "--os", "linux", "--operation", "uninstall", "--kind", "gap", "--summary", "uninstall has no route")
+    const staleSend = await send(srv.port, { method: "POST", path: "/api/contribute/send", body: JSON.stringify({ id: drafted.json?.draft?.id, digest: "0".repeat(64) }), headers: { ...auth(srv), "Content-Type": "application/json", Origin: srv.origin } })
+    const list = await send(srv.port, { path: "/api/contributions", headers: auth(srv) })
+    ctx.check("stale-send-refused-and-unsent", staleSend.status === 409 && list.json?.drafts?.[0]?.state === "pending", { status: staleSend.status, state: list.json?.drafts?.[0]?.state })
     const before = s.trees()
     const plan = await send(srv.port, { path: "/api/load/plan", headers: auth(srv) })
     const digest = plan.json?.plan?.digest

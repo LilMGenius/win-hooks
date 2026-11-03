@@ -22,16 +22,19 @@ const SECURITY = { "Content-Security-Policy": CSP, "X-Frame-Options": "DENY", "X
 // change takes exactly the keys its route declares, every value checked, and answers 409 when the
 // engine reports its digest stale, with the engine's current preview so the page can show it.
 const PROFILE = /^[a-z0-9][a-z0-9-]{0,63}$/
-const READS = { "/api/status": "status", "/api/recommendations": "recommendations", "/api/save/preview": "savePreview", "/api/load/plan": "loadPlan", "/api/journal": "journal", "/api/catalog": "catalog", "/api/adopt/plan": "adoptPlan" }
+const READS = { "/api/status": "status", "/api/recommendations": "recommendations", "/api/save/preview": "savePreview", "/api/load/plan": "loadPlan", "/api/journal": "journal", "/api/catalog": "catalog", "/api/adopt/plan": "adoptPlan", "/api/contributions": "contributions" }
 const TAKES_PROFILE = new Set(["/api/adopt/plan"])
 const digestOnly = { digest: (v) => typeof v === "string" && DIGEST.test(v) }
 const profileDigest = { profile: (v) => typeof v === "string" && PROFILE.test(v), ...digestOnly }
+const draftId = (v) => typeof v === "string" && /^c-[0-9a-f]{16}$/.test(v)
 const CHANGES = {
   "/api/save/apply": ["saveApply", [digestOnly]],
   "/api/load/apply": ["loadApply", [digestOnly]],
   "/api/adopt/apply": ["adoptApply", [profileDigest]],
   "/api/follow/apply": ["followApply", [profileDigest]],
   "/api/follow/check": ["followCheck", [{ profile: profileDigest.profile }]],
+  "/api/contribute/send": ["contributeSend", [{ id: draftId, ...digestOnly }]],
+  "/api/contribute/withdraw": ["contributeWithdraw", [{ id: draftId }]],
   "/api/follow/settings": ["followSettings", [{ profile: profileDigest.profile, stop: (v) => v === true }, { profile: profileDigest.profile, policy: (v) => v === "review" || v === "compatible-auto" }]],
 }
 

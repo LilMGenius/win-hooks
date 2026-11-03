@@ -7,6 +7,7 @@ const SCREENS = [
   { id: "save", label: "Save" },
   { id: "load", label: "Load" },
   { id: "profiles", label: "Profiles" },
+  { id: "contributions", label: "Contributions" },
   { id: "history", label: "History" },
 ]
 
@@ -62,6 +63,7 @@ export function App() {
         {screen === "save" && <Save session={session} />}
         {screen === "load" && <Load session={session} />}
         {screen === "profiles" && <Profiles />}
+        {screen === "contributions" && <Contributions />}
         {screen === "history" && <History />}
       </main>
     </div>
@@ -407,6 +409,61 @@ function FollowResult({ id, result, onDone }) {
       {current.status !== "needs-consent" && <Outcome result={current} />}
       <Outcome result={done} />
     </div>
+  )
+}
+
+
+const DRAFT_STATE = { pending: ["Not sent", "warn"], submitted: ["Sent", "ok"], withdrawn: ["Withdrawn", "neutral"] }
+
+function Contributions() {
+  const c = useRead("/api/contributions")
+  const drafts = c.data?.drafts ?? []
+  return (
+    <Loading state={c}>
+      {c.data && (
+        <>
+          <div class="bar"><p class="lede">{drafts.length ? "Reports agenv drafted from what it found. Nothing is sent until you approve the exact text shown." : "No drafts yet. agenv contribute writes one from a finding."}</p><Refresh state={c} what="drafts" /></div>
+          {drafts.map((d) => <Draft key={d.id} item={d} onChanged={c.reload} />)}
+        </>
+      )}
+    </Loading>
+  )
+}
+
+function Draft({ item, onChanged }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [result, setResult] = useState(null)
+  const d = item.draft
+  const [label, tone] = DRAFT_STATE[item.state] ?? [item.state, "neutral"]
+  const withdraw = async () => {
+    setBusy(true); setError(null)
+    try { await apply("/api/contribute/withdraw", { id: item.id }); onChanged() } catch (x) { setError(x) } finally { setBusy(false) }
+  }
+  return (
+    <section class="profile" aria-labelledby={"d-" + item.id}>
+      <div class="bar">
+        <h2 id={"d-" + item.id}>{d.title}</h2>
+        <span class={"chip " + tone}>{label}</span>
+      </div>
+      <dl class="meta">
+        <div><dt>Kind</dt><dd>{d.kind === "pull-request" ? "draft pull request" : "issue"}</dd></div>
+        <div><dt>Goes to</dt><dd class="mono">{d.target}</dd></div>
+        <div><dt>Preview</dt><dd class="mono">{shortDigest(d.preview)}</dd></div>
+        {item.ref && <div><dt>Sent as</dt><dd class="mono">{item.ref}</dd></div>}
+      </dl>
+      <pre class="draft" aria-label={"Text of " + d.title}>{d.body}</pre>
+      {item.state === "pending" && (
+        <>
+          {d.kind === "issue"
+            ? <Consent count={1} noun="issue" label={"Send this issue"} verb="Send" doing="Sending" where={<>to <span class="mono">{d.target}</span> through your gh sign-in</>} digest={d.preview} path="/api/contribute/send" body={{ id: item.id }} onDone={(r) => { setResult(r); onChanged() }} onStale={() => onChanged()} />
+            : <p class="muted">A pull request needs the branch holding your change: <code>agenv contribute --send {item.id} --approve {d.preview} --head &lt;branch&gt;</code></p>}
+          <div class="row"><button type="button" class="quiet" disabled={busy} onClick={withdraw}>Withdraw {d.title}</button></div>
+        </>
+      )}
+      {error && <p class="note bad" role="alert">{error.message}</p>}
+      <Outcome result={result} />
+    </section>
   )
 }
 

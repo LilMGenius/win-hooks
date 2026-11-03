@@ -13,6 +13,8 @@ import { catalogView } from "../commands/catalog.mjs"
 import { builtinRegistry, loadSupport } from "../inventory.mjs"
 import { CATALOG_ROOT, CatalogError, loadCatalog } from "../profiles/catalog.mjs"
 import { followStatus, readAdoption } from "../profiles/follow.mjs"
+import { contribute } from "../commands/contribute.mjs"
+import { listDrafts, readDraft } from "../contribute.mjs"
 
 export function createEngine(values, m) {
   const base = { "data-root": values["data-root"], "state-root": values["state-root"], "include-secrets": values["include-secrets"], jobs: values.jobs }
@@ -50,6 +52,11 @@ export function createEngine(values, m) {
     followCheck: ({ profile }) => guarded(() => follow({ profile }, m)),
     followApply: ({ profile, digest }) => guarded(() => follow({ profile, approve: digest }, m)),
     followSettings: ({ profile, stop, policy }) => guarded(() => follow({ profile, ...(stop ? { stop: true } : { policy }) }, m)),
+    // Drafts agenv contribute wrote, each with the redacted text that would be sent.
+    contributions: async () => ({ drafts: listDrafts(m.stateRoot).map((d) => readDraft(m.stateRoot, d.id)).filter(Boolean) }),
+    // The only path that sends: agenv contribute --send with the preview the page showed, through the person's gh.
+    contributeSend: ({ id, digest }) => guarded(() => contribute({ send: id, approve: digest }, m)),
+    contributeWithdraw: ({ id }) => guarded(() => contribute({ withdraw: id }, m)),
     journal: async () => ({ runs: existsSync(path.join(m.stateRoot, "journal")) ? runs(m.journal().operations()) : [] }),
   }
 }
