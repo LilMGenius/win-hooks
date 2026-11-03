@@ -184,6 +184,40 @@
         }
       ],
       "dirs": []
+    },
+    "kiro": {
+      "files": [
+        {
+          "repo": "configs/kiro/mcp.json",
+          "live": "{HOME}/.kiro/settings/mcp.json",
+          "rewritePaths": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "windows-terminal": {
+      "files": [
+        {
+          "repo": "configs/terminal/windows-terminal.json",
+          "live": "{HOME}/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json",
+          "windowsOnly": true,
+          "rewritePaths": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
+    },
+    "wsl": {
+      "files": [
+        {
+          "repo": "configs/wsl/.wslconfig",
+          "live": "{HOME}/.wslconfig",
+          "windowsOnly": true,
+          "optional": true
+        }
+      ],
+      "dirs": []
     }
   }
 }
