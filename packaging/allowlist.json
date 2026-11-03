@@ -4,6 +4,7 @@
     "README.md",
     "manifest.json",
     "support.json",
+    "adapters/",
     "schemas/",
     "src/",
     "scripts/",

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "$comment": "One cell per adapter x os x arch x operation, matched most specific first; '*' matches any value. A cell no rule covers is unverified. verified needs a clean-guest (tier G) receipt named in evidence; detection evidence never promotes another operation.",
+  "os": [
+    "windows",
+    "macos",
+    "linux"
+  ],
+  "arch": [
+    "x64",
+    "arm64"
+  ],
+  "operations": [
+    "detect",
+    "install",
+    "configure",
+    "update",
+    "repair",
+    "auth",
+    "service",
+    "uninstall"
+  ],
+  "default": {
+    "status": "unverified",
+    "reason": "no evidence recorded"
+  },
+  "cells": [
+    {
+      "adapter": "*",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "read-only route detection exercised by tier F fixtures on a Windows host; no clean-guest receipt yet",
+      "evidence": ".omo/evidence/agenv-execution/task-7"
+    }
+  ]
+}

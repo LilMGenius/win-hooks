@@ -1,0 +1,159 @@
+// The adapter registry and the read-only route detector every command-line tool shares.
+// An adapter names one tool and how it is observed; detection only reads: it lists PATH, reads
+// file headers and runs the tool's own version query through src/runtime.mjs. Installed,
+// executable, reachable and authenticated are separate observations, and anything detection
+// cannot settle (two executables on PATH, a manager it does not recognise, a file it cannot
+// run) is reported as an ambiguity instead of a guess.
+import { constants } from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { run } from './runtime.mjs';
+
+export const OPERATIONS = Object.freeze(['detect', 'install', 'configure', 'update', 'repair', 'auth', 'service', 'uninstall']);
+// Capabilities that read a person's records rather than tool state. They run only when the
+// caller selects that adapter by id, never as part of a broad inventory.
+export const SENSITIVE_CAPABILITIES = Object.freeze(['browser-history', 'records']);
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+export function defineAdapter(spec) {
+  if (!ID.test(spec?.id ?? '')) throw new Error('adapter id is not a lowercase identifier: ' + spec?.id);
+  if (typeof spec.detect !== 'function') throw new Error('adapter ' + spec.id + ' has no detect');
+  const capabilities = [...(spec.capabilities ?? [])];
+  return Object.freeze({ ...spec, capabilities });
+}
+
+export function createRegistry(adapters) {
+  const byId = new Map();
+  for (const a of adapters) {
+    if (byId.has(a.id)) throw new Error('adapter registered twice: ' + a.id);
+    byId.set(a.id, a);
+  }
+  return Object.freeze({ ids: () => [...byId.keys()].sort(), get: (id) => byId.get(id) });
+}
+
+// Where an executable came from, read from its real path. Order matters: the first rule
+// whose pattern matches names the manager; no match leaves the manager unknown.
+const MANAGER_RULES = [
+  ['npm', /[\\/]node_modules[\\/]|[\\/]npm[\\/][^\\/]+$|[\\/]AppData[\\/]Roaming[\\/]npm[\\/]/i],
+  ['winget', /[\\/]WinGet[\\/](Packages|Links)[\\/]/i],
+  ['scoop', /[\\/]scoop[\\/](apps|shims)[\\/]/i],
+  ['chocolatey', /[\\/]chocolatey[\\/]/i],
+  ['msix', /[\\/]WindowsApps[\\/]/i],
+  ['homebrew', /^\/(opt\/homebrew|usr\/local\/(Cellar|Homebrew|bin))\//],
+  ['nvm', /[\\/]\.nvm[\\/]|[\\/]nvm[\\/]v\d/i],
+  ['volta', /[\\/]\.volta[\\/]|[\\/]Volta[\\/]/i],
+  ['cargo', /[\\/]\.cargo[\\/]bin[\\/]/],
+  ['uv', /[\\/]uv[\\/]tools[\\/]|[\\/]\.local[\\/]share[\\/]uv[\\/]/],
+  ['system-package', /^\/(usr\/bin|usr\/sbin|bin|sbin)\//],
+  ['vendor-installer', /^[A-Za-z]:[\\/]Program Files( \(x86\))?[\\/]/i],
+];
+
+export function classifyManager(realPath) {
+  const hit = MANAGER_RULES.find(([, pattern]) => pattern.test(realPath));
+  return hit ? hit[0] : null;
+}
+
+// Machine type from the file's own header: PE on Windows, ELF on Linux, Mach-O on macOS.
+export function architectureOf(header) {
+  const b = Buffer.from(header);
+  if (b.length >= 2 && b[0] === 0x23 && b[1] === 0x21) return 'script';
+  if (b.length >= 0x40 && b[0] === 0x4d && b[1] === 0x5a) {
+    const pe = b.readUInt32LE(0x3c);
+    if (pe + 6 > b.length || b.readUInt32LE(pe) !== 0x00004550) return 'unknown';
+    return { 0x8664: 'x64', 0xaa64: 'arm64', 0x14c: 'x86' }[b.readUInt16LE(pe + 4)] ?? 'unknown';
+  }
+  if (b.length >= 20 && b.readUInt32BE(0) === 0x7f454c46) {
+    const machine = b[5] === 2 ? b.readUInt16BE(18) : b.readUInt16LE(18);
+    return { 0x3e: 'x64', 0xb7: 'arm64', 0x03: 'x86' }[machine] ?? 'unknown';
+  }
+  if (b.length >= 8 && b.readUInt32LE(0) === 0xfeedfacf) return { 0x01000007: 'x64', 0x0100000c: 'arm64' }[b.readUInt32LE(4)] ?? 'unknown';
+  if (b.length >= 4 && b.readUInt32BE(0) === 0xcafebabe) return 'universal';
+  return 'unknown';
+}
+
+async function readHeader(file) {
+  const handle = await fs.open(file, 'r');
+  try {
+    const buf = Buffer.alloc(4096);
+    const { bytesRead } = await handle.read(buf, 0, buf.length, 0);
+    return buf.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
+
+// Every PATH match for a command, in PATH order, the first being the one a shell would run.
+export async function whichAll(command, { env = process.env, platform = process.platform } = {}) {
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  const dirs = (env[key] ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean);
+  const exts = platform === 'win32' ? (env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean).map((e) => e.toLowerCase()) : [''];
+  const found = [];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const candidate = path.join(dir, command + ext);
+      try {
+        const st = await fs.stat(candidate);
+        if (st.isFile() && !found.includes(candidate)) found.push(candidate);
+      } catch {}
+    }
+  }
+  return found;
+}
+
+// An npm shim on Windows is a batch file the runtime will not start; its target script is
+// named in the file, so the version query runs that script under Node instead.
+async function shimTarget(file) {
+  const text = await fs.readFile(file, 'utf8');
+  const m = text.match(/"%(?:dp0|~dp0)%\\([^"]+\.(?:c|m)?js)"/i);
+  return m ? path.join(path.dirname(file), m[1]) : null;
+}
+
+export function commandAdapter({ id, commands, versionArgs = ['--version'], versionPattern = /(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)/, capabilities = [], timeoutMs = 15_000 }) {
+  return defineAdapter({
+    id,
+    capabilities,
+    async detect(ctx) {
+      const env = ctx.env ?? process.env;
+      const home = ctx.home ?? null;
+      const matches = [];
+      for (const c of commands) matches.push(...(await whichAll(c, { env, platform: ctx.platform })));
+      const observation = { id, installed: matches.length > 0, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [] };
+      if (!matches.length) { observation.executable = false; return observation; }
+      const seen = new Set();
+      for (const m of matches) {
+        const real = await fs.realpath(m).catch(() => m);
+        if (seen.has(real.toLowerCase())) continue;
+        seen.add(real.toLowerCase());
+        observation.candidates.push({ path: m, realPath: real, manager: classifyManager(real) });
+      }
+      if (observation.candidates.length > 1) observation.ambiguities.push({ kind: 'collision', detail: observation.candidates.map((c) => c.realPath) });
+      const active = observation.candidates[0];
+      const route = { path: active.path, realPath: active.realPath, manager: active.manager, architecture: null, ownership: null, version: null };
+      observation.route = route;
+      if (!route.manager) observation.ambiguities.push({ kind: 'unknown-manager', detail: route.realPath });
+      route.ownership = home && route.realPath.toLowerCase().startsWith(home.toLowerCase() + path.sep) ? 'user' : 'system';
+      try {
+        await fs.access(route.realPath, ctx.platform === 'win32' ? constants.R_OK : constants.X_OK);
+        route.architecture = architectureOf(await readHeader(route.realPath));
+      } catch (e) {
+        observation.executable = false;
+        observation.ambiguities.push({ kind: 'inaccessible', detail: e.code ?? e.message });
+        return observation;
+      }
+      let executable = route.realPath;
+      let args = versionArgs;
+      if (/\.(cmd|bat)$/i.test(executable)) {
+        const target = await shimTarget(executable).catch(() => null);
+        if (!target) { observation.ambiguities.push({ kind: 'batch-shim', detail: executable }); return observation; }
+        args = [target, ...versionArgs];
+        executable = ctx.nodeExecutable ?? process.execPath;
+      }
+      const r = await run({ executable, args, env, timeoutMs, cwd: ctx.cwd });
+      observation.executable = r.status === 'satisfied';
+      if (!observation.executable) observation.ambiguities.push({ kind: 'not-executable', detail: r.error ?? 'exit ' + r.exit });
+      const m = (r.stdout.text + '\n' + r.stderr.text).match(versionPattern);
+      route.version = observation.executable && m ? m[1] : null;
+      return observation;
+    },
+  });
+}

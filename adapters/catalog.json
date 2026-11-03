@@ -1,0 +1,59 @@
+{
+  "$comment": "Command-line tools agenv can detect today. Each entry is read-only detection; install, configure and the other operations arrive with each tool's own adapter.",
+  "adapters": [
+    {
+      "id": "git",
+      "commands": [
+        "git"
+      ]
+    },
+    {
+      "id": "node",
+      "commands": [
+        "node"
+      ]
+    },
+    {
+      "id": "npm",
+      "commands": [
+        "npm"
+      ]
+    },
+    {
+      "id": "pwsh",
+      "commands": [
+        "pwsh"
+      ]
+    },
+    {
+      "id": "gh",
+      "commands": [
+        "gh"
+      ]
+    },
+    {
+      "id": "gpg",
+      "commands": [
+        "gpg"
+      ]
+    },
+    {
+      "id": "codex",
+      "commands": [
+        "codex"
+      ]
+    },
+    {
+      "id": "claude",
+      "commands": [
+        "claude"
+      ]
+    },
+    {
+      "id": "vscode",
+      "commands": [
+        "code"
+      ]
+    }
+  ]
+}
