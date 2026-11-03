@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.17.1",
+      "tag": "v0.17.1",
+      "at": "2026-11-04T00:34:43+09:00",
+      "through": "1e8120a8cbd054886d8cfd1c3f70c8bcd0ae67a1",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "cli",
+          "subject": "bin/agenv.mjs imported a UI module that is not committed",
+          "breaking": false,
+          "sha": "1e8120a8cbd054886d8cfd1c3f70c8bcd0ae67a1"
+        }
+      ]
+    },
+    {
       "version": "0.17.0",
       "tag": "v0.17.0",
       "at": "2026-11-04T00:33:13+09:00",
