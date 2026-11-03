@@ -23,13 +23,17 @@ export class SaveError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 
+function fingerprint(file) {
+  try { const s = statSync(file); return s.size + ':' + s.mtimeMs + ':' + sha256(readFileSync(file)); } catch { return 'gone'; }
+}
+
 function readStable(file, retries) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const s1 = statSync(file);
     const first = readFileSync(file);
     const second = readFileSync(file);
     const s2 = statSync(file);
-    if (s1.size === s2.size && s1.mtimeMs === s2.mtimeMs && first.equals(second) && first.length === s2.size) return { bytes: first, attempts: attempt + 1 };
+    if (s1.size === s2.size && s1.mtimeMs === s2.mtimeMs && first.equals(second) && first.length === s2.size) return { bytes: first, attempts: attempt + 1, seen: s2.size + ':' + s2.mtimeMs + ':' + sha256(first) };
   }
   return null;
 }
@@ -74,7 +78,7 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
       const text = bytes.toString('latin1');
       if (redactString(text) !== text) { refused.push({ repo, reason: 'carries a credential or planted canary' }); return; }
     }
-    entries.push({ repo, bytes, attempts: got.attempts });
+    entries.push({ repo, bytes, attempts: got.attempts, live, rewrite, seen: got.seen });
   };
   for (const f of profile.files ?? []) {
     if (f.windowsOnly && platform !== 'win32') { skipped.push({ repo: f.repo, reason: 'windows only' }); continue; }
@@ -94,6 +98,16 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
     try {
       for (const rel of listTree(live, d.include)) take(path.posix.join(d.repo, rel.split(path.sep).join('/')), path.join(live, rel), TEXT_EXTENSIONS.has(path.extname(rel).toLowerCase()));
     } catch (e) { failures.push({ repo: d.repo, reason: e.code ?? e.message }); }
+  }
+  // The snapshot is coherent only if every captured file still holds what was read once all of
+  // them have been read. A file that moved is read again, at most retries times, then it is a
+  // conflict and leaves the snapshot.
+  for (let round = 0; ; round++) {
+    const moved = entries.filter((e) => e.live && fingerprint(e.live) !== e.seen);
+    if (!moved.length) break;
+    for (const e of moved) entries.splice(entries.indexOf(e), 1);
+    if (round >= retries) { for (const e of moved) conflicts.push({ repo: e.repo, reason: 'changed while the save was taken' }); break; }
+    for (const e of moved) { try { take(e.repo, e.live, e.rewrite); } catch (err) { failures.push({ repo: e.repo, reason: err.code ?? err.message }); } }
   }
   return { entries, conflicts, refused, failures, authRequirements, skipped, lists, dataRoot, home, records, policy };
 }
