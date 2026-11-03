@@ -12,9 +12,10 @@ export const tier = "F"
 
 const PRIVATE_DIRS = ["secrets/", "configs/"]
 // Absolute home paths and email addresses. Reserved example domains, .invalid and GitHub noreply
-// addresses are synthetic by definition, as are the CI runner's account and agenv, the account the
-// validation lab creates in its own guests.
-const HOME_PATH = /[A-Za-z]:\\Users\\(?!<|\{|%|\$)[A-Za-z0-9._-]+|\/Users\/(?!<|\{|\$)[A-Za-z0-9._-]+|\/home\/(?!<|\{|\$|runner\b|agenv\b)[A-Za-z0-9._-]+/g
+// addresses are synthetic by definition, as are the CI runner's account (any case, 8.3 alias
+// included), the placeholder "name" and agenv, the account the validation lab creates in its guests.
+const SYNTHETIC_USER = String.raw`(?!<|\{|%|\$|(?:[Rr][Uu][Nn][Nn][Ee][Rr]|[Nn][Aa][Mm][Ee]|agenv)(?![A-Za-z0-9._-]))`
+const HOME_PATH = new RegExp(String.raw`[A-Za-z]:\\Users\\${SYNTHETIC_USER}[A-Za-z0-9._-]+|/Users/${SYNTHETIC_USER}[A-Za-z0-9._-]+|/home/${SYNTHETIC_USER}[A-Za-z0-9._-]+`, "g")
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
 const SYNTHETIC_EMAIL = /@(example\.(com|org|net)|[a-z0-9.-]+\.invalid|users\.noreply\.github\.com)$/i
 
