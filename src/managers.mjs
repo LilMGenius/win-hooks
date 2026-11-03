@@ -57,5 +57,19 @@ export async function brewStable(ctx, name, { cask = false } = {}) {
   return cask ? info.casks?.[0]?.version ?? null : info.formulae?.[0]?.versions?.stable ?? null;
 }
 
+// Whether winget can install exactly this version of a package.
+export async function wingetOffers(ctx, id, version) {
+  const [exe] = await whichAll('winget', { env: ctx.env ?? process.env, platform: ctx.platform });
+  if (!exe) return false;
+  const r = await run({ executable: exe, args: ['show', '--id', id, '--exact', '--version', version, '--source', 'winget', '--disable-interactivity'], env: ctx.env ?? process.env, timeoutMs: 120_000 });
+  return r.status === 'satisfied';
+}
+
+// Where a vendor archive agenv unpacks for this user lives.
+export const archiveRoot = (ctx, id, version) => path.join(ctx.installRoot ?? path.join(ctx.home, '.local', 'share', 'agenv', 'tools'), id, 'v' + version);
+
+// The Windows tar (bsdtar) unpacks zip archives; System32 is named so a PATH change cannot swap it.
+export const windowsTar = (ctx) => path.join((ctx.env ?? process.env).SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
+
 export const userToolRoot = (ctx, id, version) => path.join(ctx.home, '.local', 'share', 'agenv', 'tools', id, 'v' + version);
 

@@ -11,7 +11,7 @@ export async function load(values, m) {
   const { dataRoot, profile } = profileRoot(values, m.env);
   const registry = await builtinRegistry();
   const select = (profile.tools ?? []).map((t) => t.id).filter((id) => registry.get(id));
-  const ctx = { env: m.env, platform: m.platform, arch: m.arch, home: m.home };
+  const ctx = { env: m.env, platform: m.platform, arch: m.arch, home: m.home, installRoot: m.installRoot };
   const inventory = select.length ? await inspect({ registry, select, ctx }) : null;
   const toolPlan = (profile.tools ?? []).length ? await planTools({ registry, profile, inventory, ctx }) : [];
   const planned = planLoad({ dataRoot, profile, home: m.home, platform: m.platform, arch: m.arch, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform), includeSecrets: Boolean(values['include-secrets']), inventory, toolPlan, support: loadSupport() });

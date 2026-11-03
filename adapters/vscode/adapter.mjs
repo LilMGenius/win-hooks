@@ -12,7 +12,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { commandAdapter } from '../../src/adapters.mjs';
 import { lifecycleAdapter, route, unsupported } from '../../src/lifecycle.mjs';
-import { BREW_HINT, WINGET_HINT, asRoot, brew, brewStable, winget } from '../../src/managers.mjs';
+import { BREW_HINT, WINGET_HINT, archiveRoot, asRoot, brew, brewStable, winget, wingetOffers, windowsTar } from '../../src/managers.mjs';
 import { run } from '../../src/runtime.mjs';
 
 const SOURCES = ['https://code.visualstudio.com/docs/setup/windows', 'https://code.visualstudio.com/docs/setup/mac', 'https://code.visualstudio.com/docs/setup/linux'];
@@ -21,7 +21,7 @@ const SOURCES = ['https://code.visualstudio.com/docs/setup/windows', 'https://co
 export function appRoots(ctx) {
   const env = ctx.env ?? process.env;
   if (ctx.vscodeRoots) return ctx.vscodeRoots;
-  if (ctx.platform === 'win32') return [env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs', 'Microsoft VS Code'), path.join(env.ProgramFiles ?? 'C:\\Program Files', 'Microsoft VS Code')].filter(Boolean);
+  if (ctx.platform === 'win32') return [env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs', 'Microsoft VS Code'), path.join(env.ProgramFiles ?? 'C:\\Program Files', 'Microsoft VS Code'), ...archiveRoots(ctx)].filter(Boolean);
   if (ctx.platform === 'darwin') return [path.join(ctx.home ?? '', 'Applications', 'Visual Studio Code.app', 'Contents'), '/Applications/Visual Studio Code.app/Contents'];
   return ['/snap/code/current/usr/share/code', '/usr/share/code'];
 }
@@ -95,8 +95,30 @@ const snapAvailable = async (ctx) => {
   return r.stdout.text.match(/latest\/stable:\s+(\d+\.\d+\.\d+)/)?.[1] ?? null;
 };
 
+// Archive copies agenv unpacked, newest first.
+function archiveRoots(ctx) {
+  const dir = path.dirname(archiveRoot(ctx, 'vscode', '0'));
+  try { return readdirSync(dir).filter((v) => /^v\d/.test(v)).sort().reverse().map((v) => path.join(dir, v)); } catch { return []; }
+}
+
+// Microsoft's versioned archive for the exact version, checked against the sha256 its update service
+// publishes for that build, for a version winget no longer offers.
+const archiveOf = async (ctx, version) => {
+  const res = await (ctx.fetchImpl ?? fetch)('https://update.code.visualstudio.com/api/versions/' + version + '/win32-' + (ctx.arch === 'arm64' ? 'arm64' : 'x64') + '-archive/stable', { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) return null;
+  const j = await res.json();
+  return j.productVersion === version && /^[0-9a-f]{64}$/.test(j.sha256hash ?? '') && /^https:\/\//.test(j.url ?? '') ? { url: j.url, sha256: j.sha256hash } : null;
+};
+async function archiveApply(ctx, { version }, { runSteps }) {
+  const got = await archiveOf(ctx, version);
+  if (!got) return { status: 'unsupported', summary: 'Microsoft lists no Windows archive for ' + version, records: [] };
+  const root = archiveRoot(ctx, 'vscode', version);
+  return { records: await runSteps([{ fetch: { url: got.url, sha256: got.sha256, as: 'archive' } }, { mkdir: root }, { run: [windowsTar(ctx), '-xf', '{archive}', '-C', root] }], ctx) };
+}
+
 const app = (verb) => [
-  route({ os: ['windows'], manager: 'winget', managerHint: WINGET_HINT, owner: 'vendor-installer', pin: 'exact', permissions: ['network'], installRoot: '%LOCALAPPDATA%\\Programs\\Microsoft VS Code, for this user', integrity: 'winget checks the installer against the manifest InstallerSha256', source: SOURCES[0], plan: (ctx, { version }) => winget(verb, 'Microsoft.VisualStudioCode', version) }),
+  route({ os: ['windows'], name: 'winget Microsoft.VisualStudioCode', offers: (ctx, v) => wingetOffers(ctx, 'Microsoft.VisualStudioCode', v), manager: 'winget', managerHint: WINGET_HINT, owner: 'vendor-installer', pin: 'exact', permissions: ['network'], installRoot: '%LOCALAPPDATA%\\Programs\\Microsoft VS Code, for this user', integrity: 'winget checks the installer against the manifest InstallerSha256', source: SOURCES[0], plan: (ctx, { version }) => winget(verb, 'Microsoft.VisualStudioCode', version) }),
+  route({ os: ['windows'], name: 'Microsoft versioned archive', owner: 'agenv', pin: 'exact', permissions: ['network', 'write-home'], installRoot: 'the agenv tools folder, for this user', integrity: 'sha256 the VS Code update service publishes for that build', source: 'https://code.visualstudio.com/docs/supporting/faq#_previous-release-versions', offers: async (ctx, v) => Boolean(await archiveOf(ctx, v)), plan: () => [], apply: archiveApply, verify: (after, { version }) => after.installed === true && after.route?.version === version }),
   route({ os: ['macos'], manager: 'brew', managerHint: BREW_HINT, pin: 'prefix', available: (ctx) => brewStable(ctx, 'visual-studio-code', { cask: true }), permissions: ['network'], installRoot: '/Applications/Visual Studio Code.app', integrity: 'Homebrew checks the download sha256 its cask records', source: SOURCES[1], plan: () => brew(verb, 'visual-studio-code', { cask: true }) }),
   route({ os: ['linux'], manager: 'snap', managerHint: 'this route needs snapd (https://snapcraft.io/docs/installing-snapd)', pin: 'prefix', available: snapAvailable, permissions: ['network', 'elevate'], installRoot: '/snap/code', integrity: 'snapd checks the snap against its signed assertion', source: SOURCES[2], plan: (ctx) => [{ run: asRoot(ctx, ['snap', verb === 'install' ? 'install' : 'refresh', 'code', ...(verb === 'install' ? ['--classic'] : [])]) }] }),
 ];

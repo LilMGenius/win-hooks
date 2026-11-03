@@ -214,3 +214,34 @@ test('a Windows run acting on another home never writes the user PATH', async (t
   await assert.rejects(runSteps([{ pathAdd: dir }], { env: process.env, platform: 'win32', home, windowsPath }), (e) => e.code === 'foreign-home');
   assert.deepEqual(writes, []);
 });
+
+test('a missing tool agenv can only detect is planned as blocked with its reason, so the rest of the load still runs', async (t) => {
+  const real = await builtinRegistry();
+  const registry = createRegistry([real.get('gh'), fakeAdapter()]);
+  const w = world(t);
+  const entries = await planTools({ registry, profile: { tools: [{ id: 'gh', version: '2.0.0' }, { id: 'faketool', version: '1.0.0' }] }, inventory: null, ctx: { ...w.ctx, env: { ...w.ctx.env, PATH: w.bin } } });
+  const gh = entries.find((e) => e.id === 'gh');
+  assert.deepEqual([gh.operation, gh.preflight.blocked.status, gh.preflight.blocked.code], ['install', 'unsupported', 'no-install-adapter']);
+  assert.equal(entries.find((e) => e.id === 'faketool').preflight.status, 'planned');
+});
+
+
+test('an exact pin falls through to the next route that offers it, and blocks naming every route tried when none does', async (t) => {
+  const { lifecycleAdapter, route, unsupported, preflight: pf } = await import('../src/lifecycle.mjs');
+  const SRC = 'https://example.invalid/x';
+  const mk = (offered) => lifecycleAdapter({ id: 'pinned', commands: ['pinned'], detect: async () => ({ installed: false }), sources: [SRC], operations: {
+    install: [route({ os: ['windows', 'macos', 'linux'], name: 'manager', offers: async (c, v) => offered.manager.includes(v), source: SRC, plan: () => [{ run: ['manager-step'] }] }), route({ os: ['windows', 'macos', 'linux'], name: 'vendor archive', offers: async (c, v) => offered.archive.includes(v), source: SRC, plan: () => [{ run: ['archive-step'] }] })],
+    update: unsupported('x', SRC), configure: unsupported('x', SRC), repair: unsupported('x', SRC), auth: unsupported('x', SRC), service: unsupported('x', SRC), uninstall: unsupported('x', SRC) } });
+  const ctx = { env: {}, platform: process.platform, home: '/' };
+  const viaArchive = await pf(mk({ manager: ['2.0.0'], archive: ['1.5.0'] }), 'install', ctx, { version: '1.5.0' }, { installed: false });
+  assert.deepEqual([viaArchive.status, viaArchive.steps[0].run[0], viaArchive.tried], ['planned', 'archive-step', ['manager']]);
+  const none = await pf(mk({ manager: ['2.0.0'], archive: ['2.0.0'] }), 'install', ctx, { version: '1.5.0' }, { installed: false });
+  assert.deepEqual([none.blocked.status, none.blocked.code], ['unsupported', 'version-unavailable']);
+  assert.match(none.blocked.reason, /1\.5\.0 is offered by none of the routes tried: manager, vendor archive/);
+  const pinned = mk({ manager: [], archive: [] });
+  const needy = fakeAdapter({ id: 'needy', requires: ['pinned'] });
+  const w = world(t);
+  const entries = await planTools({ registry: createRegistry([pinned, needy]), profile: { tools: [{ id: 'pinned', version: '1.5.0' }, { id: 'needy', version: '1.0.0' }] }, inventory: null, ctx: w.ctx });
+  assert.deepEqual(entries.map((e) => [e.id, e.preflight.blocked?.code]), [['needy', 'blocked-behind'], ['pinned', 'version-unavailable']], 'the dependent is blocked behind, not failed');
+});
+

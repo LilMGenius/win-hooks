@@ -23,7 +23,9 @@ export function machine(values, env = process.env) {
   // AGENV_CATALOG_ROOT points catalog, adopt, follow and the window at another catalog (a test's
   // disposable one); unset, the catalog the package ships is used.
   const catalogRoot = env.AGENV_CATALOG_ROOT ? path.resolve(env.AGENV_CATALOG_ROOT) : undefined;
-  return { home, stateRoot, catalogRoot, platform: process.platform, arch: process.arch, env, journal: () => (journal ??= openJournal({ stateRoot, home })) };
+  // Where adapters that own their install (cli-proxy-api's versioned releases) put it, per user.
+  const installRoot = path.resolve(env.AGENV_INSTALL_ROOT ?? (process.platform === 'win32' && env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'agenv', 'tools') : path.join(home, '.local', 'share', 'agenv', 'tools')));
+  return { home, stateRoot, catalogRoot, installRoot, platform: process.platform, arch: process.arch, env, journal: () => (journal ??= openJournal({ stateRoot, home })) };
 }
 
 export function profileRoot(values, env = process.env) {

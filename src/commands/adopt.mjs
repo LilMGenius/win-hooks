@@ -17,7 +17,7 @@ async function context(values, m) {
   const root = m.catalogRoot ?? CATALOG_ROOT;
   const entry = loadCatalog({ registry, support, root }).find((e) => e.id === values.profile);
   if (!entry) throw new UsageError('no catalog profile named ' + values.profile);
-  return { registry, support, root, entry, ctx: { env: m.env, platform: m.platform, arch: m.arch, home: m.home } };
+  return { registry, support, root, entry, ctx: { env: m.env, platform: m.platform, arch: m.arch, home: m.home, installRoot: m.installRoot } };
 }
 
 const describe = (p) => p.planned.plan.actions.map((a) => a.action.operation + ' ' + a.action.adapterId + (a.action.inputs.version ? ' ' + a.action.inputs.version : '') + (a.blocked ? ' (blocked, ' + a.blocked.status + ': ' + a.blocked.reason + ')' : ''));

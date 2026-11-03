@@ -54,14 +54,18 @@ export class LifecycleError extends Error {
 //                         manager missing now is then not a blocker, since it arrives first
 //   satisfied(observation, inputs)  configure only: whether the machine already holds these
 //                         settings, so load plans the action only when it would change something
-export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, managerFrom = null, satisfied = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null }) {
+//   offers(ctx, version)  whether this route can install that exact version; a route that cannot is
+//                         skipped for the next route on the same OS (a vendor's versioned archive
+//                         after a package manager that has moved on)
+//   name                  how the plan names the route when it reports what it tried
+export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, managerFrom = null, satisfied = null, offers = null, name = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null }) {
   if (!Array.isArray(oses) || !oses.length) throw new Error('a route names the OSes it applies to');
   if (typeof plan !== 'function') throw new Error('a route needs plan()');
   if (!source) throw new Error('a route cites its official source');
   if (!PIN_MODES.includes(pin)) throw new Error('pin is one of ' + PIN_MODES.join(', '));
   if (pin === 'prefix' && typeof available !== 'function') throw new Error('a prefix-pinned route reports the version its manager offers through available()');
   if (managerFrom && !requires.includes(managerFrom)) throw new Error('managerFrom must name an adapter the route requires');
-  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, managerFrom, satisfied, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
+  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, managerFrom, satisfied, offers, name, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
 }
 
 // os narrows the entry to the OSes it explains, so one operation can give each platform its own
@@ -121,8 +125,8 @@ export function versionMatches(version, pin) {
 }
 
 // What an operation would do on this platform, without doing it or reading anything.
-export function planOperation(adapter, operation, ctx, inputs = {}) {
-  const decl = declarationFor(adapter, operation, ctx.platform);
+export function planOperation(adapter, operation, ctx, inputs = {}, chosen = null) {
+  const decl = chosen ?? declarationFor(adapter, operation, ctx.platform);
   if (!decl.supported) return { status: decl.kind === 'not-applicable' ? 'not-applicable' : 'unsupported', reason: decl.reason, source: decl.source };
   if (decl.userAction) return { status: 'needs-auth', reason: decl.instruction, source: decl.source, steps: [] };
   if (decl.userConsent) return { status: 'needs-consent', reason: decl.instruction, source: decl.source, steps: [] };
@@ -147,9 +151,30 @@ const blocked = (status, code, reason, source = null, extra = {}) => ({ status: 
 
 // Everything that would stop the operation, read before anything changes. observation is the
 // adapter's detection on this machine.
+// Exact pins (the founder ruling of 2026-11-04): every route on this OS that can say whether it
+// offers the exact version is asked in order, and the first that does is used; when none does, the
+// tool is blocked, naming the version and every route tried. Nothing installs a nearby version.
 export async function preflight(adapter, operation, ctx, inputs = {}, observation = null) {
+  const where = osOf(ctx.platform);
+  const routes = (adapter.operations[operation] ?? []).filter((d) => d.supported && d.kind === 'route' && d.os.includes(where));
+  if (!inputs.version || !['install', 'update'].includes(operation) || !routes.some((d) => d.offers)) return preflightRoute(adapter, operation, ctx, inputs, observation, null);
+  const tried = [];
+  for (const d of routes) {
+    if (d.offers) {
+      let ok = false;
+      try { ok = await d.offers(ctx, inputs.version); } catch {}
+      if (!ok) { tried.push(d.name ?? d.manager ?? 'route'); continue; }
+    }
+    const ready = await preflightRoute(adapter, operation, ctx, inputs, observation, d);
+    if (ready.status === 'blocked' && ready.blocked.code === 'missing-manager' && routes.indexOf(d) < routes.length - 1) { tried.push((d.name ?? d.manager) + ' (missing)'); continue; }
+    return tried.length ? { ...ready, tried } : ready;
+  }
+  return blocked('unsupported', 'version-unavailable', adapter.id + ' ' + inputs.version + ' is offered by none of the routes tried: ' + tried.join(', ') + '; agenv installs only the exact version', routes[0]?.source ?? null, { tried });
+}
+
+async function preflightRoute(adapter, operation, ctx, inputs, observation, chosen) {
   let planned;
-  try { planned = planOperation(adapter, operation, ctx, inputs); }
+  try { planned = planOperation(adapter, operation, ctx, inputs, chosen); }
   catch (e) { return blocked(e.status ?? 'failed', e.code ?? 'bad-route', e.message); }
   if (planned.status === 'unsupported') return blocked('unsupported', 'unsupported', planned.reason, planned.source);
   if (planned.status === 'not-applicable') return blocked('unsupported', 'not-applicable', planned.reason, planned.source);
@@ -439,8 +464,10 @@ export async function planTools({ registry, profile, inventory, ctx }) {
     const entry = { id, version, neededBy: neededBy ? [neededBy] : [], after: [], state: toolState(seen), operation: null, preflight: null };
     entries.set(id, entry);
     if (!adapter?.lifecycle) {
-      // A tool with detection only: missing means an install no adapter can run yet.
+      // A tool with detection only: missing means an install no adapter can run yet, planned as
+      // blocked with that reason so the rest of the load still runs.
       entry.operation = seen?.installed ? null : 'install';
+      if (entry.operation) entry.preflight = { status: 'blocked', blocked: { status: 'unsupported', code: 'no-install-adapter', reason: id + ' has no install route in agenv yet; install it yourself and load again' }, permissions: [], requires: [] };
       return entry;
     }
     // A prerequisite present at any version satisfies the tool that needs it; only a version the
@@ -456,6 +483,15 @@ export async function planTools({ registry, profile, inventory, ctx }) {
     return entry;
   };
     for (const t of profile.tools ?? []) await visit(t.id, t.version, null);
+  // A tool waiting on a blocked prerequisite is blocked behind it, not failed when it runs.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const e of entries.values()) {
+      if (e.preflight?.status === 'blocked') continue;
+      const dep = e.after.map((a) => entries.get(a)).find((d) => d?.preflight?.status === 'blocked');
+      if (dep) { e.preflight = { ...(e.preflight ?? {}), status: 'blocked', blocked: { status: dep.preflight.blocked.status, code: 'blocked-behind', reason: 'waits for ' + dep.id + ', which is blocked: ' + dep.preflight.blocked.reason } }; changed = true; }
+    }
+  }
   // Settings a profile gives a selected tool become its configure action when the adapter has a
   // configure route here that can say whether the machine already holds them; settings an adapter
   // leaves to profile files (notApplicable) are the files adapter's.
