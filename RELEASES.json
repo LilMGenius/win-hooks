@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.51.2",
+      "tag": "v0.51.2",
+      "at": "2026-11-04T08:05:00+09:00",
+      "through": "9f5ecac64e96cd4a0a406a1a6de70c48a35e8391",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "Windows journeys never installed agenv in the guest",
+          "breaking": false,
+          "sha": "9f5ecac64e96cd4a0a406a1a6de70c48a35e8391"
+        }
+      ]
+    },
+    {
       "version": "0.51.1",
       "tag": "v0.51.1",
       "at": "2026-11-04T07:58:37+09:00",
