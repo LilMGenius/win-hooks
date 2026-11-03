@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.10.3",
+      "tag": "v0.10.3",
+      "at": "2026-11-03T22:46:07+09:00",
+      "through": "83b5841506c0523178c6a69339ff4b8838eac00b",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "linked updates could retain stale file identities",
+          "breaking": false,
+          "sha": "83b5841506c0523178c6a69339ff4b8838eac00b"
+        }
+      ]
+    },
+    {
       "version": "0.10.2",
       "tag": "v0.10.2",
       "at": "2026-11-03T22:45:20+09:00",
