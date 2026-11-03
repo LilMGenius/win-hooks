@@ -194,3 +194,19 @@ test('an interrupted download retries at most twice and leaves no partial file',
   assert.equal(calls, 3);
   assert.deepEqual(readdirSync(cache2), []);
 });
+
+test('a gzip-encoded download is checked by its digest, not by the encoded content-length', async (t) => {
+  const { gzipSync } = await import('node:zlib');
+  const body = Buffer.from('#!/bin/sh\necho ' + 'x'.repeat(4000) + '\n');
+  const sha = createHash('sha256').update(body).digest('hex');
+  const packed = gzipSync(body);
+  // fetch hands back the decoded body while content-length still counts the encoded bytes.
+  const fetchImpl = async () => new Response(body, { status: 200, headers: { 'content-encoding': 'gzip', 'content-length': String(packed.length) } });
+  const cache = mkdtempSync(path.join(os.tmpdir(), 'agenv-gz-'));
+  t.after(() => rmSync(cache, { recursive: true, force: true }));
+  const got = await download({ url: 'https://example.invalid/install.sh', sha256: sha, cacheDir: cache, fetchImpl });
+  assert.equal(readFileSync(got.path).equals(body), true);
+  const plain = async () => new Response(body.subarray(0, 100), { status: 200, headers: { 'content-length': String(body.length) } });
+  await assert.rejects(download({ url: 'https://example.invalid/short', sha256: sha, cacheDir: path.join(cache, 'fresh'), fetchImpl: plain, attempts: 1 }), (e) => e.code === 'truncated', 'an unencoded short body is still truncated');
+});
+

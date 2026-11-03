@@ -36,7 +36,9 @@ async function attempt({ url, sha256, cacheDir, fetchImpl, signal, timeoutMs }) 
     try {
       await pipeline(Readable.fromWeb(res.body), new Transform({ transform(chunk, _, done) { hash.update(chunk); bytes += chunk.length; done(null, chunk); } }), createWriteStream(temp));
     } catch (e) { throw new DownloadError('interrupted', 'download of ' + url + ' stopped after ' + bytes + ' bytes: ' + e.message, !signal?.aborted); }
-    if (expected && bytes !== expected) throw new DownloadError('truncated', url + ' sent ' + bytes + ' of ' + expected + ' bytes', true);
+    // content-length counts the encoded body; a gzip-encoded response decodes to more bytes, and
+    // the sha256 below guards those bytes either way.
+    if (expected && !res.headers.get('content-encoding') && bytes !== expected) throw new DownloadError('truncated', url + ' sent ' + bytes + ' of ' + expected + ' bytes', true);
     const got = hash.digest('hex');
     if (got !== sha256) throw new DownloadError('digest-mismatch', url + ' has sha256 ' + got + ', expected ' + sha256);
     const final = path.join(cacheDir, sha256);

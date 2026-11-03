@@ -116,10 +116,14 @@ async function shimTarget(file) {
   // The shim spells its path with backslashes; joined per segment, it is a path on any platform.
   const at = (rel) => path.join(path.dirname(file), ...rel.split('\\'));
   if (m) return at(m[1]);
-  // npm 11's own npm.cmd names its script in a variable: SET "NPM_CLI_JS=%~dp0\node_modules\npm\bin\npm-cli.js"
-  // (measured 2026-11-03 with Node 24.22.1 on the clean Windows guest).
-  const set = text.match(/%~dp0\\([^"\r\n%]+\.(?:c|m)?js)/i);
-  return set ? at(set[1]) : null;
+  // npm 11's own npm.cmd names its scripts in variables and starts one of them on the line that
+  // passes the arguments on: SET "NPM_CLI_JS=%~dp0\...\npm-cli.js" ... "%NODE_EXE%" "%NPM_CLI_JS%" %*.
+  // It also sets NPM_PREFIX_JS, a helper that only prints the prefix, so the started one is chosen
+  // (measured 2026-11-03 with Node 24.22.1 on the clean Windows guest, where the first .js won).
+  const vars = Object.fromEntries([...text.matchAll(/SET "(\w+)=%~dp0\\([^"\r\n%]+\.(?:c|m)?js)"/gi)].map((m) => [m[1].toUpperCase(), m[2]]));
+  const started = text.match(/"%(\w+)%"\s+%\*/);
+  const rel = started && vars[started[1].toUpperCase()];
+  return rel ? at(rel) : null;
 }
 
 function runningAsSea() {
