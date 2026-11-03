@@ -1,0 +1,154 @@
+{
+  "$comment": "Task 38's decision on the default --jobs, from scripts/benchmark.mjs compare over the reports named here; the reports live in the run's local evidence and are identified by sha256. Re-measure with node scripts/qa.mjs --case performance --variant happy --live <guest> when the engine's scheduling changes.",
+  "decidedAt": "2026-11-03T17:53:33.345Z",
+  "method": "30 journeys per cohort (cold, warm) per jobs value (1, 4) on each clean guest restored from its base snapshot; one root per guest so action ids and resulting trees compare byte for byte; adopt 4 only if every cohort on every guest has identical outcomes, a lower median and a p95 at most 5% above serial",
+  "defaultJobs": 1,
+  "adopted": false,
+  "reasons": [
+    "linux warm: median 3118.5 ms is not below 2988.1 ms",
+    "win32 cold: median 10429.4 ms is not below 7967.8 ms",
+    "win32 cold: p95 12411.6 ms exceeds 10614.6 ms by more than 5%",
+    "win32 warm: median 7447.8 ms is not below 6923.8 ms",
+    "win32 warm: p95 11241.2 ms exceeds 9076.3 ms by more than 5%"
+  ],
+  "guests": {
+    "agenv-ubuntu-lts": {
+      "backend": "hyperv",
+      "build": "Ubuntu 24.04.5 LTS 6.8.0-147-generic",
+      "snapshotId": "b8f57b15-1848-432f-ad31-c2a7cc56d844",
+      "restoredAt": "2026-11-03T17:25:27.1373219Z",
+      "runStartedAt": "2026-11-03T17:25:38.037Z"
+    },
+    "agenv-win11-eval": {
+      "backend": "hyperv",
+      "build": "26300.9457",
+      "snapshotId": "e8f52f80-f8b6-447e-8e6a-ecab46c22dfa",
+      "restoredAt": "2026-11-03T17:32:49.1601058Z",
+      "runStartedAt": "2026-11-03T17:33:44.5557946Z"
+    }
+  },
+  "reports": [
+    {
+      "guest": "agenv-ubuntu-lts",
+      "jobs": 1,
+      "sha256": "b481c7112b242b7cbe6f8089de041a00971b8619a5d5dfb9d9e666eba5c4737a",
+      "platform": "linux",
+      "release": "6.8.0-147-generic",
+      "cpus": 2,
+      "memoryBytes": 1994702848,
+      "agenvSha256": "c34f8086d18d76c4a0c11a9eeb90820890aa4b39af8582e27477b37d5b553765",
+      "files": 24,
+      "runsPerCohort": 30
+    },
+    {
+      "guest": "agenv-ubuntu-lts",
+      "jobs": 4,
+      "sha256": "0a2d77f07809488f2208540bf00474bbd66495bd37f6acda8d8a2712182fdc1c",
+      "platform": "linux",
+      "release": "6.8.0-147-generic",
+      "cpus": 2,
+      "memoryBytes": 1994702848,
+      "agenvSha256": "c34f8086d18d76c4a0c11a9eeb90820890aa4b39af8582e27477b37d5b553765",
+      "files": 24,
+      "runsPerCohort": 30
+    },
+    {
+      "guest": "agenv-win11-eval",
+      "jobs": 1,
+      "sha256": "d5730e0d457a0ce592401cdf2e19ebd5326eeebd10492fa0d2bf0ed483cda11c",
+      "platform": "win32",
+      "release": "10.0.26300",
+      "cpus": 4,
+      "memoryBytes": 4293808128,
+      "agenvSha256": "228b948593d81d2eb59957d50a88319d923c5367423a7bb7379ca419529f51eb",
+      "files": 24,
+      "runsPerCohort": 30
+    },
+    {
+      "guest": "agenv-win11-eval",
+      "jobs": 4,
+      "sha256": "c8db6f3ece8ce05bd92272e80f14b21758b0978d783d998be872297ff730c845",
+      "platform": "win32",
+      "release": "10.0.26300",
+      "cpus": 4,
+      "memoryBytes": 4293808128,
+      "agenvSha256": "228b948593d81d2eb59957d50a88319d923c5367423a7bb7379ca419529f51eb",
+      "files": 24,
+      "runsPerCohort": 30
+    }
+  ],
+  "totalsMs": [
+    {
+      "platform": "linux",
+      "cohort": "cold",
+      "serial": {
+        "n": 30,
+        "median": 2646.9,
+        "p95": 4643.7,
+        "min": 1703.1,
+        "max": 4782.5
+      },
+      "parallel": {
+        "n": 30,
+        "median": 2175.9,
+        "p95": 3195.1,
+        "min": 1783.9,
+        "max": 3872.5
+      }
+    },
+    {
+      "platform": "linux",
+      "cohort": "warm",
+      "serial": {
+        "n": 30,
+        "median": 2988.1,
+        "p95": 4728,
+        "min": 2224.5,
+        "max": 4960.6
+      },
+      "parallel": {
+        "n": 30,
+        "median": 3118.5,
+        "p95": 4052.3,
+        "min": 1813.5,
+        "max": 5716.8
+      }
+    },
+    {
+      "platform": "win32",
+      "cohort": "cold",
+      "serial": {
+        "n": 30,
+        "median": 7967.8,
+        "p95": 10614.6,
+        "min": 6790.6,
+        "max": 15925
+      },
+      "parallel": {
+        "n": 30,
+        "median": 10429.4,
+        "p95": 12411.6,
+        "min": 6636.9,
+        "max": 13040.2
+      }
+    },
+    {
+      "platform": "win32",
+      "cohort": "warm",
+      "serial": {
+        "n": 30,
+        "median": 6923.8,
+        "p95": 9076.3,
+        "min": 5203.7,
+        "max": 9244
+      },
+      "parallel": {
+        "n": 30,
+        "median": 7447.8,
+        "p95": 11241.2,
+        "min": 5406.8,
+        "max": 29123.8
+      }
+    }
+  ]
+}
