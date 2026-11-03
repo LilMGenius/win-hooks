@@ -17,6 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { LifecycleError, lifecycleAdapter, notApplicable, route, runArgv, unsupported, userAction, userAuth } from '../../src/lifecycle.mjs';
 import { APT_HINT, asRoot } from '../../src/managers.mjs';
+import { probeFailed, readIfPresent } from '../probes.mjs';
 
 export const SOURCES = Object.freeze({
   claude: 'https://support.claude.com/en/articles/10065433-install-claude-desktop',
@@ -34,14 +35,16 @@ export const APPS = Object.freeze({
   'chatgpt-desktop': { msix: 'OpenAI.Codex', bundle: 'ChatGPT.app', deb: null, alias: 'chatgpt-desktop.exe' },
 });
 
-const ps = (script) => [path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
+// The PowerShell of the environment the adapter acts in (ctx.env), so a probe reads that machine.
+const ps = (ctx, script) => [path.join((ctx.env ?? process.env).SystemRoot ?? process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
 
 export function parseAppx(stdout) {
-  try { const j = JSON.parse(String(stdout).trim() || 'null'); return j ? [].concat(j) : []; } catch { return []; }
+  const j = JSON.parse(String(stdout).trim() || 'null');
+  return j ? [].concat(j) : [];
 }
 
 function plistVersion(file) {
-  try { return readFileSync(file, 'utf8').match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1] ?? null; } catch { return null; }
+  return readIfPresent(() => readFileSync(file, 'utf8'), '').match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1] ?? null;
 }
 
 export function parseDpkg(stdout) {
@@ -52,11 +55,15 @@ export function parseDpkg(stdout) {
 // The OS's own install records, read-only. ctx.appRecords replaces them in fixtures.
 const records = {
   async msix(ctx, name) {
-    const r = await runArgv(ps("Get-AppxPackage -Name '" + name + "' | Select-Object Name,Version,InstallLocation,PackageFamilyName | ConvertTo-Json -Compress"), ctx, { timeoutMs: 60_000 }).catch(() => null);
-    return parseAppx(r?.stdout?.text)[0] ?? null;
+    const r = await runArgv(ps(ctx, "Get-AppxPackage -Name '" + name + "' | Select-Object Name,Version,InstallLocation,PackageFamilyName | ConvertTo-Json -Compress"), ctx, { timeoutMs: 60_000 });
+    if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + name, r);
+    return parseAppx(r.stdout.text)[0] ?? null;
   },
   async dpkg(ctx, pkg) {
-    const r = await runArgv(['dpkg-query', '-W', '-f', '${Status}\t${Version}', pkg], ctx, { timeoutMs: 30_000 }).catch(() => null);
+    // No dpkg-query means no Debian package database, so the package is absent; dpkg-query exits 1
+    // for a package it does not know. A query that timed out answered nothing.
+    const r = await runArgv(['dpkg-query', '-W', '-f', '${Status}\t${Version}', pkg], ctx, { timeoutMs: 30_000 }).catch((e) => { if (e.code === 'command-missing') return null; throw e; });
+    if (r?.timedOut) throw probeFailed('dpkg-query ' + pkg, r);
     return r?.exit === 0 ? parseDpkg(r.stdout.text) : null;
   },
   bundle: (ctx, file) => (existsSync(file) ? { version: plistVersion(path.join(file, 'Contents', 'Info.plist')) } : null),

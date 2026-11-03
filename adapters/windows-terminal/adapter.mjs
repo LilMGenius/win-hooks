@@ -6,6 +6,7 @@
 import path from 'node:path';
 import { lifecycleAdapter, notApplicable, route, runArgv, unsupported } from '../../src/lifecycle.mjs';
 import { WINGET_HINT, winget, wingetOffers } from '../../src/managers.mjs';
+import { probeFailed } from '../probes.mjs';
 import { settingsFiles } from '../settings-files.mjs';
 
 export const SOURCES = Object.freeze({ install: 'https://learn.microsoft.com/en-us/windows/terminal/install', releases: 'https://github.com/microsoft/terminal/releases' });
@@ -15,15 +16,18 @@ export const FILES = Object.freeze([
   { live: '{LOCALAPPDATA}/Microsoft/Windows Terminal/settings.json', optional: true, secret: false, windowsOnly: true, reason: 'unpackaged installs (Scoop, Chocolatey)' },
 ]);
 
-const ps = (script) => [path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
+// The PowerShell of the environment the adapter acts in (ctx.env), so a probe reads that machine.
+const ps = (ctx, script) => [path.join((ctx.env ?? process.env).SystemRoot ?? process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
 
 export async function detect(ctx) {
   const obs = { id: 'windows-terminal', installed: false, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [], settings: [] };
   if (ctx.platform !== 'win32') return obs;
   obs.settings = settingsFiles(FILES, ctx);
   const pkg = ctx.msixRecord ? await ctx.msixRecord(PACKAGE) : await (async () => {
-    const r = await runArgv(ps("Get-AppxPackage -Name '" + PACKAGE + "' | Select-Object Version,InstallLocation | ConvertTo-Json -Compress"), ctx, { timeoutMs: 60_000 }).catch(() => null);
-    try { return JSON.parse(String(r?.stdout?.text ?? '').trim() || 'null'); } catch { return null; }
+    const r = await runArgv(ps(ctx, "Get-AppxPackage -Name '" + PACKAGE + "' | Select-Object Version,InstallLocation | ConvertTo-Json -Compress"), ctx, { timeoutMs: 60_000 });
+    if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + PACKAGE, r);
+    const text = String(r.stdout.text ?? '').trim();
+    return text ? JSON.parse(text) : null;
   })();
   if (pkg) {
     obs.installed = true;

@@ -11,6 +11,7 @@ import path from 'node:path';
 import { commandAdapter } from '../../src/adapters.mjs';
 import { lifecycleAdapter, route, unsupported, userAuth } from '../../src/lifecycle.mjs';
 import { npmRoute } from '../npm-global.mjs';
+import { readIfPresent } from '../probes.mjs';
 
 export const PACKAGE = '@bitkyc08/opencodex';
 export const DEFAULT_PORT = 10100;
@@ -53,9 +54,7 @@ export function codexRouteOf(text) {
 }
 
 export function readCodexRoute(ctx) {
-  let text = null;
-  try { text = readFileSync(path.join(codexHome(ctx), 'config.toml'), 'utf8'); } catch {}
-  return codexRouteOf(text);
+  return codexRouteOf(readIfPresent(() => readFileSync(path.join(codexHome(ctx), 'config.toml'), 'utf8')));
 }
 
 // The address opencodex listens on for this profile.

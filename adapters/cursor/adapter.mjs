@@ -69,7 +69,8 @@ export async function detectDesktop(ctx) {
   for (const c of desktopCandidates(ctx)) {
     if (!existsSync(c.exe)) continue;
     let version = null;
-    try { version = JSON.parse(readFileSync(c.pkg, 'utf8')).version ?? null; } catch {}
+    // The app is there either way; a package.json it cannot read leaves the version unknown and says why.
+    try { version = JSON.parse(readFileSync(c.pkg, 'utf8')).version ?? null; } catch (e) { obs.ambiguities.push({ kind: 'unreadable-version', detail: c.pkg + ': ' + (e.code ?? e.message) }); }
     obs.candidates.push({ path: c.exe, realPath: c.exe, manager: 'vendor-installer', version });
   }
   obs.installed = obs.candidates.length > 0;

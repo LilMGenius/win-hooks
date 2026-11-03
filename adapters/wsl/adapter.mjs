@@ -8,6 +8,7 @@
 // never runs it.
 import path from 'node:path';
 import { lifecycleAdapter, notApplicable, runArgv, unsupported, userAction } from '../../src/lifecycle.mjs';
+import { probeFailed } from '../probes.mjs';
 import { settingsFiles } from '../settings-files.mjs';
 
 export const SOURCES = Object.freeze({ install: 'https://learn.microsoft.com/en-us/windows/wsl/install', config: 'https://learn.microsoft.com/en-us/windows/wsl/wsl-config' });
@@ -20,17 +21,20 @@ export function parseWslVersion(text) {
   return String(text ?? '').replace(/\u0000/g, '').match(/(\d+\.\d+\.\d+\.\d+)/)?.[1] ?? null;
 }
 
-const wslExe = () => path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'wsl.exe');
+const wslExe = (ctx) => path.join((ctx.env ?? process.env).SystemRoot ?? process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'wsl.exe');
 export async function detect(ctx) {
   const obs = { id: 'wsl', installed: false, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [], settings: [] };
   if (ctx.platform !== 'win32') return obs;
   obs.settings = settingsFiles(FILES, ctx);
-  const r = ctx.wslVersion ? await ctx.wslVersion() : await runArgv([wslExe(), '--version'], ctx, { timeoutMs: 30_000 }).catch(() => null);
-  const version = r?.exit === 0 ? parseWslVersion(r.stdout?.text ?? r.stdout) : null;
+  const r = ctx.wslVersion ? await ctx.wslVersion() : await runArgv([wslExe(ctx), '--version'], ctx, { timeoutMs: 30_000 });
+  // A missing wsl.exe or the inbox usage error is an absent WSL; a query that timed out or could
+  // not start answered nothing.
+  if (r.timedOut || (r.error && r.error !== 'ENOENT')) throw probeFailed('wsl --version', r);
+  const version = r.exit === 0 ? parseWslVersion(r.stdout?.text ?? r.stdout) : null;
   // An inbox wsl.exe without the WSL package answers --version with a usage error.
   obs.installed = version !== null;
   obs.executable = version !== null;
-  if (version) obs.route = { path: wslExe(), realPath: wslExe(), manager: 'msix', ownership: 'system', version, architecture: null };
+  if (version) obs.route = { path: wslExe(ctx), realPath: wslExe(ctx), manager: 'msix', ownership: 'system', version, architecture: null };
   return obs;
 }
 

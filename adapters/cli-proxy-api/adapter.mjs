@@ -11,6 +11,7 @@ import { whichAll } from '../../src/adapters.mjs';
 import { probe, run } from '../../src/runtime.mjs';
 import { classifyStop, commands, definition, killCommand, layout, ownedName, ownedProcesses, parseProcessList, processListCommand, reconcileVersion, shimText } from '../../src/platform/startup.mjs';
 import { lifecycleAdapter, notApplicable, osOf, route, runArgv, userAuth } from '../../src/lifecycle.mjs';
+import { readIfPresent } from '../probes.mjs';
 
 export const ID = 'cli-proxy-api';
 export const NAME = ownedName(ID);
@@ -100,13 +101,12 @@ async function versionOf(exe, ctx) {
 
 export function ownedVersions(ctx) {
   const l = layoutFor(ctx);
-  let names = [];
-  try { names = readdirSync(l.versionsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch {}
+  const names = readIfPresent(() => readdirSync(l.versionsDir, { withFileTypes: true }), []).filter((d) => d.isDirectory()).map((d) => d.name);
   return names.sort().map((version) => ({ version, executable: existsSync(path.join(l.versionsDir, version, exeName(ctx.platform))) && existsSync(path.join(l.versionsDir, version, l.executable)) }));
 }
 
 export function readPointer(ctx) {
-  try { return readFileSync(layoutFor(ctx).pointer, 'utf8').trim() || null; } catch { return null; }
+  return readIfPresent(() => readFileSync(layoutFor(ctx).pointer, 'utf8'), '').trim() || null;
 }
 
 export async function detect(ctx) {
