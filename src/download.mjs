@@ -1,0 +1,67 @@
+// Downloads that can only ever hand back verified bytes. The body streams into a temporary file
+// beside the cache while being hashed; only a matching sha256 renames it to its digest-named
+// cache entry, so a truncated, interrupted or wrong file is deleted and never returned, and a
+// cache hit is re-hashed before use. A transient failure (no connection, reset, 5xx) is retried
+// at most twice; a wrong digest is not transient and is never retried.
+import { createHash, randomUUID } from 'node:crypto';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
+export class DownloadError extends Error {
+  constructor(code, message, transient = false) {
+    super(message);
+    this.code = code;
+    this.transient = transient;
+  }
+}
+
+async function hashFile(file) {
+  const h = createHash('sha256');
+  await pipeline(createReadStream(file), new Transform({ transform(chunk, _, done) { h.update(chunk); done(); } }));
+  return h.digest('hex');
+}
+
+async function attempt({ url, sha256, cacheDir, fetchImpl, signal, timeoutMs }) {
+  const temp = path.join(cacheDir, '.partial-' + randomUUID());
+  const hash = createHash('sha256');
+  let bytes = 0;
+  try {
+    let res;
+    try { res = await fetchImpl(url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs), redirect: 'follow' }); }
+    catch (e) { throw new DownloadError('fetch-failed', 'could not fetch ' + url + ': ' + e.message, !signal?.aborted); }
+    if (!res.ok) throw new DownloadError('http-' + res.status, url + ' answered ' + res.status, res.status >= 500);
+    const expected = Number(res.headers.get('content-length'));
+    try {
+      await pipeline(Readable.fromWeb(res.body), new Transform({ transform(chunk, _, done) { hash.update(chunk); bytes += chunk.length; done(null, chunk); } }), createWriteStream(temp));
+    } catch (e) { throw new DownloadError('interrupted', 'download of ' + url + ' stopped after ' + bytes + ' bytes: ' + e.message, !signal?.aborted); }
+    if (expected && bytes !== expected) throw new DownloadError('truncated', url + ' sent ' + bytes + ' of ' + expected + ' bytes', true);
+    const got = hash.digest('hex');
+    if (got !== sha256) throw new DownloadError('digest-mismatch', url + ' has sha256 ' + got + ', expected ' + sha256);
+    const final = path.join(cacheDir, sha256);
+    renameSync(temp, final);
+    return { path: final, bytes, sha256: got, cached: false };
+  } finally {
+    rmSync(temp, { force: true });
+  }
+}
+
+export async function download({ url, sha256, cacheDir, fetchImpl = fetch, signal, timeoutMs = 120_000, attempts = 3 }) {
+  if (!/^[0-9a-f]{64}$/.test(sha256 ?? '')) throw new DownloadError('missing-digest', 'a download needs its sha256 before it starts');
+  mkdirSync(cacheDir, { recursive: true });
+  const final = path.join(cacheDir, sha256);
+  if (existsSync(final)) {
+    if ((await hashFile(final)) === sha256) return { path: final, bytes: null, sha256, cached: true };
+    rmSync(final, { force: true });
+  }
+  let last;
+  for (let i = 0; i < attempts; i++) {
+    try { return { ...(await attempt({ url, sha256, cacheDir, fetchImpl, signal, timeoutMs })), attempts: i + 1 }; }
+    catch (e) {
+      last = e;
+      if (!e.transient || signal?.aborted) break;
+    }
+  }
+  throw last;
+}
