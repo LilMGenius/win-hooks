@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.34.0",
+      "tag": "v0.34.0",
+      "at": "2026-11-04T02:42:23+09:00",
+      "through": "e8e2a95485bedccd615a575ae374eca840c64d31",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "contribute",
+          "subject": "capability gaps lacked a safe contribution path",
+          "breaking": false,
+          "sha": "e8e2a95485bedccd615a575ae374eca840c64d31"
+        }
+      ]
+    },
+    {
       "version": "0.33.1",
       "tag": "v0.33.1",
       "at": "2026-11-04T02:37:17+09:00",
