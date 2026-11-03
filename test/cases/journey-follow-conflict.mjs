@@ -41,7 +41,7 @@ async function journey(ctx, s, { editByHand }) {
   const plan = await agenv("adopt", "--profile", ID)
   const adopted = await agenv("adopt", "--profile", ID, "--approve", plan.json?.plan?.digest ?? "none")
   ctx.check("adopted-setting-written", plan.exit === 3 && adopted.exit === 0 && json((await s.read(settings)) ?? "")?.theme === "dark", { plan: plan.exit, adopt: adopted.exit, results: adopted.json?.results })
-  if (editByHand) await s.write(settings, JSON.stringify({ theme: "solarized" }))
+  if (editByHand) { await s.write(settings, JSON.stringify({ theme: "solarized" })); s.note?.("# the person sets theme solarized in ~/.settingtool.json by hand") }
   const mine = await s.read(settings)
   const rev2 = await publish("light")
   let followed = await agenv("follow", "--profile", ID)
@@ -105,7 +105,8 @@ export async function live(ctx, target) {
     g.transcript.push("$ " + shown, "  exit " + out.exit + "  status " + (out.json?.status ?? "-") + (out.json?.results ? "  results " + out.json.results.map((x) => x.status + (x.summary ? ": " + x.summary.slice(0, 90) : "")).join(", ") : ""))
     return out
   }
-  await journey(ctx, { app: g.join(g.base, "app"), catalog, home: g.home, state: stateRoot(g), join: g.join, node, read: g.read, write: g.write }, { editByHand: true })
+  const note = (t) => g.transcript.push(t)
+  await journey(ctx, { app: g.join(g.base, "app"), catalog, home: g.home, state: stateRoot(g), join: g.join, node, read: g.read, write: g.write, note }, { editByHand: true })
   await g.capture("after")
   finish(ctx, g)
 }
