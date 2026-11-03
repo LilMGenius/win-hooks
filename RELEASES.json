@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.27.5",
+      "tag": "v0.27.5",
+      "at": "2026-11-04T01:50:48+09:00",
+      "through": "2cc03e65477f7b4595d2eaed5e07e9c5797fe3db",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "desktop-ui's missing tool was installed on Ubuntu runners",
+          "breaking": false,
+          "sha": "2cc03e65477f7b4595d2eaed5e07e9c5797fe3db"
+        }
+      ]
+    },
+    {
       "version": "0.27.4",
       "tag": "v0.27.4",
       "at": "2026-11-04T01:45:19+09:00",
