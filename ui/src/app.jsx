@@ -258,6 +258,8 @@ function Load({ session }) {
   )
 }
 
+// Run ids are <command>-<plan digest prefix>-<epoch ms>; the person reads the command and the plan.
+const runKind = (id) => { const [cmd, plan] = String(id).split("-"); return (cmd ? cmd[0].toUpperCase() + cmd.slice(1) : "Run") + (plan ? " (plan " + plan.slice(0, 8) + ")" : "") }
 const when = (iso) => { const t = new Date(iso); return isNaN(t) ? "—" : t.toLocaleString() }
 
 function History() {
@@ -270,8 +272,8 @@ function History() {
           <div class="bar"><p class="lede">{runs.length ? "Every change agenv made on this machine, newest first." : "agenv has not changed anything on this machine yet."}</p><Refresh state={h} what="history" /></div>
           {runs.length > 0 && (
             <div class="scroll"><table>
-              <thead><tr><th scope="col">Started</th><th scope="col">Run</th><th scope="col">Files written</th><th scope="col">Finished</th><th scope="col">Rolled back</th></tr></thead>
-              <tbody>{runs.map((r) => <tr key={r.runId}><td>{when(r.startedAt)}</td><td class="mono">{r.runId}</td><td>{r.writes}</td><td>{r.completed}</td><td>{r.rolledBack}{r.conflicts ? " (" + r.conflicts + " kept)" : ""}</td></tr>)}</tbody>
+              <thead><tr><th scope="col">Started</th><th scope="col">What ran</th><th scope="col">Files written</th><th scope="col">Finished</th><th scope="col">Rolled back</th></tr></thead>
+              <tbody>{runs.map((r) => <tr key={r.runId}><td>{when(r.startedAt)}</td><td title={r.runId}>{runKind(r.runId)}</td><td>{r.writes}</td><td>{r.completed}</td><td>{r.rolledBack}{r.conflicts ? " (" + r.conflicts + " kept)" : ""}</td></tr>)}</tbody>
             </table></div>
           )}
         </>
