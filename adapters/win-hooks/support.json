@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "reads the CLI package version and win-hooks status, which changes nothing; tier F fixtures",
+      "evidence": ".omo/evidence/agenv-execution/task-24"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "reports win-hooks absent or present; it has nothing to repair off Windows",
+      "evidence": ".omo/evidence/agenv-execution/task-24"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "reports win-hooks absent or present; it has nothing to repair off Windows",
+      "evidence": ".omo/evidence/agenv-execution/task-24"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "npm route at the pinned release after node, fresh-launch check; no clean-guest run yet"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "npm route at the pinned release after node, fresh-launch check; no clean-guest run yet"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "unverified",
+      "reason": "registers the plugin only with the hosts a profile names, through their own plugin commands"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unverified",
+      "reason": "win-hooks patch, then status must report every host healthy"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "win-hooks holds no account"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "win-hooks holds no account"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "not-applicable",
+      "reason": "win-hooks holds no account"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "win-hooks runs from the hosts own session hooks, not as a service agenv manages"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "win-hooks runs from the hosts own session hooks, not as a service agenv manages"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "not-applicable",
+      "reason": "win-hooks runs from the hosts own session hooks, not as a service agenv manages"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "agenv does not remove win-hooks; npm uninstall -g and the hosts plugin remove commands do"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    },
+    {
+      "adapter": "win-hooks",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only"
+    }
+  ]
+}
