@@ -47,7 +47,7 @@ test('every profile file an adapter owns is optional, under configs/ or secrets/
   assert.deepEqual(files.map((f) => f.repo), ['configs/codex/config.toml', 'configs/codex/lsp-client.json', 'configs/codex/lsp-runtime/null-lsp.mjs', 'configs/codex/lsp-runtime/package.json', 'configs/codex/lsp-runtime/pses-stdio.ps1', 'configs/codex/lsp-runtime/tsdk/typescript.js', 'configs/codex/lsp-runtime/unversion-diagnostics.mjs', 'secrets/npm/.npmrc']);
 });
 
-test('save --create makes the private snapshot repository under snapshotDefaults, saves with secrets left out, and pushes after approval', async (t) => {
+test('save --create makes the private snapshot repository under snapshotDefaults, saves with secrets left out, and pushes after approval', { timeout: 60_000 }, async (t) => {
   const w = machine(t);
   const missing = await save({}, w.m);
   assert.deepEqual([missing.exitCode, missing.error], [2, 'no-snapshot'], 'without --create nothing is made');
@@ -70,14 +70,14 @@ test('save --create makes the private snapshot repository under snapshotDefaults
   assert.ok(!saved.includes(w.home.replaceAll('\\', '/')), 'the home path is tokenized');
 });
 
-test('a name GitHub refuses falls back to the configured fallback', async (t) => {
+test('a name GitHub refuses falls back to the configured fallback', { timeout: 60_000 }, async (t) => {
   const w = machine(t, { FAKE_REFUSE_DOT: '1' });
   await save({ create: true }, w.m);
   assert.deepEqual(w.calls().filter((c) => c[1] === 'create').map((c) => c[2]), ['someone/.agenv', 'someone/dotagenv']);
 });
 
 
-test('an empty repository an interrupted --create left is reused, and one with history is never overwritten', async (t) => {
+test('an empty repository an interrupted --create left is reused, and one with history is never overwritten', { timeout: 60_000 }, async (t) => {
   const w = machine(t, { FAKE_EXISTING: 'someone/.agenv' });
   const r = await save({ create: true }, w.m);
   assert.equal(r.snapshot.repository, 'someone/.agenv');
