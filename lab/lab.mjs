@@ -9,6 +9,7 @@
 //   node lab/lab.mjs run --name N [--timeout-ms 80000] -- <exe> [args...]
 //   node lab/lab.mjs collect --name N --path <guest path> --dest <host dir>
 //   node lab/lab.mjs push --name N --src <host path> --dest <guest path>
+//   node lab/lab.mjs capture --name N --dest <file.jpg>   the guest display as Hyper-V renders it, 1024x768
 //   node lab/lab.mjs rebase --name N              re-read guest facts and retake its base snapshot
 //   node lab/lab.mjs scratch --name N             register a diskless throwaway guest to discard
 //   node lab/lab.mjs probe --facts F [--consent denied]   select a rung for recorded host facts
@@ -168,6 +169,10 @@ export async function main(argv) {
   if (cmd === "collect") {
     if (!values.path || !values.dest) throw Object.assign(new Error("collect needs --path and --dest"), { exitCode: 2 })
     return out(await backend.collect(guest, values.path, path.resolve(values.dest)))
+  }
+  if (cmd === "capture") {
+    if (!values.dest) throw Object.assign(new Error("capture needs --dest <file.jpg>"), { exitCode: 2 })
+    return out(await backend.capture(guest, path.resolve(values.dest)))
   }
   if (cmd === "push") {
     if (!values.src || !existsSync(values.src) || !values.dest) throw Object.assign(new Error("push needs an existing --src and a --dest"), { exitCode: 2 })

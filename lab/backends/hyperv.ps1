@@ -332,6 +332,29 @@ function Invoke-State {
   @{ exists = $true; vmId = "$($vm.Id)"; state = "$($vm.State)"; notes = $vm.Notes; snapshots = @(Get-VMSnapshot -VM $vm | ForEach-Object { @{ id = "$($_.Id)"; name = $_.Name; createdAt = Iso $_.CreationTime } }) }
 }
 
+# The guest's display as Hyper-V renders it (Msvm_VirtualSystemManagementService
+# GetVirtualSystemThumbnailImage, RGB565), saved as a JPEG no larger than the requested size.
+function Invoke-Capture {
+  $ns = 'root\virtualization\v2'
+  $vm = Get-CimInstance -Namespace $ns -ClassName Msvm_ComputerSystem -Filter "ElementName='$($req.name)'"
+  if (-not $vm) { throw "no VM named $($req.name)" }
+  $vssd = Get-CimAssociatedInstance -InputObject $vm -ResultClassName Msvm_VirtualSystemSettingData | Where-Object { $_.VirtualSystemType -eq 'Microsoft:Hyper-V:System:Realized' }
+  $svc = Get-CimInstance -Namespace $ns -ClassName Msvm_VirtualSystemManagementService
+  $w = [int]$req.width; $h = [int]$req.height
+  $r = Invoke-CimMethod -InputObject $svc -MethodName GetVirtualSystemThumbnailImage -Arguments @{ TargetSystem = $vssd; WidthPixels = [uint16]$w; HeightPixels = [uint16]$h }
+  if ($r.ReturnValue -ne 0 -or -not $r.ImageData) { throw "thumbnail returned $($r.ReturnValue)" }
+  Add-Type -AssemblyName System.Drawing
+  $bmp = New-Object System.Drawing.Bitmap $w, $h, ([System.Drawing.Imaging.PixelFormat]::Format16bppRgb565)
+  $lock = $bmp.LockBits((New-Object System.Drawing.Rectangle 0, 0, $w, $h), [System.Drawing.Imaging.ImageLockMode]::WriteOnly, $bmp.PixelFormat)
+  for ($y = 0; $y -lt $h; $y++) { [System.Runtime.InteropServices.Marshal]::Copy([byte[]]$r.ImageData, $y * $w * 2, [IntPtr]($lock.Scan0.ToInt64() + $y * $lock.Stride), $w * 2) }
+  $bmp.UnlockBits($lock)
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $req.dest) | Out-Null
+  $bmp.Save($req.dest, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  $bmp.Dispose()
+  @{ dest = $req.dest; width = $w; height = $h; bytes = (Get-Item -LiteralPath $req.dest).Length }
+}
+
+
 try {
   $result = switch ($req.op) {
     'provision' { Invoke-Provision }
@@ -347,6 +370,7 @@ try {
     'desktop' { Invoke-DesktopSession }
     'provision-linux' { Invoke-ProvisionLinux }
     'ip' { Invoke-Ip }
+    'capture' { Invoke-Capture }
     default { throw "unknown op $($req.op)" }
   }
   Write-Result @{ ok = $true; op = $req.op; result = $result }

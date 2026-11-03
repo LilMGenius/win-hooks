@@ -75,6 +75,11 @@ export async function collect(guest, guestPath, dest) {
   return { collected: [{ path: file, bytes: r.raw.length }] }
 }
 
+// The guest's display as Hyper-V renders it, saved as a JPEG at dest.
+export async function capture(guest, dest, { width = 1024, height = 768 } = {}) {
+  return call(guest, "capture", { dest, width, height })
+}
+
 // Copies a host file or directory into the guest at dest and returns the copy's sha256 (files).
 export async function push(guest, src, dest) {
   if (guest.os !== "linux") return call(guest, "push", { src, dest }, { timeoutMs: 600_000 })
