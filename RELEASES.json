@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.25.0",
+      "tag": "v0.25.0",
+      "at": "2026-11-04T01:25:08+09:00",
+      "through": "9a136a71d286080ccc2498db0b369e95e831977f",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "win-hooks",
+          "subject": "reusable repair had no explicit capability adapter",
+          "breaking": false,
+          "sha": "9a136a71d286080ccc2498db0b369e95e831977f"
+        }
+      ]
+    },
+    {
       "version": "0.24.0",
       "tag": "v0.24.0",
       "at": "2026-11-04T01:22:17+09:00",
