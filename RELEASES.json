@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.13.3",
+      "tag": "v0.13.3",
+      "at": "2026-11-03T23:10:05+09:00",
+      "through": "a7d9ad375946f7b0af1a97c0717ba110246c7268",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "startup",
+          "subject": "version changes left stale launch targets",
+          "breaking": false,
+          "sha": "a7d9ad375946f7b0af1a97c0717ba110246c7268"
+        }
+      ]
+    },
+    {
       "version": "0.13.2",
       "tag": "v0.13.2",
       "at": "2026-11-03T23:08:05+09:00",
