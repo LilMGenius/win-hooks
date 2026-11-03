@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.1.2",
+      "tag": "v0.1.2",
+      "at": "2026-11-03T21:49:41+09:00",
+      "through": "97925297cbec260a8353eec0c52e3800070c0007",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "package-boundary demanded a Windows-only line on every OS",
+          "breaking": false,
+          "sha": "97925297cbec260a8353eec0c52e3800070c0007"
+        }
+      ]
+    },
+    {
       "version": "0.1.1",
       "tag": "v0.1.1",
       "at": "2026-11-03T21:37:09+09:00",
