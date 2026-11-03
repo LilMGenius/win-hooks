@@ -136,3 +136,16 @@ test('catalog lists the founder profile, and adopt and follow change nothing wit
   assert.equal((await cli('adopt', '--profile', 'no-such-profile')).exit, 2);
 });
 
+
+test('contribute drafts without sending, and a send needs the exact preview', async (t) => {
+  const { cli } = world(t);
+  const drafted = await cli('contribute', '--adapter', 'ghostty', '--os', 'linux', '--operation', 'install', '--kind', 'gap', '--json');
+  assert.equal(drafted.exit, 3);
+  assert.equal(drafted.json.draft.kind, 'issue');
+  const wrong = await cli('contribute', '--send', drafted.json.draft.id, '--approve', '0'.repeat(64), '--json');
+  assert.equal(wrong.exit, 3, 'a wrong preview sends nothing');
+  assert.equal((await cli('contribute', '--withdraw', drafted.json.draft.id, '--json')).exit, 0);
+  assert.equal((await cli('contribute', '--send', drafted.json.draft.id, '--approve', drafted.json.draft.preview)).exit, 4, 'withdrawn is never sent');
+  assert.equal((await cli('contribute', '--adapter', 'codex', '--os', 'windows', '--operation', 'auth', '--kind', 'misconfiguration', '--json')).json.route.kind, 'doctor');
+});
+

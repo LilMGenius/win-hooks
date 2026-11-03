@@ -1,0 +1,22 @@
+name: Capability gap
+description: A tool, operation or platform agenv does not handle yet, drafted by agenv contribute
+title: "gap(<adapter or profile>): <operation> on <os>"
+labels: ["capability"]
+body:
+  - type: markdown
+    attributes:
+      value: "Run agenv contribute on your machine first: it routes local misconfiguration to agenv doctor, redacts the evidence and fills this form. Paste its draft below; never paste a journal, a config file or a token."
+  - type: input
+    id: duplicate-key
+    attributes:
+      label: Duplicate key
+      description: "target repository, adapter or profile id, OS and operation, as agenv contribute printed it"
+    validations:
+      required: true
+  - type: textarea
+    id: draft
+    attributes:
+      label: Draft from agenv contribute
+      description: "What is missing, the tested revision and the receipts, already redacted"
+    validations:
+      required: true

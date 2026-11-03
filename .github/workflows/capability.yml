@@ -1,0 +1,28 @@
+name: capability
+
+# Runs on every pull request, including ones from forks, with read-only access and no secrets:
+# it checks catalog and adapter metadata as data and never runs a profile's or adapter's code.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capability:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: npm ci
+        run: npm ci --ignore-scripts
+
+      - name: catalog and support cells
+        run: node scripts/check-capability.mjs

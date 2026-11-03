@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { adopt, follow } from '../src/commands/adopt.mjs';
 import { catalog } from '../src/commands/catalog.mjs';
+import { contribute } from '../src/commands/contribute.mjs';
 import { doctor } from '../src/commands/doctor.mjs';
 import { init } from '../src/commands/init.mjs';
 import { load } from '../src/commands/load.mjs';
@@ -28,6 +29,7 @@ const HELP = [
   "  catalog  List the creator profiles agenv ships, with what each installs and asks for",
   "  adopt    Show what adopting a catalog profile would change; --approve <digest> applies it",
   "  follow   Check an adopted profile for a newer revision; changes need --approve unless compatible",
+  "  contribute  Draft a redacted issue or pull request from a finding; --send with --approve sends it",
   "  ui       Open a local window for status, install, save and load (127.0.0.1 only)",
   "",
   "Options",
@@ -42,6 +44,8 @@ const HELP = [
   "  --policy <p>          follow: review (default) or compatible-auto, which never approves new permissions",
   "  --keep <resource>     follow: keep that resource (e.g. config:codex/settings) yours across updates",
   "  --stop                follow: stop following; no later revision is applied",
+  "  --adapter, --os, --operation, --kind, --receipt, --summary, --revision, --send, --withdraw, --head",
+  "                        contribute: the finding, its evidence and the draft to send or withdraw",
   "  --readiness           doctor: ask the selected agent CLIs for sign-in and sandbox state",
   "  --no-open             ui: print the address instead of opening the default browser",
   "  --include-secrets     save and load: include secrets/ entries (off by default)",
@@ -53,8 +57,8 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, ui };
-const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, profile: { type: 'string' }, policy: { type: 'string' }, keep: { type: 'string' }, stop: { type: 'boolean' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
+const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui };
+const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, profile: { type: 'string' }, policy: { type: 'string' }, keep: { type: 'string' }, stop: { type: 'boolean' }, adapter: { type: 'string' }, os: { type: 'string' }, operation: { type: 'string' }, kind: { type: 'string' }, receipt: { type: 'string', multiple: true }, summary: { type: 'string' }, revision: { type: 'string' }, send: { type: 'string' }, withdraw: { type: 'string' }, head: { type: 'string' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
 export async function main(argv, env = process.env) {
   let parsed;
