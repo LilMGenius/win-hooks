@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 
 const SCHEMA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
-export const KINDS = ['action', 'result', 'profile', 'private-save'];
+export const KINDS = ['action', 'result', 'profile', 'private-save', 'plan'];
 
 export const EXIT = Object.freeze({ ok: 0, invalidInput: 2, userAction: 3, conflict: 4, failure: 5, cancelled: 130 });
 

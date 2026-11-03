@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "kind": "plan",
+  "profileRevision": null,
+  "platform": {
+    "os": "windows",
+    "arch": "x64"
+  },
+  "actions": [
+    {
+      "action": {
+        "schemaVersion": 1,
+        "actionId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "adapterId": "codex",
+        "operation": "configure",
+        "inputs": {
+          "model": "example-model"
+        },
+        "resourceKeys": [
+          "config:codex/config.toml"
+        ],
+        "expectedStateDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "dependsOn": [],
+      "requires": "none",
+      "permissions": [],
+      "support": "unverified"
+    }
+  ],
+  "preserved": []
+}

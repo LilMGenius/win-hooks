@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agenv:plan",
+  "title": "agenv plan",
+  "$comment": "A compiled plan holds no time, process id or home path, so its digest names its content.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "profileRevision",
+    "platform",
+    "actions",
+    "preserved"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "plan"
+    },
+    "profileRevision": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "repository",
+            "commit",
+            "path",
+            "digest"
+          ],
+          "properties": {
+            "repository": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "path": {
+              "$ref": "urn:agenv:common#/$defs/relativePath"
+            },
+            "digest": {
+              "$ref": "urn:agenv:common#/$defs/sha256"
+            }
+          }
+        }
+      ]
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "arch"
+      ],
+      "properties": {
+        "os": {
+          "enum": [
+            "windows",
+            "macos",
+            "linux"
+          ]
+        },
+        "arch": {
+          "enum": [
+            "x64",
+            "arm64"
+          ]
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "dependsOn",
+          "requires",
+          "permissions",
+          "support"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "urn:agenv:action"
+          },
+          "dependsOn": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "urn:agenv:common#/$defs/sha256"
+            }
+          },
+          "requires": {
+            "enum": [
+              "none",
+              "consent",
+              "unsupported"
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "network",
+                "write-home",
+                "path",
+                "schedule",
+                "service",
+                "elevate",
+                "auth"
+              ]
+            }
+          },
+          "support": {
+            "enum": [
+              "verified",
+              "experimental",
+              "unsupported",
+              "not-applicable",
+              "unverified"
+            ]
+          }
+        }
+      }
+    },
+    "preserved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "resourceKey",
+          "desiredBy",
+          "reason"
+        ],
+        "properties": {
+          "resourceKey": {
+            "$ref": "urn:agenv:common#/$defs/resourceKey"
+          },
+          "desiredBy": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      }
+    }
+  }
+}
