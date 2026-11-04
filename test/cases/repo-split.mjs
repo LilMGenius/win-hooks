@@ -11,6 +11,7 @@ export const name = "repo-split"
 export const tier = "F"
 
 const PRIVATE_DIRS = ["secrets/", "configs/"]
+const Q_REPO = "LilMGenius/vibeghost"
 // Absolute home paths and email addresses. Reserved example domains, .invalid and GitHub noreply
 // addresses are synthetic by definition, as are the CI runner's account (any case, 8.3 alias
 // included), the placeholder "name" and agenv, the account the validation lab creates in its guests.
@@ -63,6 +64,15 @@ async function personalSplit(ctx, repo) {
   const root = roots.stdout.toString().trim().split(/\s+/)[0]
   const inPersonal = await ctx.run("git", ["-C", personal, "cat-file", "-e", root + "^{commit}"], { expectExit: "any" })
   ctx.check("no-shared-history", roots.record.exit === 0 && Boolean(root) && inPersonal.record.exit !== 0, { productRoot: root })
+  // Q's own repository id, read live, so the retirement of Q (task 46) compares against Q and never
+  // against the product repository the receipt also describes.
+  const q = await ctx.run("gh", ["repo", "view", Q_REPO, "--json", "id,visibility"], { inheritHome: true, timeoutMs: 30_000, expectExit: "any" })
+  const p = await ctx.run("gh", ["repo", "view", "LilMGenius/show-me-the-env", "--json", "id"], { inheritHome: true, timeoutMs: 30_000, expectExit: "any" })
+  let qRepo = null
+  let pId = null
+  try { const j = JSON.parse(q.stdout.toString()); qRepo = { name: Q_REPO, id: j.id, visibility: j.visibility, readAt: new Date().toISOString() } } catch {}
+  try { pId = JSON.parse(p.stdout.toString()).id } catch {}
+  ctx.check("q-repo-recorded", q.record.exit === 0 && /^R_/.test(qRepo?.id ?? "") && qRepo.id !== pId && qRepo.visibility === "PRIVATE", { qRepo, productId: pId })
 }
 
 async function visibility(ctx) {

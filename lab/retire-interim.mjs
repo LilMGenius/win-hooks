@@ -13,6 +13,9 @@
 //
 //   node lab/retire-interim.mjs --verdict <migration-verdict.json> --recorded-id <Q id>
 //     [--repo LilMGenius/vibeghost] [--archive <Q id>] [--outcome <outcome.json>] [--gh-shim <file.mjs>]
+//   --q-receipt <task-43 happy.json> in place of --recorded-id reads the Q id task 43 recorded
+//   (qRepo.id, or the repo-split case's q-repo-recorded check), never that receipt's repo.id,
+//   which names the product repository.
 //
 // --gh-shim runs node <file.mjs> in place of gh, so fixtures can answer and record every call; the
 // founder's session never passes it.
@@ -61,9 +64,17 @@ export function retire({ verdictPath, recordedId, repo = REPO, confirm, gh }) {
   return { exit: ok ? 0 : 1, reason: ok ? "archived" : "archive-failed", branch: ok ? "archived" : "archive failed", detail: { repo, command: ["gh", ...command], archiveExit: archived.exit, before: live, after: a }, archiveCalled: true }
 }
 
+// The Q repository id a task-43 receipt recorded: its qRepo field, or the q-repo-recorded check of
+// the repo-split case receipt.
+export function recordedQId(file) {
+  const j = JSON.parse(readFileSync(file, "utf8"))
+  return j.qRepo?.id ?? j.checks?.find((c) => c.id === "q-repo-recorded" && c.ok)?.detail?.qRepo?.id ?? null
+}
+
 export function main(argv) {
-  const { values } = parseArgs({ args: argv, options: { verdict: { type: "string" }, "recorded-id": { type: "string" }, repo: { type: "string" }, archive: { type: "string" }, outcome: { type: "string" }, "gh-shim": { type: "string" } } })
-  const result = retire({ verdictPath: values.verdict && path.resolve(values.verdict), recordedId: values["recorded-id"], repo: values.repo ?? REPO, confirm: values.archive, gh: ghRunner(values["gh-shim"] && path.resolve(values["gh-shim"])) })
+  const { values } = parseArgs({ args: argv, options: { verdict: { type: "string" }, "recorded-id": { type: "string" }, "q-receipt": { type: "string" }, repo: { type: "string" }, archive: { type: "string" }, outcome: { type: "string" }, "gh-shim": { type: "string" } } })
+  const recordedId = values["recorded-id"] ?? (values["q-receipt"] && existsSync(values["q-receipt"]) ? recordedQId(values["q-receipt"]) : undefined)
+  const result = retire({ verdictPath: values.verdict && path.resolve(values.verdict), recordedId, repo: values.repo ?? REPO, confirm: values.archive, gh: ghRunner(values["gh-shim"] && path.resolve(values["gh-shim"])) })
   const outcome = { task: 46, decidedAt: new Date().toISOString(), ...result }
   if (values.outcome) { mkdirSync(path.dirname(path.resolve(values.outcome)), { recursive: true }); writeFileSync(values.outcome, JSON.stringify(outcome, null, 2) + "\n") }
   process.stdout.write(JSON.stringify(outcome) + "\n")
