@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.58.6",
+      "tag": "v0.58.6",
+      "at": "2026-11-04T14:14:40+09:00",
+      "through": "fdd175ab91202f0a12c3b0640955b5f0e308e748",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "cli",
+          "subject": "Ctrl+C killed a load mid-step instead of cancelling it",
+          "breaking": false,
+          "sha": "fdd175ab91202f0a12c3b0640955b5f0e308e748"
+        }
+      ]
+    },
+    {
       "version": "0.58.5",
       "tag": "v0.58.5",
       "at": "2026-11-04T14:05:43+09:00",
