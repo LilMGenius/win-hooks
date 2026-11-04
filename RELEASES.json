@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.54.0",
+      "tag": "v0.54.0",
+      "at": "2026-11-04T10:01:18+09:00",
+      "through": "86a4728d7b756bf92610182dacf46ad21be2c8c4",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "profiles",
+          "subject": "the last two parity misses had no owner or reason",
+          "breaking": false,
+          "sha": "86a4728d7b756bf92610182dacf46ad21be2c8c4"
+        }
+      ]
+    },
+    {
       "version": "0.53.5",
       "tag": "v0.53.5",
       "at": "2026-11-04T10:00:46+09:00",
