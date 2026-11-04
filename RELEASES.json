@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.58.0",
+      "tag": "v0.58.0",
+      "at": "2026-11-04T11:39:52+09:00",
+      "through": "68b56d457ed788372fb8398832e22fe918d12ce9",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "lifecycle",
+          "subject": "a tool could not run after another without requiring it",
+          "breaking": false,
+          "sha": "68b56d457ed788372fb8398832e22fe918d12ce9"
+        }
+      ]
+    },
+    {
       "version": "0.57.1",
       "tag": "v0.57.1",
       "at": "2026-11-04T11:35:57+09:00",
