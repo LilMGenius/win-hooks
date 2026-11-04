@@ -232,6 +232,31 @@ test('an interrupted download retries at most twice and leaves no partial file',
   assert.deepEqual(readdirSync(cache2), []);
 });
 
+// Measured 2026-11-04 on the clean Windows guest: the 338 MB Claude Code binary arrived at about
+// 2 MB/s and was aborted after 250 MB, since the timeout bounded the whole transfer. A download
+// that keeps sending is never cut off; one that stops sending for the timeout is.
+test('a slow download that keeps sending completes, and one that stops sending is aborted', { timeout: 20_000 }, async (t) => {
+  const body = Buffer.alloc(40_000, 3);
+  const good = createHash('sha256').update(body).digest('hex');
+  let stall = false;
+  const base = await server(t, (req, res) => {
+    res.writeHead(200, { 'content-length': body.length });
+    let i = 0;
+    const tick = setInterval(() => {
+      if (stall && i >= 8) return;
+      res.write(body.subarray(i * 2000, (i + 1) * 2000));
+      if (++i === 20) { clearInterval(tick); res.end(); }
+    }, 100);
+    res.on('close', () => clearInterval(tick));
+  });
+  const slow = await download({ url: base + '/slow', sha256: good, cacheDir: tmp(t, 'slow'), timeoutMs: 600 });
+  assert.equal(slow.sha256, good, 'two seconds of steady bytes outlast a 600 ms timeout');
+  stall = true;
+  const begun = Date.now();
+  await assert.rejects(download({ url: base + '/stall', sha256: good, cacheDir: tmp(t, 'stall'), timeoutMs: 600, attempts: 1 }), (e) => e.code === 'interrupted');
+  assert.ok(Date.now() - begun < 5000);
+});
+
 test('a gzip-encoded download is checked by its digest, not by the encoded content-length', async (t) => {
   const { gzipSync } = await import('node:zlib');
   const body = Buffer.from('#!/bin/sh\necho ' + 'x'.repeat(4000) + '\n');

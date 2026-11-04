@@ -34,19 +34,27 @@ async function hashFile(file) {
   return h.digest('hex');
 }
 
+// timeoutMs bounds how long the server may go without sending a byte, never the whole transfer, so
+// a large file on a slow link completes while a stalled one is cut off (measured 2026-11-04: the
+// 338 MB Claude Code binary at about 2 MB/s was aborted at 250 MB under a whole-transfer limit).
 async function attempt({ url, sha256, cacheDir, fetchImpl, signal, timeoutMs }) {
   const temp = path.join(cacheDir, '.partial-' + randomUUID());
   const hash = createHash('sha256');
   let bytes = 0;
+  const quiet = new AbortController();
+  let idle;
+  const arm = () => { clearTimeout(idle); idle = setTimeout(() => quiet.abort(new Error('the server sent nothing for ' + timeoutMs / 1000 + ' s')), timeoutMs); };
+  const abort = signal ? AbortSignal.any([signal, quiet.signal]) : quiet.signal;
   try {
     let res;
-    try { res = await fetchImpl(url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs), redirect: 'follow' }); }
+    arm();
+    try { res = await fetchImpl(url, { signal: abort, redirect: 'follow' }); }
     catch (e) { throw new DownloadError('fetch-failed', 'could not fetch ' + url + ': ' + e.message, !signal?.aborted); }
     if (!res.ok) throw new DownloadError('http-' + res.status, url + ' answered ' + res.status, res.status >= 500);
     const expected = Number(res.headers.get('content-length'));
     try {
-      await pipeline(Readable.fromWeb(res.body), new Transform({ transform(chunk, _, done) { hash.update(chunk); bytes += chunk.length; done(null, chunk); } }), fileSink(temp));
-    } catch (e) { throw new DownloadError('interrupted', 'download of ' + url + ' stopped after ' + bytes + ' bytes: ' + e.message, !signal?.aborted); }
+      await pipeline(Readable.fromWeb(res.body), new Transform({ transform(chunk, _, done) { arm(); hash.update(chunk); bytes += chunk.length; done(null, chunk); } }), fileSink(temp));
+    } catch (e) { throw new DownloadError('interrupted', 'download of ' + url + ' stopped after ' + bytes + ' bytes: ' + (quiet.signal.aborted ? quiet.signal.reason.message : e.message), !signal?.aborted); }
     // content-length counts the encoded body; a gzip-encoded response decodes to more bytes, and
     // the sha256 below guards those bytes either way.
     if (expected && !res.headers.get('content-encoding') && bytes !== expected) throw new DownloadError('truncated', url + ' sent ' + bytes + ' of ' + expected + ' bytes', true);
@@ -56,6 +64,7 @@ async function attempt({ url, sha256, cacheDir, fetchImpl, signal, timeoutMs }) 
     renameSync(temp, final);
     return { path: final, bytes, sha256: got, cached: false };
   } finally {
+    clearTimeout(idle);
     rmSync(temp, { force: true });
   }
 }
