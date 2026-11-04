@@ -17,7 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { LifecycleError, lifecycleAdapter, notApplicable, route, runArgv, unsupported, userAction, userAuth } from '../../src/lifecycle.mjs';
 import { APT_HINT, asRoot } from '../../src/managers.mjs';
-import { probeExists, probeFailed, readIfPresent } from '../probes.mjs';
+import { powershellProbe, probeExists, probeFailed, readIfPresent } from '../probes.mjs';
 
 export const SOURCES = Object.freeze({
   claude: 'https://support.claude.com/en/articles/10065433-install-claude-desktop',
@@ -59,7 +59,7 @@ const records = {
     if (!probeExists(argv[0])) return null;
     // Get-AppxPackage loads the Appx module in a fresh Windows PowerShell; a cold CI runner once took
     // over 60 s (verify run 41748356045), so the limit leaves room before a silence counts as no answer.
-    const r = await runArgv(argv, ctx, { timeoutMs: 180_000 });
+    const r = await runArgv(argv, powershellProbe(ctx), { timeoutMs: 180_000 });
     if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + name, r);
     return parseAppx(r.stdout.text)[0] ?? null;
   },

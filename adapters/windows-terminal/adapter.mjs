@@ -6,7 +6,7 @@
 import path from 'node:path';
 import { lifecycleAdapter, notApplicable, route, runArgv, unsupported } from '../../src/lifecycle.mjs';
 import { WINGET_HINT, winget, wingetOffers } from '../../src/managers.mjs';
-import { probeExists, probeFailed } from '../probes.mjs';
+import { powershellProbe, probeExists, probeFailed } from '../probes.mjs';
 import { settingsFiles } from '../settings-files.mjs';
 
 export const SOURCES = Object.freeze({ install: 'https://learn.microsoft.com/en-us/windows/terminal/install', releases: 'https://github.com/microsoft/terminal/releases' });
@@ -28,7 +28,7 @@ export async function detect(ctx) {
     if (!probeExists(argv[0])) return null;
     // Get-AppxPackage loads the Appx module in a fresh Windows PowerShell; a cold CI runner once took
     // over 60 s (verify run 41748356045), so the limit leaves room before a silence counts as no answer.
-    const r = await runArgv(argv, ctx, { timeoutMs: 180_000 });
+    const r = await runArgv(argv, powershellProbe(ctx), { timeoutMs: 180_000 });
     if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + PACKAGE, r);
     const text = String(r.stdout.text ?? '').trim();
     return text ? JSON.parse(text) : null;

@@ -7,7 +7,7 @@
 // both output streams close.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -76,8 +76,15 @@ export function createRuntime({ applicationRoot, dataRoot } = {}) {
 // that is removed afterwards, so inspecting a machine leaves its home as it was.
 export async function probe(env, fn) {
   const scratch = mkdtempSync(path.join(os.tmpdir(), 'agenv-probe-'));
-  const scratchEnv = { ...env, HOME: scratch, USERPROFILE: scratch, APPDATA: path.join(scratch, 'Roaming'), LOCALAPPDATA: path.join(scratch, 'Local'), XDG_CONFIG_HOME: path.join(scratch, 'config'), XDG_CACHE_HOME: path.join(scratch, 'cache'), XDG_DATA_HOME: path.join(scratch, 'data'), XDG_STATE_HOME: path.join(scratch, 'state') };
-  try { return await fn(scratchEnv); } finally { rmSync(scratch, { recursive: true, force: true }); }
+  // Windows finds the local application data folder through USERPROFILE and reports none while
+  // that folder is missing; Windows PowerShell then writes its module analysis cache relative to its
+  // working folder, the caller's, so the scratch home holds the folders its variables name.
+  const appData = path.join(scratch, 'AppData');
+  const scratchEnv = { ...env, HOME: scratch, USERPROFILE: scratch, APPDATA: path.join(appData, 'Roaming'), LOCALAPPDATA: path.join(appData, 'Local'), XDG_CONFIG_HOME: path.join(scratch, 'config'), XDG_CACHE_HOME: path.join(scratch, 'cache'), XDG_DATA_HOME: path.join(scratch, 'data'), XDG_STATE_HOME: path.join(scratch, 'state') };
+  try {
+    for (const dir of [scratchEnv.APPDATA, scratchEnv.LOCALAPPDATA]) mkdirSync(dir, { recursive: true });
+    return await fn(scratchEnv);
+  } finally { rmSync(scratch, { recursive: true, force: true }); }
 }
 
 // Portable tokens stay data: the same mapping common.ps1's Expand-Token applies, with every

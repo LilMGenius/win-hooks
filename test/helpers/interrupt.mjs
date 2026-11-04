@@ -3,6 +3,8 @@
 // child starts in a console of its own (Start-Process, hidden) and a helper joins that console and
 // raises CTRL_C_EVENT there (GenerateConsoleCtrlEvent), which Node delivers to the child as SIGINT.
 import { spawn, spawnSync } from "node:child_process"
+import { mkdirSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 
 const PS = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
@@ -16,7 +18,11 @@ export function startInterruptible(exe, args, env) {
   }
   const argList = args.map((a) => '"' + String(a).replaceAll('"', '\\"') + '"').join(" ")
   const script = "$p = Start-Process -FilePath " + q(exe) + " -ArgumentList " + q(argList) + " -WindowStyle Hidden -PassThru; [Console]::Out.WriteLine('pid ' + $p.Id); [Console]::Out.Flush(); $p.WaitForExit(); [Console]::Out.WriteLine('exit ' + $p.ExitCode)"
-  const starter = spawn(PS, ["-NoProfile", "-NonInteractive", "-EncodedCommand", enc(script)], { env, windowsHide: true, stdio: ["ignore", "pipe", "inherit"] })
+  // The starter runs as long as the load, under the test's disposable home, where Windows PowerShell
+  // can write its module cache relative to its working folder; that folder is a temp one of its own.
+  const cwd = path.join(os.tmpdir(), "agenv-powershell")
+  mkdirSync(cwd, { recursive: true })
+  const starter = spawn(PS, ["-NoProfile", "-NonInteractive", "-EncodedCommand", enc(script)], { env, cwd, windowsHide: true, stdio: ["ignore", "pipe", "inherit"] })
   let text = ""
   let gotPid
   const pid = new Promise((resolve) => { gotPid = resolve })

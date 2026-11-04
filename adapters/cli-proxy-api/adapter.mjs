@@ -11,7 +11,7 @@ import { whichAll } from '../../src/adapters.mjs';
 import { probe, run } from '../../src/runtime.mjs';
 import { classifyStop, commands, definition, killCommand, layout, ownedName, ownedProcesses, parseProcessList, processListCommand, reconcileVersion, shimText } from '../../src/platform/startup.mjs';
 import { lifecycleAdapter, notApplicable, osOf, route, runArgv, userAuth } from '../../src/lifecycle.mjs';
-import { readIfPresent } from '../probes.mjs';
+import { powershellProbe, readIfPresent } from '../probes.mjs';
 
 export const ID = 'cli-proxy-api';
 export const NAME = ownedName(ID);
@@ -186,12 +186,12 @@ export function parseListener(platform, stdout) {
 }
 
 async function listener(ctx, port) {
-  const r = await runArgv(listenerCommand(ctx.platform, port), ctx, { timeoutMs: 30_000 });
+  const r = await runArgv(listenerCommand(ctx.platform, port), ctx.platform === 'win32' ? powershellProbe(ctx) : ctx, { timeoutMs: 30_000 });
   return parseListener(ctx.platform, r.stdout.text);
 }
 
 async function processes(ctx) {
-  const r = await runArgv(processListCommand(ctx.platform), ctx, { timeoutMs: 30_000 });
+  const r = await runArgv(processListCommand(ctx.platform), ctx.platform === 'win32' ? powershellProbe(ctx) : ctx, { timeoutMs: 30_000 });
   return parseProcessList(ctx.platform, r.stdout.text);
 }
 
