@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.60.1",
+      "tag": "v0.60.1",
+      "at": "2026-11-04T15:26:50+09:00",
+      "through": "78e97f0220a3dbc29f64862205e0047619b9bd8e",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "desktop-shell live pushed its candidate to a drive root",
+          "breaking": false,
+          "sha": "243cd7f8af8253adabeaa1448d72773ddb5ba881"
+        }
+      ]
+    },
+    {
       "version": "0.60.0",
       "tag": "v0.60.0",
       "at": "2026-11-04T15:07:21+09:00",
