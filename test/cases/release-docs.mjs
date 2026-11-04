@@ -140,15 +140,22 @@ async function followQuickstart(ctx, steps, { run, ui, home, otherMachine }) {
   }
 }
 
-// The person's machine before the quickstart: one Codex settings file, which init --select codex
-// records. The other machine starts with the same profile folder and no such file.
+// The person's machine before the quickstart: Codex and one Codex settings file, which init --select
+// codex records. The other machine has Codex too, the same profile folder and no settings file, so the
+// quickstart moves settings; installing a missing tool is journey-load's and the adapters' cases.
+// Codex itself is a stand-in that only answers --version, since neither runner nor guest carries it.
 const SETTINGS = ["model = \"sample\"", ""].join("\n")
+const CODEX_STUB = process.platform === "win32" ? ["codex.cmd", "@echo codex-cli 0.166.0\r\n"] : ["codex", "#!/bin/sh\necho codex-cli 0.166.0\n"]
 function hostRunner(ctx) {
   const rc = ctx.params.rc && path.resolve(ctx.params.rc)
   const exe = rc ? path.join(rc, process.platform === "win32" ? "win-x64" : "linux-x64", process.platform === "win32" ? "agenv.exe" : "agenv") : process.execPath
   const pre = rc ? [] : [BIN]
   let env = ctx.env()
   for (const k of Object.keys(env)) if (/^AGENV_/.test(k)) delete env[k]
+  const stubDir = ctx.tmp("codex-stand-in")
+  writeFileSync(path.join(stubDir, CODEX_STUB[0]), CODEX_STUB[1], { mode: 0o755 })
+  const pathKey = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH"
+  env[pathKey] = stubDir + path.delimiter + env[pathKey]
   mkdirSync(path.join(ctx.home, ".codex"), { recursive: true })
   writeFileSync(path.join(ctx.home, ".codex", "config.toml"), SETTINGS)
   const otherMachine = async () => {
@@ -246,6 +253,9 @@ export async function live(ctx, target) {
   const ui = async () => { ctx.notRun("quickstart-ui", "journey-load runs agenv ui from the installed binary on the same guest and fetches its page"); return null }
   const settings = g.join(g.home, ".codex", "config.toml")
   await g.write(settings, SETTINGS)
+  const stub = g.win ? "C:\\Windows\\codex.cmd" : "/usr/local/bin/codex"
+  const placed = g.win ? await g.ps("Set-Content -LiteralPath '" + stub + "' -Value '@echo codex-cli 0.166.0'") : await g.run(["/bin/sh", "-c", "printf '#!/bin/sh\\necho codex-cli 0.166.0\\n' | sudo -n tee " + stub + " >/dev/null && sudo -n chmod 0755 " + stub])
+  ctx.check("codex-stand-in-placed", placed.exit === 0, { stub })
   // One guest stands for both machines: before the first load the setting is removed, as on a machine that never had it.
   const otherMachine = async () => { await g.write(settings, ""); await (g.win ? g.ps("Remove-Item -LiteralPath '" + settings + "'") : g.sh("rm -f '" + settings + "'")); return g.home.replaceAll("\\", "/") }
   followQuickstart.moved = false

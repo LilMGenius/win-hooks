@@ -40,7 +40,7 @@ agenv ui --data-root ~/my-env
 4. Keep the folder in git yourself. On the other machine, `load` prints the plan for that machine and its digest, and `--approve <digest>` applies it. A digest from an older plan is refused with exit 3 and nothing is written.
 5. `ui` opens the same steps in a window served on 127.0.0.1.
 
-Each line is run, with one Codex settings file in the first home and a second empty home standing in for the other machine, by `node scripts/qa.mjs --case release-docs --variant happy` in an empty home, by the package's own `bin/agenv.mjs` or, with `--param rc=<candidate folder>`, by a release candidate's binary.
+Each line is run, with Codex and one Codex settings file in the first home and a second home without the settings file standing in for the other machine, by `node scripts/qa.mjs --case release-docs --variant happy` in an empty home, by the package's own `bin/agenv.mjs` or, with `--param rc=<candidate folder>`, by a release candidate's binary.
 
 ## Commands
 
@@ -75,6 +75,7 @@ From [packaging/benchmark-decision.json](packaging/benchmark-decision.json): a f
 - Most tool cells are unverified or experimental; [references/support.md](references/support.md) lists them per tool, operation and platform.
 - On Windows the first launch of the native binary unpacks its payload and is slower than later launches (measured in [references/architecture.md](references/architecture.md)).
 - The native Linux binary needs `libatomic1`, which Ubuntu cloud images leave out.
+- `load` installs a missing tool only at the version the profile pins. A tool selected with `init --select` on a machine where it is not installed is recorded without a version, and a later `load` on a machine without it reports that install as unsupported and exits 5, after applying the settings files.
 - There is no rollback command yet; the window's History view is read-only.
 - A follow conflict is detected for tool settings a profile sets; profile files are not compared against the adopted revision.
 
