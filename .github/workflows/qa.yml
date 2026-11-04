@@ -18,13 +18,16 @@ permissions:
 
 jobs:
   qa:
+    # RUNNER_MODE=self-hosted (repokit runner.mjs, while hosted minutes are blocked) runs Windows and Linux on lab guests; macOS has no guest, so its legs wait for hosted minutes and stay unverified.
+    if: ${{ !(vars.RUNNER_MODE == 'self-hosted' && github.event_name == 'schedule') }}
     strategy:
       fail-fast: false
       matrix:
         # Pushes run Windows and Ubuntu, the schedule runs macOS, and a manual run covers all three.
-        os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["windows-latest","macos-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && vars.RUNNER_MODE != 'self-hosted' && '["windows-latest","macos-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON(matrix.os == 'windows-latest' && '["self-hosted","Windows"]' || '["self-hosted","Linux"]') || matrix.os }}
+    # A lab guest starts from its checkpoint with a cold npm cache on 4 vCPUs and 4 GB, against a hosted runner's 16 GB.
+    timeout-minutes: ${{ vars.RUNNER_MODE == 'self-hosted' && 40 || 15 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

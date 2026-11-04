@@ -18,11 +18,13 @@ jobs:
     # installed machine, which a runner is not. This repository holds no profile, so
     # the bootstrap dry run reads the synthetic one under test/fixtures/profile.
     # Pushes run Windows and Ubuntu; macOS runs weekly and on a manual dispatch, which runs all three.
+    # RUNNER_MODE=self-hosted (repokit runner.mjs, while hosted minutes are blocked) runs Windows and Linux on lab guests; macOS has no guest, so its legs wait for hosted minutes and stay unverified.
+    if: ${{ !(vars.RUNNER_MODE == 'self-hosted' && github.event_name == 'schedule') }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && '["windows-latest","macos-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
-    runs-on: ${{ matrix.os }}
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && vars.RUNNER_MODE != 'self-hosted' && '["windows-latest","macos-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON(matrix.os == 'windows-latest' && '["self-hosted","Windows"]' || '["self-hosted","Linux"]') || matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -44,7 +46,7 @@ jobs:
   no-username-leak:
     # The product ships to every user, so one leaked absolute home path is a person's
     # data in someone else's install; this is a hard gate rather than a lint warning.
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: no absolute home paths outside tokens
