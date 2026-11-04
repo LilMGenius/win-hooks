@@ -25,7 +25,12 @@ function fileSink(file) {
   const fd = openSync(file, 'w');
   let closed = false;
   const close = () => { if (!closed) { closed = true; closeSync(fd); } };
-  return new Writable({ write(chunk, _, done) { try { writeSync(fd, chunk); done(); } catch (e) { done(e); } }, final(done) { try { close(); done(); } catch (e) { done(e); } }, destroy(err, done) { try { close(); } catch {} done(err); } });
+  return new Writable({ write(chunk, _, done) { try { writeSync(fd, chunk); done(); } catch (e) { done(e); } }, final(done) { try { close(); done(); } catch (e) { done(e); } }, destroy(err, done) {
+    // destroy runs with the error that ended the stream; after a clean finish close() has already
+    // run and is a no-op, so a close failure here is never the cause to report.
+    try { close(); } catch { /* the stream's own error, if any, is what done reports */ }
+    done(err);
+  } });
 }
 
 async function hashFile(file) {

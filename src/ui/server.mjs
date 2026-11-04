@@ -88,7 +88,9 @@ export async function startUiServer({ engine, distDir, logDir, host = "127.0.0.1
     try {
       mkdirSync(logDir, { recursive: true })
       appendFileSync(path.join(logDir, "ui-" + seoulDay(new Date(entry.at)) + ".jsonl"), JSON.stringify(entry) + "\n")
-    } catch {}
+    } catch {
+      // A log line that cannot be written never stops the request it describes.
+    }
   }
 
   const authorized = (req) => {

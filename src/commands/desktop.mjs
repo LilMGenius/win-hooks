@@ -40,7 +40,10 @@ export async function desktop(values, m, { shell = null, stop = null, out = proc
     child.stdin.on('error', () => {});
     child.stdin.write(server.url + '\n');
     createInterface({ input: child.stdout }).on('line', (line) => {
-      try { const j = JSON.parse(line); if (j.ready && !ready) { ready = true; readyMs = j.ms ?? null; out.write('the agenv window is open (' + readyMs + ' ms); close it to stop\n'); } } catch {}
+      // The shell's stdout carries one JSON status line among its own log output; other lines are not ours.
+      let j = null;
+      try { j = JSON.parse(line); } catch { return; }
+      if (j?.ready && !ready) { ready = true; readyMs = j.ms ?? null; out.write('the agenv window is open (' + readyMs + ' ms); close it to stop\n'); }
     });
     const stopped = stop ?? new Promise((resolve) => { process.once('SIGINT', resolve); process.once('SIGTERM', resolve); });
     exit = await Promise.race([ended, stopped.then(() => { child.stdin.end(); return ended; })]);

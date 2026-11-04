@@ -98,6 +98,7 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
     } finally {
       // An apply abandoned at its deadline may still be writing: its resources stay locked until it
       // ends, so no other writer takes them mid-change.
+      // Its rejection was already reported as the deadline failure; only the release order matters.
       if (release && lingering) lingering.catch(() => {}).finally(() => release());
       else if (release) await release();
     }

@@ -23,6 +23,8 @@ export async function acquire(keys, { lockRoot, onCompromised = () => {}, stale 
       releases.push(await lockfile.lock(target, { realpath: false, lockfilePath: lockPath(lockRoot, key), stale, update, retries, onCompromised: (err) => onCompromised(Object.assign(err, { resourceKey: key })) }));
     }
   } catch (e) {
+    // The acquisition error is the one to report; a lock that also fails to release here is
+    // reclaimed by the next acquirer once it is stale (stale ms without an update).
     for (const release of releases.reverse()) await release().catch(() => {});
     throw e;
   }
@@ -30,6 +32,9 @@ export async function acquire(keys, { lockRoot, onCompromised = () => {}, stale 
   return async () => {
     if (released) return;
     released = true;
+    // A lock already lost (removed or taken over) was reported through onCompromised; one that fails
+    // to release otherwise is reclaimed by the next acquirer once it is stale, so release never
+    // throws into the finally that calls it.
     for (const release of releases.reverse()) await release().catch(() => {});
   };
 }
