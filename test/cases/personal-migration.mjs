@@ -78,6 +78,12 @@ export async function live(ctx, target) {
   await lab(ctx, ["push", "--name", guest.name, "--src", path.join(stage, "run.ps1"), "--dest", base + "\\run.ps1"])
   const ps = (t) => [PS, "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(t, "utf16le").toString("base64")]
   await guestRun(ctx, guest, ps("New-Item -ItemType Directory -Force " + base + "\\out | Out-Null; 'ok'"))
+  // The Hyper-V Default Switch's DNS proxy can stop answering after the host changes networks while
+  // NAT keeps working (measured 2026-11-04: names failed, 1.1.1.1:443 connected). The disposable
+  // guest then resolves through public resolvers, and the receipt says so.
+  const dns = await guestRun(ctx, guest, ps("try { Resolve-DnsName nodejs.org -DnsOnly -QuickTimeout -ErrorAction Stop | Out-Null; 'default' } catch { Get-NetAdapter | Where-Object Status -eq 'Up' | Set-DnsClientServerAddress -ServerAddresses 1.1.1.1,8.8.8.8; try { Resolve-DnsName nodejs.org -DnsOnly -ErrorAction Stop | Out-Null; 'public' } catch { 'none' } }"))
+  const resolver = (dns?.stdout ?? "").trim().split(/\r?\n/).pop()
+  ctx.check("guest-resolves-names", resolver === "default" || resolver === "public", { resolver })
   const load = async (step, approve) => {
     const out = base + "\\out\\" + step
     const task = "agenv-migrate-" + step
