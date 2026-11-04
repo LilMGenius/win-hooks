@@ -8,7 +8,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -16,7 +17,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -25,7 +27,8 @@
       "operation": "install",
       "status": "experimental",
       "reason": "npm install into a disposable prefix on a Windows host started 2.97.0 (tier F, proxy never started)",
-      "evidence": "task-26/happy.json tier F"
+      "evidence": "task-26/happy.json tier F",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -33,7 +36,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -41,7 +45,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -50,7 +55,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "opencodex repairs only its background service, which the service operation carries (ocx service repair)",
-      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md"
+      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -59,7 +65,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: add providers and ChatGPT accounts yourself in the dashboard (ocx gui) or with ocx account; agenv never infers credentials from team membership and copies none",
-      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md"
+      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -67,7 +74,8 @@
       "arch": "*",
       "operation": "service",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -75,7 +83,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -83,7 +92,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -91,7 +101,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -99,7 +110,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -107,7 +119,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -116,7 +129,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "opencodex repairs only its background service, which the service operation carries (ocx service repair)",
-      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md"
+      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -125,7 +139,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: add providers and ChatGPT accounts yourself in the dashboard (ocx gui) or with ocx account; agenv never infers credentials from team membership and copies none",
-      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md"
+      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -133,7 +148,8 @@
       "arch": "*",
       "operation": "service",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -141,7 +157,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -149,7 +166,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -158,7 +176,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "ocx --version read from the npm global prefix of a clean guest",
-      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -166,7 +185,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -175,7 +195,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "npm installed @bitkyc08/opencodex 2.97.0 after the node prerequisite; a fresh login shell starts it",
-      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -183,7 +204,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -192,7 +214,8 @@
       "operation": "configure",
       "status": "verified",
       "reason": "ocx ensure pointed Codex config.toml at the selected endpoint and /healthz answered; a wrong endpoint and a stopped proxy were named",
-      "evidence": "task-26/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-26/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -200,7 +223,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -209,7 +233,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "opencodex repairs only its background service, which the service operation carries (ocx service repair)",
-      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md"
+      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -218,7 +243,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: add providers and ChatGPT accounts yourself in the dashboard (ocx gui) or with ocx account; agenv never infers credentials from team membership and copies none",
-      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md"
+      "source": "https://github.com/lidge-jun/opencodex/blob/main/README.md",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -226,7 +252,8 @@
       "arch": "*",
       "operation": "service",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -235,7 +262,8 @@
       "operation": "service",
       "status": "verified",
       "reason": "ocx service installed a systemd user unit and /healthz answered on 10100; stopping it restored native Codex",
-      "evidence": "task-26/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-26/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -243,7 +271,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "9e88a3be087c"
     },
     {
       "adapter": "opencodex",
@@ -252,7 +281,8 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "service and package removed, /healthz refused, ~/.opencodex kept",
-      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "9e88a3be087c"
     }
   ]
 }

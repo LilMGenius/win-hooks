@@ -8,7 +8,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -16,7 +17,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -25,7 +27,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.grok/config.toml is a profile file, which load restores",
-      "source": "https://docs.x.ai/build/overview"
+      "source": "https://docs.x.ai/build/overview",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -33,7 +36,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -42,7 +46,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "xAI documents no repair; reinstall at the pinned version",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -51,7 +56,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run grok login yourself (grok login --device-code without a browser), or set XAI_API_KEY in your own environment; agenv copies no credential",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -60,7 +66,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Grok Build runs no background service",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -69,7 +76,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "xAI documents no uninstall for Grok Build",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -77,7 +85,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -85,7 +94,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -94,7 +104,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.grok/config.toml is a profile file, which load restores",
-      "source": "https://docs.x.ai/build/overview"
+      "source": "https://docs.x.ai/build/overview",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -102,7 +113,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -111,7 +123,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "xAI documents no repair; reinstall at the pinned version",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -120,7 +133,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run grok login yourself (grok login --device-code without a browser), or set XAI_API_KEY in your own environment; agenv copies no credential",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -129,7 +143,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Grok Build runs no background service",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -138,7 +153,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "xAI documents no uninstall for Grok Build",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -146,7 +162,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -155,7 +172,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "grok version read from ~/.grok/bin with its owner named, in a clean guest",
-      "evidence": "task-29/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-29/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -163,7 +181,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -172,7 +191,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "xAI's install.sh, digest-checked against the pin, installed 1.0.70 and the PATH step made a fresh login shell find it; an unpublished version failed with the script's 404",
-      "evidence": "task-29/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-29/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -181,7 +201,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.grok/config.toml is a profile file, which load restores",
-      "source": "https://docs.x.ai/build/overview"
+      "source": "https://docs.x.ai/build/overview",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -189,7 +210,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -198,7 +220,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "xAI documents no repair; reinstall at the pinned version",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -207,7 +230,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run grok login yourself (grok login --device-code without a browser), or set XAI_API_KEY in your own environment; agenv copies no credential",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -216,7 +240,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Grok Build runs no background service",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     },
     {
       "adapter": "grok-build",
@@ -225,7 +250,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "xAI documents no uninstall for Grok Build",
-      "source": "https://docs.x.ai/build/cli/reference"
+      "source": "https://docs.x.ai/build/cli/reference",
+      "revision": "e152bd3c4a01"
     }
   ]
 }

@@ -8,7 +8,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -17,7 +18,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "owned install read with its version from -h in a clean guest",
-      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)"
+      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -25,7 +27,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -34,7 +37,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "v8.0.52 release archive checked against checksums.txt and extracted into the owned root in a clean guest",
-      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)"
+      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -43,7 +47,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "the selected config.yaml is profile data that load restores; every launcher passes it with -config",
-      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml"
+      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -51,7 +56,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -60,7 +66,8 @@
       "operation": "update",
       "status": "verified",
       "reason": "v8.0.52 to v8.0.53 moved the pointer, restarted through the unchanged stable entry and served the selected config",
-      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)"
+      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -68,7 +75,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -77,7 +85,8 @@
       "operation": "repair",
       "status": "verified",
       "reason": "a pointer naming a removed version was repointed to the newest existing one and started",
-      "evidence": "task-25/live-windows/failure.json tier G (agenv-win11-eval, base e8f52f80)"
+      "evidence": "task-25/live-windows/failure.json tier G (agenv-win11-eval, base e8f52f80)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -86,7 +95,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to each provider yourself with cli-proxy-api -<provider>-login (for example -codex-login); credentials stay in the configured auth-dir and are never copied by agenv",
-      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/README.md"
+      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/README.md",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -94,7 +104,8 @@
       "arch": "*",
       "operation": "service",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -103,7 +114,8 @@
       "operation": "service",
       "status": "verified",
       "reason": "registered through Task Scheduler, listened on the selected port; a foreign holder was named with its pid and left running",
-      "evidence": "task-25/live-windows/failure.json tier G (agenv-win11-eval, base e8f52f80)"
+      "evidence": "task-25/live-windows/failure.json tier G (agenv-win11-eval, base e8f52f80)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -111,7 +123,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -120,7 +133,8 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "entry unregistered, listener stopped, owned files removed; the selected config and auth-dir byte-identical",
-      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)"
+      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -128,7 +142,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -136,7 +151,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -145,7 +161,8 @@
       "operation": "install",
       "status": "unverified",
       "reason": "route exercised on the macOS CI runner at tier F only; no licensed clean macOS guest exists",
-      "evidence": "task-25 tier F (qa.yml macos-latest)"
+      "evidence": "task-25 tier F (qa.yml macos-latest)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -154,7 +171,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "the selected config.yaml is profile data that load restores; every launcher passes it with -config",
-      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml"
+      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -162,7 +180,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -170,7 +189,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -179,7 +199,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to each provider yourself with cli-proxy-api -<provider>-login (for example -codex-login); credentials stay in the configured auth-dir and are never copied by agenv",
-      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/README.md"
+      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/README.md",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -188,7 +209,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "agenv registers its stable entry through Task Scheduler and systemd user units only; src/platform/startup.mjs has no launchd commands yet",
-      "source": "https://help.router-for.me/introduction/quick-start"
+      "source": "https://help.router-for.me/introduction/quick-start",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -196,7 +218,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -204,7 +227,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -213,7 +237,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "owned install read with its version from -h in a clean guest",
-      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -221,7 +246,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -230,7 +256,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "v8.0.52 release archive checked against checksums.txt and extracted into the owned root in a clean guest",
-      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -239,7 +266,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "the selected config.yaml is profile data that load restores; every launcher passes it with -config",
-      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml"
+      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -247,7 +275,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -256,7 +285,8 @@
       "operation": "update",
       "status": "verified",
       "reason": "v8.0.52 to v8.0.53 moved the pointer, restarted through the unchanged stable entry and served the selected config",
-      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -264,7 +294,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -273,7 +304,8 @@
       "operation": "repair",
       "status": "verified",
       "reason": "a pointer naming a removed version was repointed to the newest existing one and started",
-      "evidence": "task-25/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-25/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -282,7 +314,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to each provider yourself with cli-proxy-api -<provider>-login (for example -codex-login); credentials stay in the configured auth-dir and are never copied by agenv",
-      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/README.md"
+      "source": "https://github.com/router-for-me/CLIProxyAPI/blob/main/README.md",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -290,7 +323,8 @@
       "arch": "*",
       "operation": "service",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -299,7 +333,8 @@
       "operation": "service",
       "status": "verified",
       "reason": "registered through a systemd user unit, listened on the selected port; a foreign holder was named with its pid and left running",
-      "evidence": "task-25/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-25/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -307,7 +342,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "0b80063cf07d"
     },
     {
       "adapter": "cli-proxy-api",
@@ -316,7 +352,8 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "entry unregistered, listener stopped, owned files removed; the selected config and auth-dir byte-identical",
-      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "0b80063cf07d"
     }
   ]
 }

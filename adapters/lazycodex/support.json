@@ -8,7 +8,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -16,7 +17,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -25,7 +27,8 @@
       "operation": "install",
       "status": "experimental",
       "reason": "same commands under a real Codex CLI 0.166.0 in a disposable CODEX_HOME on a Windows host (tier F)",
-      "evidence": "task-27/happy.json tier F"
+      "evidence": "task-27/happy.json tier F",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -34,7 +37,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "LazyCodex settings live in Codex config.toml and its own config, which load restores as profile files",
-      "source": "https://lazycodex.ai/docs"
+      "source": "https://lazycodex.ai/docs",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -42,7 +46,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -51,7 +56,8 @@
       "operation": "update",
       "status": "experimental",
       "reason": "v5.1.58 to v5.1.59 on a Windows host (tier F)",
-      "evidence": "task-27/happy.json tier F"
+      "evidence": "task-27/happy.json tier F",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -59,7 +65,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -68,7 +75,8 @@
       "operation": "repair",
       "status": "experimental",
       "reason": "a helper shim naming a removed version was repointed to the cached one; none left is named (tier F)",
-      "evidence": "task-27/failure.json tier F"
+      "evidence": "task-27/failure.json tier F",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -77,7 +85,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "LazyCodex uses the sign-in of the Codex it augments, which the codex adapter reports",
-      "source": "https://lazycodex.ai/docs"
+      "source": "https://lazycodex.ai/docs",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -86,7 +95,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "LazyCodex runs inside Codex sessions and ships no background service",
-      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md"
+      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -94,7 +104,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -103,7 +114,8 @@
       "operation": "uninstall",
       "status": "experimental",
       "reason": "plugin and marketplace removed, Codex kept (tier F)",
-      "evidence": "task-27/happy.json tier F"
+      "evidence": "task-27/happy.json tier F",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -111,7 +123,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -119,7 +132,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -128,7 +142,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "LazyCodex settings live in Codex config.toml and its own config, which load restores as profile files",
-      "source": "https://lazycodex.ai/docs"
+      "source": "https://lazycodex.ai/docs",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -136,7 +151,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -144,7 +160,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -153,7 +170,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "LazyCodex uses the sign-in of the Codex it augments, which the codex adapter reports",
-      "source": "https://lazycodex.ai/docs"
+      "source": "https://lazycodex.ai/docs",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -162,7 +180,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "LazyCodex runs inside Codex sessions and ships no background service",
-      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md"
+      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -170,7 +189,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -178,7 +198,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -187,7 +208,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "pinned sisyphuslabs marketplace and cached omo version read from CODEX_HOME in a clean guest",
-      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -195,7 +217,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -204,7 +227,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "codex plugin marketplace add --ref v5.1.58 and codex plugin add omo@sisyphuslabs under a real Codex CLI 0.166.0; a marketplace refresh kept the pin",
-      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -213,7 +237,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "LazyCodex settings live in Codex config.toml and its own config, which load restores as profile files",
-      "source": "https://lazycodex.ai/docs"
+      "source": "https://lazycodex.ai/docs",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -221,7 +246,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -230,7 +256,8 @@
       "operation": "update",
       "status": "verified",
       "reason": "re-added the marketplace at v5.1.59 and installed that version; Codex itself unchanged",
-      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -238,7 +265,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -247,7 +275,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "LazyCodex uses the sign-in of the Codex it augments, which the codex adapter reports",
-      "source": "https://lazycodex.ai/docs"
+      "source": "https://lazycodex.ai/docs",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -256,7 +285,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "LazyCodex runs inside Codex sessions and ships no background service",
-      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md"
+      "source": "https://github.com/code-yeongyu/lazycodex/blob/main/README.md",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -264,7 +294,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "5dca94623424"
     },
     {
       "adapter": "lazycodex",
@@ -273,7 +304,8 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "plugin and marketplace removed; codex --version unchanged",
-      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "5dca94623424"
     }
   ]
 }

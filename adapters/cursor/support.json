@@ -8,7 +8,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -17,7 +18,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "a planted agent printing a Cursor release was detected and a Grok Build agent was not (tier F)",
-      "evidence": "task-28/failure.json tier F"
+      "evidence": "task-28/failure.json tier F",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -25,7 +27,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -34,7 +37,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "CLI settings (~/.cursor/cli-config.json) are profile files, which load restores",
-      "source": "https://cursor.com/docs/cli/reference/configuration"
+      "source": "https://cursor.com/docs/cli/reference/configuration",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -42,7 +46,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -51,7 +56,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Cursor documents no repair for the CLI; reinstall it at its pinned release",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -60,7 +66,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run agent login yourself; agenv copies no Cursor credential",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -69,7 +76,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "the Cursor CLI runs no background service",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -78,7 +86,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "Cursor documents no uninstall for the CLI",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -86,7 +95,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -94,7 +104,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -103,7 +114,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "CLI settings (~/.cursor/cli-config.json) are profile files, which load restores",
-      "source": "https://cursor.com/docs/cli/reference/configuration"
+      "source": "https://cursor.com/docs/cli/reference/configuration",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -111,7 +123,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -120,7 +133,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Cursor documents no repair for the CLI; reinstall it at its pinned release",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -129,7 +143,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run agent login yourself; agenv copies no Cursor credential",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -138,7 +153,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "the Cursor CLI runs no background service",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -147,7 +163,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "Cursor documents no uninstall for the CLI",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -155,7 +172,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -164,7 +182,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "agent printed release 2026.10.22-27dcf5f from ~/.local/bin in a clean guest; the app was not reported",
-      "evidence": "task-28/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-28/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -172,7 +191,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -181,7 +201,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "Cursor's install script, digest-checked against the pin, installed the release it names; an unpinned release was refused before running",
-      "evidence": "task-28/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)"
+      "evidence": "task-28/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -190,7 +211,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "CLI settings (~/.cursor/cli-config.json) are profile files, which load restores",
-      "source": "https://cursor.com/docs/cli/reference/configuration"
+      "source": "https://cursor.com/docs/cli/reference/configuration",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -198,7 +220,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -207,7 +230,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Cursor documents no repair for the CLI; reinstall it at its pinned release",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -216,7 +240,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run agent login yourself; agenv copies no Cursor credential",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -225,7 +250,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "the Cursor CLI runs no background service",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-cli",
@@ -234,7 +260,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "Cursor documents no uninstall for the CLI",
-      "source": "https://cursor.com/docs/cli/installation"
+      "source": "https://cursor.com/docs/cli/installation",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -242,7 +269,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -251,7 +279,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "a planted app directory was detected with its version, and never counted as the CLI (tier F)",
-      "evidence": "task-28/happy.json tier F"
+      "evidence": "task-28/happy.json tier F",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -260,7 +289,8 @@
       "operation": "install",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: download and run the Cursor installer for this OS from https://cursor.com/download (Windows offers a User and a System build)",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -269,7 +299,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "editor settings and extensions are profile files load restores; agenv never rewrites the app user directory",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -278,7 +309,8 @@
       "operation": "update",
       "status": "not-applicable",
       "reason": "the Cursor app updates itself",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -287,7 +319,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Cursor documents no repair; reinstall from its downloads page",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -296,7 +329,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside the Cursor app yourself",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -305,7 +339,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "the Cursor app runs no background service agenv manages",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -314,7 +349,8 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove Cursor through the OS's app removal (Installed apps, Trash, or the package manager that installed the .deb or .rpm)",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -322,7 +358,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -331,7 +368,8 @@
       "operation": "install",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: download and run the Cursor installer for this OS from https://cursor.com/download (Windows offers a User and a System build)",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -340,7 +378,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "editor settings and extensions are profile files load restores; agenv never rewrites the app user directory",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -349,7 +388,8 @@
       "operation": "update",
       "status": "not-applicable",
       "reason": "the Cursor app updates itself",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -358,7 +398,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Cursor documents no repair; reinstall from its downloads page",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -367,7 +408,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside the Cursor app yourself",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -376,7 +418,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "the Cursor app runs no background service agenv manages",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -385,7 +428,8 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove Cursor through the OS's app removal (Installed apps, Trash, or the package manager that installed the .deb or .rpm)",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -393,7 +437,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -402,7 +447,8 @@
       "operation": "install",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: download and run the Cursor installer for this OS from https://cursor.com/download (Windows offers a User and a System build)",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -411,7 +457,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "editor settings and extensions are profile files load restores; agenv never rewrites the app user directory",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -420,7 +467,8 @@
       "operation": "update",
       "status": "not-applicable",
       "reason": "the Cursor app updates itself",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -429,7 +477,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Cursor documents no repair; reinstall from its downloads page",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -438,7 +487,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside the Cursor app yourself",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -447,7 +497,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "the Cursor app runs no background service agenv manages",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     },
     {
       "adapter": "cursor-desktop",
@@ -456,7 +507,8 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove Cursor through the OS's app removal (Installed apps, Trash, or the package manager that installed the .deb or .rpm)",
-      "source": "https://cursor.com/download"
+      "source": "https://cursor.com/download",
+      "revision": "d9b25306f662"
     }
   ]
 }

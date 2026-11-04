@@ -8,7 +8,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -17,7 +18,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "read from the MSIX package record on a clean guest (1.18.10301.0 preinstalled)",
-      "evidence": "task-45-adapters/windows-terminal/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)"
+      "evidence": "task-45-adapters/windows-terminal/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -25,7 +27,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -34,7 +37,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "LocalState/settings.json is a profile file, which load restores",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -42,7 +46,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -51,7 +56,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Windows Terminal documents no repair; reinstall the package",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -60,7 +66,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "Windows Terminal holds no account",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -69,7 +76,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Windows Terminal runs no background service",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -77,7 +85,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -85,7 +94,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -94,7 +104,8 @@
       "operation": "install",
       "status": "unsupported",
       "reason": "Windows Terminal exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -103,7 +114,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "LocalState/settings.json is a profile file, which load restores",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -112,7 +124,8 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "Windows Terminal exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -121,7 +134,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Windows Terminal documents no repair; reinstall the package",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -130,7 +144,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "Windows Terminal holds no account",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -139,7 +154,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Windows Terminal runs no background service",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -148,7 +164,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "Windows Terminal exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -156,7 +173,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -165,7 +183,8 @@
       "operation": "install",
       "status": "unsupported",
       "reason": "Windows Terminal exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -174,7 +193,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "LocalState/settings.json is a profile file, which load restores",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -183,7 +203,8 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "Windows Terminal exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -192,7 +213,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Windows Terminal documents no repair; reinstall the package",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -201,7 +223,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "Windows Terminal holds no account",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -210,7 +233,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Windows Terminal runs no background service",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     },
     {
       "adapter": "windows-terminal",
@@ -219,7 +243,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "Windows Terminal exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/terminal/install"
+      "source": "https://learn.microsoft.com/en-us/windows/terminal/install",
+      "revision": "8dfbfa96a6ca"
     }
   ]
 }

@@ -8,7 +8,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -17,7 +18,8 @@
       "operation": "install",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: run wsl --install yourself from an administrator terminal and restart; it enables the Virtual Machine Platform feature, which agenv never does",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -26,7 +28,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "%UserProfile%\\.wslconfig is a profile file, which load restores; it applies after wsl --shutdown, which you run",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -35,7 +38,8 @@
       "operation": "update",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: run wsl --update yourself from an administrator terminal",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -44,7 +48,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "WSL repair belongs to Windows; agenv never restarts or repairs WSL",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -53,7 +58,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "WSL holds no account",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -62,7 +68,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "agenv starts and stops no WSL virtual machine",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -71,7 +78,8 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove WSL and its distributions yourself through Installed apps or wsl --uninstall",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -79,7 +87,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -88,7 +97,8 @@
       "operation": "install",
       "status": "unsupported",
       "reason": "WSL exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -97,7 +107,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "%UserProfile%\\.wslconfig is a profile file, which load restores; it applies after wsl --shutdown, which you run",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -106,7 +117,8 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "WSL exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -115,7 +127,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "WSL repair belongs to Windows; agenv never restarts or repairs WSL",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -124,7 +137,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "WSL holds no account",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -133,7 +147,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "agenv starts and stops no WSL virtual machine",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -142,7 +157,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "WSL exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -150,7 +166,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -159,7 +176,8 @@
       "operation": "install",
       "status": "unsupported",
       "reason": "WSL exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -168,7 +186,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "%UserProfile%\\.wslconfig is a profile file, which load restores; it applies after wsl --shutdown, which you run",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -177,7 +196,8 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "WSL exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -186,7 +206,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "WSL repair belongs to Windows; agenv never restarts or repairs WSL",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -195,7 +216,8 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "WSL holds no account",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -204,7 +226,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "agenv starts and stops no WSL virtual machine",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/wsl-config",
+      "revision": "213556103143"
     },
     {
       "adapter": "wsl",
@@ -213,7 +236,8 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "WSL exists only on Windows",
-      "source": "https://learn.microsoft.com/en-us/windows/wsl/install"
+      "source": "https://learn.microsoft.com/en-us/windows/wsl/install",
+      "revision": "213556103143"
     }
   ]
 }

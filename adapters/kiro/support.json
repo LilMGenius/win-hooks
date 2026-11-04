@@ -8,7 +8,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -17,7 +18,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "winget Amazon.Kiro 1.4.86 read back from its install on a clean guest",
-      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)"
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -25,7 +27,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -34,7 +37,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "winget installed Amazon.Kiro 1.4.86 exactly and a fresh read found it",
-      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)"
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -43,7 +47,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.kiro/settings/mcp.json is a profile file, which load restores",
-      "source": "https://kiro.dev/docs/mcp/configuration/"
+      "source": "https://kiro.dev/docs/mcp/configuration/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -51,7 +56,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -60,7 +66,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Kiro documents no repair; reinstall it",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -69,7 +76,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Kiro yourself; agenv copies no credential",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -78,7 +86,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Kiro runs no background service agenv manages",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -86,7 +95,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unverified",
-      "reason": "official route declared; no receipt on windows yet"
+      "reason": "official route declared; no receipt on windows yet",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -95,7 +105,8 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "winget removed Amazon.Kiro and a fresh read found nothing",
-      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)"
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -103,7 +114,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on macos yet"
+      "reason": "official route declared; no receipt on macos yet",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -112,7 +124,8 @@
       "operation": "install",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: download Kiro for this OS from https://kiro.dev/downloads/ and install it yourself",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -121,7 +134,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.kiro/settings/mcp.json is a profile file, which load restores",
-      "source": "https://kiro.dev/docs/mcp/configuration/"
+      "source": "https://kiro.dev/docs/mcp/configuration/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -130,7 +144,8 @@
       "operation": "update",
       "status": "not-applicable",
       "reason": "Kiro updates itself on macOS and Linux",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -139,7 +154,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Kiro documents no repair; reinstall it",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -148,7 +164,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Kiro yourself; agenv copies no credential",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -157,7 +174,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Kiro runs no background service agenv manages",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -166,7 +184,8 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove Kiro through the OS (Trash on macOS, the package manager on Linux) yourself",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -174,7 +193,8 @@
       "arch": "*",
       "operation": "detect",
       "status": "unverified",
-      "reason": "official route declared; no receipt on linux yet"
+      "reason": "official route declared; no receipt on linux yet",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -183,7 +203,8 @@
       "operation": "install",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: download Kiro for this OS from https://kiro.dev/downloads/ and install it yourself",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -192,7 +213,8 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.kiro/settings/mcp.json is a profile file, which load restores",
-      "source": "https://kiro.dev/docs/mcp/configuration/"
+      "source": "https://kiro.dev/docs/mcp/configuration/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -201,7 +223,8 @@
       "operation": "update",
       "status": "not-applicable",
       "reason": "Kiro updates itself on macOS and Linux",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -210,7 +233,8 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "Kiro documents no repair; reinstall it",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -219,7 +243,8 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Kiro yourself; agenv copies no credential",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -228,7 +253,8 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "Kiro runs no background service agenv manages",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     },
     {
       "adapter": "kiro",
@@ -237,7 +263,8 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove Kiro through the OS (Trash on macOS, the package manager on Linux) yourself",
-      "source": "https://kiro.dev/downloads/"
+      "source": "https://kiro.dev/downloads/",
+      "revision": "22a81e892c60"
     }
   ]
 }
