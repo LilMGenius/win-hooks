@@ -28,7 +28,7 @@ export function compilePlan({ profileRevision, platform, desired, observed = {},
   for (const raw of desired) {
     const d = portable({ after: [], reads: [], permissions: [], ...raw }, home);
     for (const field of ['id', 'adapterId', 'operation']) if (!d[field]) throw new PlanError('invalid-desired', 'desired action lacks ' + field, d);
-    if (PINNED.has(d.operation) && !d.inputs?.version) throw new PlanError('unpinned', d.id + ' installs or updates without a pinned version', d.id);
+    if (PINNED.has(d.operation) && !d.inputs?.version && !d.block) throw new PlanError('unpinned', d.id + ' installs or updates without a pinned version', d.id);
     if (d.inputs?.download && !/^[0-9a-f]{64}$/.test(d.inputs.download.sha256 ?? '')) throw new PlanError('missing-digest', d.id + ' downloads without a sha256 digest', d.id);
     const kept = d.writes.filter((k) => !overrides.includes(k));
     for (const k of d.writes.filter((w) => overrides.includes(w))) preserved.push({ resourceKey: k, desiredBy: d.id, reason: 'local override' });

@@ -496,6 +496,12 @@ export async function planTools({ registry, profile, inventory, ctx }) {
     if (!seen?.installed) entry.operation = 'install';
     else if (pins.has(id) && version && !versionMatches(seen.route?.version, version)) entry.operation = 'update';
     if (!entry.operation) return entry;
+    // A prerequisite neither the profile nor its adapter pins cannot be installed at an exact
+    // version: it is blocked with the reason, and what needs it waits behind it.
+    if (!version) {
+      entry.preflight = { status: 'blocked', blocked: { status: 'unsupported', code: 'unpinned', reason: id + (neededBy ? ' is needed by ' + neededBy + ', but' : '') + ' neither the profile nor agenv names a version of it; pin it in the profile' }, permissions: [], requires: [] };
+      return entry;
+    }
     entry.preflight = await preflight(adapter, entry.operation, ctx, { version }, seen);
     for (const dep of entry.preflight.requires ?? []) {
       const d = await visit(dep, pins.get(dep) ?? registry.get(dep)?.defaultVersion ?? null, id);
