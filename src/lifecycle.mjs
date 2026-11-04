@@ -58,14 +58,16 @@ export class LifecycleError extends Error {
 //                         skipped for the next route on the same OS (a vendor's versioned archive
 //                         after a package manager that has moved on)
 //   name                  how the plan names the route when it reports what it tried
-export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, managerFrom = null, satisfied = null, offers = null, name = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null }) {
+//   orderAfter            adapter ids this route runs after when the same load installs or updates
+//                         them; unlike requires, it never adds them to a load
+export function route({ os: oses, plan, permissions = [], requires = [], source, idempotent = false, manager = null, managerHint = null, managerFrom = null, satisfied = null, offers = null, name = null, owner = null, pin = 'exact', available = null, installRoot = null, integrity = null, apply = null, verify = null, absentReason = null, orderAfter = [] }) {
   if (!Array.isArray(oses) || !oses.length) throw new Error('a route names the OSes it applies to');
   if (typeof plan !== 'function') throw new Error('a route needs plan()');
   if (!source) throw new Error('a route cites its official source');
   if (!PIN_MODES.includes(pin)) throw new Error('pin is one of ' + PIN_MODES.join(', '));
   if (pin === 'prefix' && typeof available !== 'function') throw new Error('a prefix-pinned route reports the version its manager offers through available()');
   if (managerFrom && !requires.includes(managerFrom)) throw new Error('managerFrom must name an adapter the route requires');
-  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, managerFrom, satisfied, offers, name, owner, pin, available, installRoot, integrity, apply, verify, absentReason });
+  return Object.freeze({ supported: true, kind: 'route', os: [...oses], plan, permissions: [...permissions], requires: [...requires], source, idempotent, manager, managerHint, managerFrom, satisfied, offers, name, owner, pin, available, installRoot, integrity, apply, verify, absentReason, orderAfter: [...orderAfter] });
 }
 
 // os narrows the entry to the OSes it explains, so one operation can give each platform its own
@@ -510,6 +512,13 @@ export async function planTools({ registry, profile, inventory, ctx }) {
     return entry;
   };
     for (const t of profile.tools ?? []) await visit(t.id, t.version, null);
+  // A soft order: a tool runs after another this load really installs, and nothing is added for it.
+  for (const e of entries.values()) {
+    for (const id of e.preflight?.route?.orderAfter ?? []) {
+      const d = entries.get(id);
+      if (d?.operation && d.preflight?.status !== 'blocked' && !e.after.includes(id)) e.after.push(id);
+    }
+  }
   // A tool waiting on a blocked prerequisite is blocked behind it, not failed when it runs.
   for (let changed = true; changed; ) {
     changed = false;

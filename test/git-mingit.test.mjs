@@ -20,6 +20,23 @@ test('a clean Windows gets git as MinGit at a pinned version, checked against th
   assert.deepEqual(steps.at(-1), { pathAdd: path.join(home, 'tools', 'git', 'v2.56.0.4', 'cmd') });
 });
 
+// Asked by adapter_ecosystem for lazycodex: it must run after opencodex when the profile has both,
+// and must never bring opencodex to someone who did not choose it.
+test('orderAfter runs a tool after another this load installs, and never adds that tool', async (t) => {
+  const SRC = 'https://example.invalid/x';
+  const no = unsupported('fixture', SRC);
+  const ops = (r) => ({ install: r, update: r, configure: no, repair: no, auth: no, service: no, uninstall: no });
+  const absent = (id) => async () => ({ id, installed: false });
+  const first = lifecycleAdapter({ id: 'first', commands: ['first'], sources: [SRC], detect: absent('first'), operations: ops(route({ os: ['windows', 'macos', 'linux'], source: SRC, plan: () => [] })) });
+  const later = lifecycleAdapter({ id: 'later', commands: ['later'], sources: [SRC], detect: absent('later'), operations: ops(route({ os: ['windows', 'macos', 'linux'], source: SRC, orderAfter: ['first'], plan: () => [] })) });
+  const registry = createRegistry([first, later]);
+  const ctx = { platform: process.platform, home: tmp(t), env: { PATH: '' } };
+  const both = await planTools({ registry, profile: { tools: [{ id: 'later', version: '1.0.0' }, { id: 'first', version: '1.0.0' }] }, inventory: null, ctx });
+  assert.deepEqual(both.find((e) => e.id === 'later').after, ['first']);
+  const alone = await planTools({ registry, profile: { tools: [{ id: 'later', version: '1.0.0' }] }, inventory: null, ctx });
+  assert.deepEqual([alone.map((e) => e.id), alone[0].after], [['later'], []]);
+});
+
 test('a prerequisite with no version anywhere is blocked with its reason, and the load still plans', async (t) => {
   const SRC = 'https://example.invalid/x';
   const no = unsupported('fixture', SRC);
