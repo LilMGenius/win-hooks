@@ -10,6 +10,9 @@ import Ajv2020 from 'ajv/dist/2020.js';
 
 const SCHEMA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 export const KINDS = ['action', 'result', 'profile', 'private-save', 'plan'];
+// The data root's manifest.json is not a versioned document: its top level stays open for keys a
+// bootstrap owns, so it is validated by name, outside the closed-document kinds above.
+const OPEN_KINDS = ['profile-manifest'];
 
 export const EXIT = Object.freeze({ ok: 0, invalidInput: 2, userAction: 3, conflict: 4, failure: 5, cancelled: 130 });
 
@@ -57,7 +60,7 @@ function loadValidators() {
     assertLocalRefs(schema, file);
     ajv.addSchema(schema);
   }
-  return Object.fromEntries(KINDS.map((kind) => [kind, ajv.getSchema('urn:agenv:' + kind)]));
+  return Object.fromEntries([...KINDS, ...OPEN_KINDS].map((kind) => [kind, ajv.getSchema('urn:agenv:' + kind)]));
 }
 
 const validators = loadValidators();

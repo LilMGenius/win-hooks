@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agenv:profile-manifest",
+  "title": "agenv profile data root manifest.json",
+  "$comment": "The fields load and save act on. Keys a bootstrap or another tool owns pass through untouched, so the top level stays open; every field agenv reads is closed and bounded. repo is the profile path profile-files.json allows (configs/ or secrets/, no ..); live starts at a home token the loader expands.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "dirs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tool"
+      }
+    },
+    "env": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repo",
+        "live"
+      ],
+      "properties": {
+        "repo": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(configs|secrets)/(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+$"
+        },
+        "live": {
+          "type": "string",
+          "maxLength": 1024,
+          "pattern": "^\\{(HOME|CLI_PROXY_API_HOME)\\}(?:[/\\\\](?!.*(?:^|[/\\\\])\\.\\.(?:[/\\\\]|$))[^\\r\\n]*)?$"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "secret": {
+          "type": "boolean"
+        },
+        "rewritePaths": {
+          "type": "boolean"
+        },
+        "windowsOnly": {
+          "type": "boolean"
+        },
+        "omit": {
+          "$ref": "#/$defs/fieldPaths"
+        },
+        "only": {
+          "$ref": "#/$defs/fieldPaths"
+        },
+        "include": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/fileName"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/fileName"
+              }
+            }
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      }
+    },
+    "fieldPaths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_$@-]+(\\.[A-Za-z0-9_$@-]+)*$"
+      }
+    },
+    "fileName": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._*?-]+$"
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "urn:agenv:common#/$defs/adapterId"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$"
+        },
+        "digest": {
+          "$ref": "urn:agenv:common#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { defaultStateRoot } from '../collect.mjs';
 import { openJournal } from '../journal.mjs';
 import { selectDataRoot } from '../runtime.mjs';
-import { EXIT } from '../schema.mjs';
+import { EXIT, validate } from '../schema.mjs';
 
 export const APPLICATION_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -28,13 +28,22 @@ export function machine(values, env = process.env) {
   return { home, stateRoot, catalogRoot, installRoot, platform: process.platform, arch: process.arch, env, journal: () => (journal ??= openJournal({ stateRoot, home })) };
 }
 
+// The data root's manifest.json is checked against schemas/profile-manifest.schema.json before any
+// command acts on it, so a path, id or entry load and save would use unchecked is refused with the
+// manifest's path and the failing field.
 export function profileRoot(values, env = process.env) {
+  let dataRoot;
+  let profile;
+  const file = () => path.join(dataRoot, 'manifest.json');
   try {
-    const dataRoot = selectDataRoot({ flag: values['data-root'] ? path.resolve(values['data-root']) : undefined, env });
-    return { dataRoot, profile: JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8')) };
+    dataRoot = selectDataRoot({ flag: values['data-root'] ? path.resolve(values['data-root']) : undefined, env });
+    profile = JSON.parse(readFileSync(file(), 'utf8'));
   } catch (e) {
-    throw new UsageError(e.message);
+    throw new UsageError(dataRoot ? file() + ': ' + e.message : e.message);
   }
+  const { ok, errors } = validate('profile-manifest', profile);
+  if (!ok) throw new UsageError(file() + ' is not a valid profile manifest: ' + errors.map((x) => (x.path || '/') + ' ' + x.message).join('; '));
+  return { dataRoot, profile };
 }
 
 // The cli-proxy-api home a profile declares, needed to expand {CLI_PROXY_API_HOME} in its paths.
