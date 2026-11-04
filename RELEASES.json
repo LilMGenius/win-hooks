@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.57.1",
+      "tag": "v0.57.1",
+      "at": "2026-11-04T11:35:57+09:00",
+      "through": "2eca5484b83739583e9918ee47ef525319750520",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lazycodex",
+          "subject": "a profile routed through opencodex could not load Codex",
+          "breaking": false,
+          "sha": "2eca5484b83739583e9918ee47ef525319750520"
+        }
+      ]
+    },
+    {
       "version": "0.57.0",
       "tag": "v0.57.0",
       "at": "2026-11-04T11:18:53+09:00",
