@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.58.5",
+      "tag": "v0.58.5",
+      "at": "2026-11-04T14:05:43+09:00",
+      "through": "953f55a10d0b0288d15189ec48423606726658bb",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "schema",
+          "subject": "load and save acted on an unchecked profile manifest",
+          "breaking": false,
+          "sha": "953f55a10d0b0288d15189ec48423606726658bb"
+        }
+      ]
+    },
+    {
       "version": "0.58.4",
       "tag": "v0.58.4",
       "at": "2026-11-04T13:10:28+09:00",
