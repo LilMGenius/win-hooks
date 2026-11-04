@@ -59,6 +59,8 @@ jobs:
             done
           done
           node scripts/qa.mjs --case lab --variant failure --evidence-dir "$RUNNER_TEMP/qa/lab" || rc=1
+          # retire-interim happy archives the founder's repository and runs only from his session.
+          node scripts/qa.mjs --case retire-interim --variant failure --evidence-dir "$RUNNER_TEMP/qa/retire-interim" || rc=1
           exit $rc
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
