@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.58.4",
+      "tag": "v0.58.4",
+      "at": "2026-11-04T13:10:28+09:00",
+      "through": "f4202a2d832934d8881881888d8e0b4d00db8c98",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "an installer rewrote settings the same load had just written",
+          "breaking": false,
+          "sha": "f4202a2d832934d8881881888d8e0b4d00db8c98"
+        }
+      ]
+    },
+    {
       "version": "0.58.3",
       "tag": "v0.58.3",
       "at": "2026-11-04T13:02:30+09:00",
