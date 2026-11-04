@@ -129,13 +129,13 @@ async function followQuickstart(ctx, steps, { run, ui, home, otherMachine }) {
       if (previous?.exit === 0) { ctx.notRun(id, "the step before had nothing to approve (exit 0, " + (previous.json?.status ?? "") + ")"); previous = null; continue }
       args[args.indexOf("<digest>")] = digest ?? "missing"
       const r = await run(args)
-      ctx.check(id, r.exit === 0, { exit: r.exit, status: r.json?.status })
+      ctx.check(id, r.exit === 0, { exit: r.exit, status: r.json?.status, results: r.json?.results?.map((x) => ({ id: x.actionId?.slice(0, 12), operation: x.operation, status: x.status, summary: x.summary ?? x.evidence?.[0]?.summary })), error: r.json?.error })
       previous = r
       continue
     }
     const r = await run(args)
     const digest = r.json?.plan?.digest ?? r.json?.preview?.digest
-    ctx.check(id, r.exit === 0 || (r.exit === 3 && typeof digest === "string"), { exit: r.exit, status: r.json?.status })
+    ctx.check(id, r.exit === 0 || (r.exit === 3 && typeof digest === "string"), { exit: r.exit, status: r.json?.status, actions: r.json?.plan?.actions?.map((a) => (a.action?.operation ?? a.operation) + " " + (a.action?.adapterId ?? a.adapterId ?? a.action?.id ?? "")) })
     previous = r
   }
 }
