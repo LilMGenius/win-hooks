@@ -150,7 +150,9 @@ async function repairApply(ctx, inputs, { runSteps }) {
 }
 
 const ALL = ['windows', 'macos', 'linux'];
-const pinnedRoute = route({ os: ALL, manager: 'codex', managerHint: 'LazyCodex runs inside Codex; select the codex adapter first', managerFrom: 'codex', requires: ['codex', 'git'], permissions: ['network', 'write-home'], installRoot: 'CODEX_HOME/plugins/cache/sisyphuslabs', integrity: 'Codex fetches the marketplace at the pinned Git tag', source: SOURCES.readme, plan: () => [], apply: installApply, verify: (d, { version }) => d.installed === true && d.marketplace?.ref === 'v' + version && d.versions.includes(version) });
+// orderAfter: a profile routed through opencodex needs the catalog opencodex writes, so when the same
+// load installs opencodex lazycodex runs after it; a direct profile never gets opencodex added.
+const pinnedRoute = route({ os: ALL, manager: 'codex', managerHint: 'LazyCodex runs inside Codex; select the codex adapter first', managerFrom: 'codex', requires: ['codex', 'git'], orderAfter: ['opencodex'], permissions: ['network', 'write-home'], installRoot: 'CODEX_HOME/plugins/cache/sisyphuslabs', integrity: 'Codex fetches the marketplace at the pinned Git tag', source: SOURCES.readme, plan: () => [], apply: installApply, verify: (d, { version }) => d.installed === true && d.marketplace?.ref === 'v' + version && d.versions.includes(version) });
 
 export const adapters = [
   lifecycleAdapter({
