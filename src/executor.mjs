@@ -44,7 +44,8 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
   let stopped = null;
   const queue = new PQueue({ concurrency: jobs });
   const conflicts = (e) => [...running].some((r) => byId.get(r).action.resourceKeys.some((k) => e.action.resourceKeys.includes(k)));
-  const ready = (e) => !results.has(e.id) && !running.has(e.id) && e.dependsOn.every((d) => results.has(d));
+  // runsAfter orders only: the action waits for those to end, whatever their outcome.
+  const ready = (e) => !results.has(e.id) && !running.has(e.id) && e.dependsOn.every((d) => results.has(d)) && (e.runsAfter ?? []).every((d) => results.has(d) || !byId.has(d));
   let settle;
   const finished = new Promise((r) => { settle = r; });
 

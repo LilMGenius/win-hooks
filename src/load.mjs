@@ -13,7 +13,7 @@ import { sha256 } from './canonical.mjs';
 import { execute } from './executor.mjs';
 import { compilePlan } from './planner.mjs';
 import { fromPortable, TEXT_EXTENSIONS } from './portable.mjs';
-import { keepPaths, putPaths, sameAt } from './profiles/files.mjs';
+import { keepPaths, putPaths, readProfileFiles, sameAt } from './profiles/files.mjs';
 import { fileDigest, ownedWrite } from './rollback.mjs';
 import { expandTokens } from './runtime.mjs';
 
@@ -68,6 +68,16 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   const files = new Map();
   const desired = [];
   const observed = {};
+  // Settings are written after the software of the same load: every file action runs after every
+  // tool action ends (soft, so a failed install never stops its settings), and a file whose owning
+  // tool installs or updates in this load is not drift-checked, since that installer may write it
+  // first (measured 2026-11-04: opencodex's install rewrote ~/.codex/opencodex.config.toml).
+  const toolActs = (toolPlan ?? []).filter((t) => t.operation && t.operation !== 'configure');
+  const softAfterTools = toolActs.map((t) => 'tool:' + t.id);
+  const installing = new Set(toolActs.map((t) => t.id));
+  const table = readProfileFiles();
+  const ownerOf = (repo) => Object.entries(table).find(([, v]) => [...v.files, ...v.dirs].some((e) => repo === e.repo || repo.startsWith(e.repo.replace(/\/$/, '') + '/')))?.[0] ?? null;
+  const unchecked = new Set();
   for (const w of wanted({ dataRoot, profile, home, platform, includeSecrets })) {
     const target = expand(w.live);
     // A profile writes only under the home, or the CLIProxyAPI home it names; a live path that
@@ -81,9 +91,11 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     const have = fileDigest(target);
     if (want === have) continue;
     const key = 'config:' + w.repo;
-    observed[key] = { digest: have };
+    const fresh = installing.has(ownerOf(w.repo));
+    if (fresh) unchecked.add(key);
+    observed[key] = { digest: fresh ? null : have };
     files.set(key, { target, bytes: w.bytes });
-    desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], permissions: ['write-home'] });
+    desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], soft: softAfterTools, permissions: ['write-home'] });
   }
   if (toolPlan) {
     for (const t of toolPlan) {
@@ -104,14 +116,14 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     }
   }
   const compiled = compilePlan({ profileRevision, platform: { os, arch: arch === 'arm64' ? 'arm64' : 'x64' }, desired, observed, support, approvedPermissions: ['write-home'], overrides, home });
-  return { ...compiled, files };
+  return { ...compiled, files, unchecked };
 }
 
 export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 1, signal, adapters = {}, runId, actionTimeoutMs }) {
   if (approval !== planned.digest) throw new LoadError('approval-mismatch', 'approval does not name this plan');
   const id = runId ?? 'load-' + planned.digest.slice(0, 12) + '-' + Date.now();
   const filesAdapter = {
-    async observe(keys) { return Object.fromEntries(keys.map((k) => [k, planned.files.has(k) ? fileDigest(planned.files.get(k).target) : null])); },
+    async observe(keys) { return Object.fromEntries(keys.map((k) => [k, planned.files.has(k) && !planned.unchecked?.has(k) ? fileDigest(planned.files.get(k).target) : null])); },
     async apply(action) {
       const key = action.resourceKeys[0];
       const { target, bytes } = planned.files.get(key);

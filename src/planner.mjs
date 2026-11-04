@@ -26,7 +26,7 @@ export function compilePlan({ profileRevision, platform, desired, observed = {},
   const items = [];
   const writers = new Map();
   for (const raw of desired) {
-    const d = portable({ after: [], reads: [], permissions: [], ...raw }, home);
+    const d = portable({ after: [], soft: [], reads: [], permissions: [], ...raw }, home);
     for (const field of ['id', 'adapterId', 'operation']) if (!d[field]) throw new PlanError('invalid-desired', 'desired action lacks ' + field, d);
     if (PINNED.has(d.operation) && !d.inputs?.version && !d.block) throw new PlanError('unpinned', d.id + ' installs or updates without a pinned version', d.id);
     if (d.inputs?.download && !/^[0-9a-f]{64}$/.test(d.inputs.download.sha256 ?? '')) throw new PlanError('missing-digest', d.id + ' downloads without a sha256 digest', d.id);
@@ -58,6 +58,8 @@ export function compilePlan({ profileRevision, platform, desired, observed = {},
   }
   // Edges: an explicit after, and every reader of a resource after each writer of it.
   const edges = new Map(items.map((d) => [d.id, new Set()]));
+  // soft: runs after those actions end, whatever their outcome, so it orders without depending.
+  const softEdges = new Map(items.map((d) => [d.id, new Set(d.soft.filter((s) => byLocal.has(s) && s !== d.id))]));
   for (const d of items) {
     for (const a of d.after) {
       if (!byLocal.has(a)) throw new PlanError('unknown-dependency', d.id + ' waits for unknown ' + a, d.id);
@@ -71,7 +73,7 @@ export function compilePlan({ profileRevision, platform, desired, observed = {},
     if (state.get(id) === 'done') return;
     if (state.get(id) === 'open') throw new PlanError('cycle', 'dependency cycle: ' + [...stack.slice(stack.indexOf(id)), id].join(' -> '), stack);
     state.set(id, 'open');
-    const deps = [...edges.get(id)].sort((a, b) => actions.get(a).action.actionId.localeCompare(actions.get(b).action.actionId));
+    const deps = [...edges.get(id), ...softEdges.get(id)].sort((a, b) => actions.get(a).action.actionId.localeCompare(actions.get(b).action.actionId));
     for (const dep of deps) visit(dep, [...stack, id]);
     state.set(id, 'done');
     order.push(id);
@@ -84,7 +86,8 @@ export function compilePlan({ profileRevision, platform, desired, observed = {},
     platform: { os: platform.os, arch: platform.arch },
     actions: order.map((id) => {
       const a = actions.get(id);
-      return { action: a.action, dependsOn: [...edges.get(id)].map((dep) => actions.get(dep).action.actionId).sort(), requires: a.requires, permissions: a.permissions, support: a.support, ...(a.blocked ? { blocked: { status: a.blocked.status, code: a.blocked.code, reason: a.blocked.reason } } : {}) };
+      const soft = [...softEdges.get(id)].filter((s) => !edges.get(id).has(s)).map((s) => actions.get(s).action.actionId).sort();
+      return { action: a.action, dependsOn: [...edges.get(id)].map((dep) => actions.get(dep).action.actionId).sort(), ...(soft.length ? { runsAfter: soft } : {}), requires: a.requires, permissions: a.permissions, support: a.support, ...(a.blocked ? { blocked: { status: a.blocked.status, code: a.blocked.code, reason: a.blocked.reason } } : {}) };
     }),
     preserved: preserved.sort((x, y) => x.resourceKey.localeCompare(y.resourceKey)),
   };

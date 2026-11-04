@@ -104,6 +104,21 @@ test('a profile file whose live path leaves the home is refused before anything 
   }
 });
 
+// Measured 2026-11-04 on the clean Windows guest: opencodex's install rewrote the settings file the
+// same load had just written, which then read as a conflict and as work for the next load.
+test('settings are written after the software of the same load, and an installer writing them is no conflict', (t) => {
+  const w = world(t);
+  mkdirSync(path.join(w.dataRoot, 'configs/codex'), { recursive: true });
+  writeFileSync(path.join(w.dataRoot, 'configs/codex/config.toml'), 'model = "x"\n');
+  const p = { ...profile, files: [{ repo: 'configs/codex/config.toml', live: '{HOME}/.codex/config.toml' }, { repo: 'configs/tool/settings.json', live: '{HOME}/.tool/settings.json' }], dirs: [] };
+  const toolPlan = [{ id: 'codex', operation: 'install', version: '0.166.0', after: [], state: 's', preflight: { status: 'planned', permissions: ['network'] } }];
+  const planned = planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport(), toolPlan });
+  const install = planned.plan.actions.find((a) => a.action.adapterId === 'codex');
+  const files = planned.plan.actions.filter((a) => a.action.adapterId === 'files');
+  assert.ok(files.length >= 1 && files.every((a) => a.runsAfter?.includes(install.action.actionId) && !a.dependsOn.includes(install.action.actionId)), 'every settings write runs after the install without depending on it');
+  assert.deepEqual([...planned.unchecked], ['config:configs/codex/config.toml'], 'only the file the installing tool owns skips the drift check');
+});
+
 test('a load logs each action start and end with its duration under the state root', async (t) => {
   const w = world(t);
   const planned = plan(w);

@@ -99,6 +99,13 @@
               "$ref": "urn:agenv:common#/$defs/sha256"
             }
           },
+          "runsAfter": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "urn:agenv:common#/$defs/sha256"
+            }
+          },
           "requires": {
             "enum": [
               "none",

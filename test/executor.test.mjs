@@ -78,6 +78,22 @@ test('an action past its deadline keeps its resource locked until its apply real
   await release();
 });
 
+// Settings files are written after the software of the same load, whether that install worked or
+// not: runsAfter orders without making the later action depend on the earlier one's success.
+test('runsAfter waits for the earlier action to end and still runs when it failed', { timeout: 15_000 }, async (t) => {
+  const dir = tmp(t, 'soft');
+  const log = [];
+  const files = fileAdapter(dir, { delay: 10, log });
+  const broken = { idempotent: {}, async observe(keys) { return Object.fromEntries(keys.map((k) => [k, null])); }, async apply() { await sleep(150); log.push({ id: 'tool', end: Date.now() }); throw new Error('install failed'); } };
+  const tool = entry('tool', ['pkg:tool']);
+  const toolEntry = { ...tool, action: { ...tool.action, adapterId: 'broken', operation: 'install' } };
+  const settings = { ...entry('settings', ['file:settings']), runsAfter: [toolEntry.action.actionId] };
+  const r = await execute({ plan: { actions: [settings, toolEntry] }, adapters: { files, broken }, jobs: 4, lockRoot: path.join(dir, 'locks') });
+  assert.deepEqual(r.results.map((x) => x.status), ['changed', 'failed']);
+  const by = Object.fromEntries(log.map((x) => [x.id, x]));
+  assert.ok(by.settings.start >= by.tool.end, 'the settings write started after the install ended');
+});
+
 test('an action waiting on a dependency no action provides fails instead of waiting forever', { timeout: 15_000 }, async (t) => {
   const dir = tmp(t, 'orphan');
   const r = await execute({ plan: { actions: [entry('a', ['file:a']), entry('b', ['file:b'], { dependsOn: ['0'.repeat(64)] })] }, adapters: { files: fileAdapter(dir, { delay: 10 }) }, jobs: 1, lockRoot: path.join(dir, 'locks') });
