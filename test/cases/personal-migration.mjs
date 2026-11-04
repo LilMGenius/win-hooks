@@ -16,9 +16,13 @@ export const name = "personal-migration"
 export const tier = "F"
 
 // Recorded through the harness, so every read the ledger rests on is in the receipt.
-const ls = async (ctx, dir) => (await ctx.run(GIT, ["-C", dir, "ls-files"])).stdout.toString().trim().split("\n").filter(Boolean)
-const GIT = execFileSync(process.platform === "win32" ? "where.exe" : "which", ["git"], { encoding: "utf8" }).split(/\r?\n/)[0].trim()
-const GH = execFileSync(process.platform === "win32" ? "where.exe" : "which", ["gh"], { encoding: "utf8" }).split(/\r?\n/)[0].trim()
+const ls = async (ctx, dir) => (await ctx.run(GITP(), ["-C", dir, "ls-files"])).stdout.toString().trim().split("\n").filter(Boolean)
+// Resolved when a variant runs, so importing the case (qa.mjs imports every case) never needs git
+// or gh on a machine without them (found by adapter_ecosystem on the clean Ubuntu guest).
+const which = (cmd) => execFileSync(process.platform === "win32" ? "where.exe" : "which", [cmd], { encoding: "utf8" }).split(/\r?\n/)[0].trim()
+let git, gh
+const GITP = () => (git ??= which("git"))
+const GHP = () => (gh ??= which("gh"))
 const snapshotDir = () => path.join(os.homedir(), ".agenv")
 
 async function ledger(personal, snapshot) {
@@ -37,7 +41,7 @@ export async function happy(ctx) {
   ctx.check("every-path-classified", L.unexplained.length === 0 && L.rows.every((r) => r.status !== "missing" || r.gap), { totals: L.totals, unexplained: L.unexplained })
   ctx.check("secrets-kept-in-q", L.rows.filter((r) => r.path.startsWith("secrets/")).every((r) => r.status === "excluded"), null)
   ctx.check("s-holds-no-secret", sFiles.length > 0 && sFiles.every((f) => !f.startsWith("secrets/")), { files: sFiles.length })
-  const vis = (await ctx.run(GH, ["repo", "view", "LilMGenius/.agenv", "--json", "visibility", "--jq", ".visibility"], { env: process.env })).stdout.toString().trim()
+  const vis = (await ctx.run(GHP(), ["repo", "view", "LilMGenius/.agenv", "--json", "visibility", "--jq", ".visibility"], { env: process.env })).stdout.toString().trim()
   ctx.check("s-private", vis === "PRIVATE", vis)
 }
 
