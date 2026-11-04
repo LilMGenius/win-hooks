@@ -246,9 +246,9 @@
       "os": "windows",
       "arch": "x64",
       "operation": "detect",
-      "status": "experimental",
-      "reason": "wsl -l -v parsed as wsl.exe prints it (UTF-16); a WSL1-only list was not taken for WSL2 (tier F)",
-      "evidence": "task-31/failure.json tier F"
+      "status": "verified",
+      "reason": "read the WSL2 default distribution and Hermes 0.22.6 inside it, absent before install",
+      "evidence": "task-31/live-windows-wsl/happy.json tier G (agenv-win11-eval restored from base e8f52f80, hyperv, x64, with nested virtualization on and WSL 3.0.3 plus Ubuntu 24.04 imported as the person's prerequisite; failure.json beside it refuses an unpinned release with the distro unchanged)"
     },
     {
       "adapter": "hermes-wsl",
@@ -257,6 +257,15 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet"
+    },
+    {
+      "adapter": "hermes-wsl",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "verified",
+      "reason": "the pinned install.sh at the release commit installed Hermes 0.22.6 inside the WSL2 distribution and a fresh read found it",
+      "evidence": "task-31/live-windows-wsl/happy.json tier G (agenv-win11-eval restored from base e8f52f80, hyperv, x64, with nested virtualization on and WSL 3.0.3 plus Ubuntu 24.04 imported as the person's prerequisite; failure.json beside it refuses an unpinned release with the distro unchanged)"
     },
     {
       "adapter": "hermes-wsl",
