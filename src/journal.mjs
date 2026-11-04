@@ -16,13 +16,18 @@ function appendDurable(file, line) {
   try { writeSync(fd, line); fsyncSync(fd); } finally { closeSync(fd); }
 }
 
+// Only the last line can be torn by a crash, since every append is flushed before the next; a
+// line that does not parse anywhere before it is corruption, reported with the file and line.
 function readLines(file) {
   if (!existsSync(file)) return [];
+  const lines = readFileSync(file, 'utf8').split('\n');
+  const last = lines.findLastIndex((l) => l.trim());
   const out = [];
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
-    if (!line.trim()) continue;
-    try { out.push(JSON.parse(line)); } catch {}
-  }
+  lines.forEach((line, i) => {
+    if (!line.trim()) return;
+    try { out.push(JSON.parse(line)); }
+    catch (e) { if (i !== last) throw Object.assign(new Error(file + ' line ' + (i + 1) + ' is not a journal entry: ' + e.message), { code: 'journal-corrupt' }); }
+  });
   return out;
 }
 
