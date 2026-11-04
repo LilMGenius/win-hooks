@@ -17,13 +17,18 @@ foreach ($line in $lines) {
 if ($bad.Count) { [Console]::Error.WriteLine('agenv: the candidate does not match its SHA256SUMS (' + ($bad -join ', ') + '); nothing was installed'); exit 5 }
 $entry = $lines | Where-Object { $_.EndsWith('  win-x64/agenv.exe') } | Select-Object -First 1
 if (-not $entry) { [Console]::Error.WriteLine('agenv: SHA256SUMS names no win-x64 binary; nothing was installed'); exit 5 }
-$want = ($entry -split '  ', 2)[0]
 New-Item -ItemType Directory -Force -Path $Target | Out-Null
-$tmp = Join-Path $Target ('.agenv.new.' + $PID + '.exe')
-Copy-Item -LiteralPath (Join-Path $here 'win-x64\agenv.exe') -Destination $tmp
-if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLower() -ne $want) { Remove-Item -LiteralPath $tmp; [Console]::Error.WriteLine('agenv: the copy does not match SHA256SUMS; nothing was installed'); exit 5 }
-Move-Item -LiteralPath $tmp -Destination (Join-Path $Target 'agenv.exe') -Force
-'installed ' + (Join-Path $Target 'agenv.exe') + ' ' + $want
+# agenv, then its PC window (agenv desktop finds it beside agenv) when the candidate holds one.
+foreach ($name in 'agenv.exe', 'agenv-desktop.exe') {
+  $entry = $lines | Where-Object { $_.EndsWith('  win-x64/' + $name) } | Select-Object -First 1
+  if (-not $entry) { continue }
+  $want = ($entry -split '  ', 2)[0]
+  $tmp = Join-Path $Target ('.' + $name + '.new.' + $PID + '.exe')
+  Copy-Item -LiteralPath (Join-Path $here ('win-x64\' + $name)) -Destination $tmp
+  if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLower() -ne $want) { Remove-Item -LiteralPath $tmp; [Console]::Error.WriteLine('agenv: the copy of ' + $name + ' does not match SHA256SUMS; it was not installed'); exit 5 }
+  Move-Item -LiteralPath $tmp -Destination (Join-Path $Target $name) -Force
+  'installed ' + (Join-Path $Target $name) + ' ' + $want
+}
 # A new process finds agenv by name: the target joins the user's PATH once, written back in the
 # registry's own form (REG_EXPAND_SZ) so variables already in it stay unexpanded, and running
 # programs are told the environment changed so the next launch sees it.

@@ -16,13 +16,17 @@ if ! sha256sum --check --strict --quiet SHA256SUMS >/dev/null 2>&1; then
   echo "agenv: the candidate does not match its SHA256SUMS; nothing was installed" >&2
   exit 5
 fi
-want=$(grep "  $t/agenv\$" SHA256SUMS | cut -d' ' -f1)
-if [ -z "$want" ]; then echo "agenv: SHA256SUMS names no $t binary; nothing was installed" >&2; exit 5; fi
+if ! grep -q "  $t/agenv\$" SHA256SUMS; then echo "agenv: SHA256SUMS names no $t binary; nothing was installed" >&2; exit 5; fi
 mkdir -p "$target"
-tmp="$target/.agenv.new.$$"
-cp "$t/agenv" "$tmp"
-got=$(sha256sum "$tmp" | cut -d' ' -f1)
-if [ "$got" != "$want" ]; then rm -f "$tmp"; echo "agenv: the copy does not match SHA256SUMS; nothing was installed" >&2; exit 5; fi
-chmod 755 "$tmp"
-mv -f "$tmp" "$target/agenv"
-echo "installed $target/agenv $want"
+# agenv, then its PC window (agenv desktop finds it beside agenv) when the candidate holds one.
+for name in agenv agenv-desktop; do
+  want=$(grep "  $t/$name\$" SHA256SUMS | cut -d' ' -f1 || true)
+  [ -n "$want" ] || continue
+  tmp="$target/.$name.new.$$"
+  cp "$t/$name" "$tmp"
+  got=$(sha256sum "$tmp" | cut -d' ' -f1)
+  if [ "$got" != "$want" ]; then rm -f "$tmp"; echo "agenv: the copy of $name does not match SHA256SUMS; it was not installed" >&2; exit 5; fi
+  chmod 755 "$tmp"
+  mv -f "$tmp" "$target/$name"
+  echo "installed $target/$name $want"
+done

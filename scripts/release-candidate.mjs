@@ -3,7 +3,7 @@
 // binaries scripts/build-native.mjs makes from HEAD (their payload carries ui/dist, so the window
 // ships too), the third-party notices they embed, a manifest naming the commit, runtime and every
 // file's sha256, and a SHA256SUMS in sha256sum's format. Nothing here tags, uploads or publishes.
-//   node scripts/release-candidate.mjs assemble --out <dir> [--ref <commit>] [--targets win-x64,linux-x64,darwin-arm64] [--downloads <dir>]
+//   node scripts/release-candidate.mjs assemble --out <dir> [--ref <commit>] [--targets win-x64,linux-x64,darwin-arm64] [--downloads <dir>] [--desktop <dir>]
 // A person installs from the folder with its install.ps1 (Windows PowerShell) or install.sh (sh),
 // which need no Node: they check SHA256SUMS before writing anything.
 //   node scripts/release-candidate.mjs verify --dir <candidate dir> [--smoke]
@@ -72,7 +72,27 @@ function notices(sea, downloads) {
   return parts.join("\n\n")
 }
 
-export async function assemble({ out, targets, downloads, ref = "HEAD" }) {
+// The PC window (desktop/, Tauri v2) is built per target outside this script, since the Linux one
+// builds in the Ubuntu guest against WebKitGTK: --desktop <dir> holds <target>/agenv-desktop[.exe].
+// Each binary found joins the candidate beside that target's agenv; a target without one is listed
+// as blocked with the reason, and nothing else changes.
+const DESKTOP = { "win-x64": "agenv-desktop.exe", "linux-x64": "agenv-desktop" }
+const DESKTOP_PREREQUISITES = { "linux-x64": [{ id: "libwebkit2gtk-4.1-0", library: "libwebkit2gtk-4.1.so.0", reason: "the window draws with the system WebKitGTK, which Ubuntu desktop images ship and server images do not", install: { apt: "libwebkit2gtk-4.1-0", dnf: "webkit2gtk4.1" } }] }
+
+// Licenses of the crates the window binaries link, read from cargo's own metadata for desktop/
+// (every platform's dependencies, so one list covers both targets).
+function desktopNotices() {
+  let meta
+  try { meta = JSON.parse(execFileSync("cargo", ["metadata", "--locked", "--offline", "--format-version", "1", "--manifest-path", path.join(ROOT, "desktop", "Cargo.toml")], { encoding: "utf8", maxBuffer: 1 << 28 })) } catch (e) { return "== agenv-desktop crates: cargo metadata failed (" + e.message.split("\n")[0] + "); run cargo fetch --manifest-path desktop/Cargo.toml" }
+  return meta.packages.filter((k) => k.source).sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version)).map((k) => {
+    const dir = path.dirname(k.manifest_path)
+    const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f)).sort()
+    const body = files.length ? files.map((f) => readFileSync(path.join(dir, f), "utf8")).join("\n") : "No license file is shipped in the crate; its declared license is " + (k.license ?? k.license_file ?? "none") + "."
+    return "== crate " + k.name + " " + k.version + " (" + (k.license ?? "license file " + k.license_file) + ")\n\n" + body
+  }).join("\n\n")
+}
+
+export async function assemble({ out, targets, downloads, ref = "HEAD", desktop = null }) {
   const sea = JSON.parse(readFileSync(path.join(ROOT, "packaging", "sea.json"), "utf8"))
   const work = path.join(out, ".work")
   const built = []
@@ -93,7 +113,21 @@ export async function assemble({ out, targets, downloads, ref = "HEAD" }) {
     copyFileSync(r.output, path.join(dir, rel))
     files.push({ file: rel, sha256: sha256(readFileSync(path.join(dir, rel))), bytes: r.bytes, target: r.target, payloadDigest: r.payloadDigest, prerequisites: r.prerequisites, osPrerequisites: r.osPrerequisites })
   }
-  writeFileSync(path.join(dir, "THIRD-PARTY-NOTICES.txt"), notices(sea, downloads))
+  const shells = []
+  for (const r of built) {
+    const name = DESKTOP[r.target]
+    const src = desktop && name ? path.join(desktop, r.target, name) : null
+    if (!src || !existsSync(src)) { if (name) blocked.push({ target: r.target, component: "desktop", reason: desktop ? "no " + r.target + "/" + name + " in " + desktop : "no --desktop folder was given" }); continue }
+    const rel = r.target + "/" + name
+    copyFileSync(src, path.join(dir, rel))
+    const bytes = readFileSync(path.join(dir, rel))
+    files.push({ file: rel, sha256: sha256(bytes), bytes: bytes.length, target: r.target, component: "desktop", osPrerequisites: DESKTOP_PREREQUISITES[r.target] ?? [] })
+    shells.push(r.target)
+  }
+  // Code signing needs a paid certificate; until one exists the window binaries ship unsigned, so
+  // SmartScreen and Gatekeeper may warn, and the candidate says so.
+  if (shells.length) blocked.push({ component: "code-signing", reason: "the window binaries are unsigned: code signing needs a paid certificate, which is the founder's spend to decide" })
+  writeFileSync(path.join(dir, "THIRD-PARTY-NOTICES.txt"), notices(sea, downloads) + (shells.length ? "\n\n" + desktopNotices() : ""))
   files.push({ file: "THIRD-PARTY-NOTICES.txt", sha256: sha256(readFileSync(path.join(dir, "THIRD-PARTY-NOTICES.txt"))) })
   // The installers are always the current ones (HEAD), so a candidate of an older commit installs the
   // same way; the manifest names the commit they came from.
@@ -104,7 +138,9 @@ export async function assemble({ out, targets, downloads, ref = "HEAD" }) {
     writeFileSync(path.join(dir, name), bytes)
     files.push({ file: name, sha256: sha256(bytes) })
   }
-  files.sort((a, b) => a.file.localeCompare(b.file))
+  // Each target's agenv comes before its window binary, so a reader taking the first file of a target
+  // gets the engine.
+  files.sort((a, b) => (a.component ? 1 : 0) - (b.component ? 1 : 0) || a.file.localeCompare(b.file))
   const manifest = { schema: SCHEMA, commit, installerCommit, runtime: sea.runtime, createdAt: new Date().toISOString(), published: false, artifacts: files, blocked }
   writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
   writeFileSync(path.join(dir, "SHA256SUMS"), sumsText(files))
@@ -127,7 +163,7 @@ function launch(exe, args, env, untilMatch) {
 
 export async function smoke(dir) {
   const target = hostTarget()
-  const art = JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")).artifacts.find((a) => a.target === target)
+  const art = JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")).artifacts.find((a) => a.target === target && !a.component)
   if (!art) return { status: "blocked", reason: "the candidate holds no binary for this host (" + target + ")" }
   const exe = path.join(dir, art.file)
   const scratch = path.join(os.tmpdir(), "agenv-rc-smoke-" + process.pid)
@@ -151,12 +187,13 @@ export async function smoke(dir) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [mode, ...rest] = process.argv.slice(2)
-  const { values } = parseArgs({ args: rest, options: { out: { type: "string" }, dir: { type: "string" }, targets: { type: "string" }, downloads: { type: "string" }, smoke: { type: "boolean" }, ref: { type: "string" } }, strict: true })
+  const { values } = parseArgs({ args: rest, options: { out: { type: "string" }, dir: { type: "string" }, targets: { type: "string" }, downloads: { type: "string" }, desktop: { type: "string" }, smoke: { type: "boolean" }, ref: { type: "string" } }, strict: true })
   let r
   if (mode === "assemble" && values.out) {
     const downloads = path.resolve(values.downloads ?? process.env.AGENV_NODE_DOWNLOADS ?? path.join(os.tmpdir(), "agenv-node-dist"))
     await rerunUnderPinned(import.meta.url, downloads)
-    r = await assemble({ out: path.resolve(values.out), targets: (values.targets ?? "win-x64,linux-x64,darwin-arm64").split(","), downloads, ref: values.ref ?? "HEAD" })
+    const desktopDir = values.desktop ?? process.env.AGENV_DESKTOP_DIR
+    r = await assemble({ out: path.resolve(values.out), targets: (values.targets ?? "win-x64,linux-x64,darwin-arm64").split(","), downloads, ref: values.ref ?? "HEAD", desktop: desktopDir ? path.resolve(desktopDir) : null })
     process.exitCode = r.status === "assembled" ? 0 : 1
   } else if (mode === "verify" && values.dir) {
     const v = verifyCandidate(path.resolve(values.dir))
