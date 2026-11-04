@@ -26,7 +26,9 @@ export async function detect(ctx) {
   const pkg = ctx.msixRecord ? await ctx.msixRecord(PACKAGE) : await (async () => {
     const argv = ps(ctx, "Get-AppxPackage -Name '" + PACKAGE + "' | Select-Object Version,InstallLocation | ConvertTo-Json -Compress");
     if (!probeExists(argv[0])) return null;
-    const r = await runArgv(argv, ctx, { timeoutMs: 60_000 });
+    // Get-AppxPackage loads the Appx module in a fresh Windows PowerShell; a cold CI runner once took
+    // over 60 s (verify run 41748356045), so the limit leaves room before a silence counts as no answer.
+    const r = await runArgv(argv, ctx, { timeoutMs: 180_000 });
     if (r.status !== 'satisfied') throw probeFailed('Get-AppxPackage ' + PACKAGE, r);
     const text = String(r.stdout.text ?? '').trim();
     return text ? JSON.parse(text) : null;
