@@ -101,6 +101,12 @@ async function gitPath(ctx) {
 
 async function installApply(ctx, { version }, { runSteps }) {
   const d = await detect(ctx);
+  // codex loads config.toml before every plugin command, and a model_catalog_json naming a file that
+  // does not exist (opencodex writes ~/.codex/opencodex-catalog.json when it first runs) makes every
+  // command fail with only "os error 2", git present or not; measured on agenv-win11-eval and here.
+  const catalog = readIfPresent(() => readFileSync(path.join(codexHome(ctx), 'config.toml'), 'utf8'))?.match(/^model_catalog_json\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/m);
+  const catalogFile = catalog ? (catalog[1] !== undefined ? JSON.parse('"' + catalog[1] + '"') : catalog[2]) : null;
+  if (catalogFile && !existsSync(catalogFile)) return { status: 'failed', summary: 'codex cannot load config.toml: model_catalog_json names ' + catalogFile + ', which does not exist yet; opencodex writes it on its first run, so start opencodex (or remove that line) and load again', records: [] };
   const env = await gitPath(ctx);
   const withGit = (...args) => ({ ...codex(...args), env });
   const steps = [];
