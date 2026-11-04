@@ -144,7 +144,8 @@ const PS = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
 const ps = (t) => [PS, "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(t, "utf16le").toString("base64")]
 
 async function liveWindows(ctx, guest, staged, { guestRun, interactiveTaskArgv, lab }) {
-  const base = "C:\\agenv-rc"
+  // lab push creates the destination's parent first, which must not be a drive root.
+  const base = "C:\\agenv-run\\rc"
   const pushed = await lab(ctx, ["push", "--name", guest.name, "--src", staged.dir, "--dest", base], { timeoutMs: 85_000 })
   ctx.check("pushed-candidate", pushed.record.exit === 0, pushed.json)
   const inst = await guestRun(ctx, guest, [PS, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", base + "\\install.ps1"])
