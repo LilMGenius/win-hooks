@@ -3,7 +3,11 @@
 // P is this checkout and LilMGenius/show-me-the-env; Q is LilMGenius/vibeghost; S is resolved from
 // manifest.json > snapshotDefaults; X (LilMGenius/paperthin) is named only to prove it was untouched.
 // The account baseline is E/task-43/baseline.json; without it the repositories created after task 43
-// started are compared instead, and the report says so. Exit 1 while any check fails.
+// started are compared instead, and the report says so. A baseline reconstructed from createdAt
+// cannot see a repository deleted since plan start; the report names that limit. P's history must
+// start at one parentless root commit, with no commit dated before it (amended 2026-11-04: the root
+// is committed seconds before gh repo create, so P's createdAt is later than the root). Exit 1 while
+// any check fails.
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -39,16 +43,17 @@ export function scope({ evidenceDir, out, x = [] }) {
   const baseIds = Array.isArray(baseline?.repos) ? new Map(baseline.repos.map((r) => [r.id, r])) : null
   const added = baseIds ? list.filter((r) => !baseIds.has(r.id)) : list.filter((r) => since && r.createdAt > since)
   const changed = baseIds ? [...baseIds.values()].filter((b) => { const now = list.find((r) => r.id === b.id); return !now || now.createdAt !== b.createdAt }) : []
-  check("baseline-recorded", Boolean(baseIds), { file: "task-43/baseline.json", present: Boolean(baseline), fallback: baseIds ? null : "repositories created after " + since })
+  check("baseline-recorded", Boolean(baseIds), { file: "task-43/baseline.json", repos: baseIds?.size ?? 0, takenAt: baseline?.takenAt ?? null, source: baseline?.source ?? null, fallback: baseIds ? null : "repositories created after " + since })
   const expect = new Set([p?.id, s?.id].filter(Boolean))
   check("only-p-and-s-new", added.length === 2 && added.every((r) => expect.has(r.id)) && changed.length === 0, { added: added.map((r) => r.name + " " + r.id + " " + r.createdAt), changedOrRemoved: changed.map((r) => r.name ?? r.id) })
   const files = sh("git", ["-C", ROOT, "ls-files"]).out.split(/\r?\n/)
   const privatePaths = files.filter((f) => /^(secrets|configs)\//.test(f))
   check("p-no-secrets-or-configs", privatePaths.length === 0, { tracked: files.length, under: privatePaths.slice(0, 10) })
-  const commits = sh("git", ["-C", ROOT, "log", "--all", "--format=%H%x09%aI%x09%cI%x09%G?"]).out.split(/\r?\n/).filter(Boolean).map((l) => l.split("\t"))
-  const created = p?.createdAt ? Date.parse(p.createdAt) : NaN
-  const early = commits.filter(([, a, c]) => !(Date.parse(a) > created && Date.parse(c) > created))
-  check("p-commits-after-creation", commits.length > 0 && early.length === 0, { commits: commits.length, createdAt: p?.createdAt, earlier: early.slice(0, 5).map(([h, a, c]) => h.slice(0, 7) + " " + a + " " + c) })
+  const commits = sh("git", ["-C", ROOT, "log", "--all", "--format=%H%x09%aI%x09%cI%x09%G?%x09%P"]).out.split(/\r?\n/).filter(Boolean).map((l) => l.split("\t"))
+  const roots = commits.filter((c) => !c[4])
+  const rootAt = roots.length === 1 ? Math.min(Date.parse(roots[0][1]), Date.parse(roots[0][2])) : NaN
+  const early = commits.filter(([, a, c]) => !(Date.parse(a) >= rootAt && Date.parse(c) >= rootAt))
+  check("p-one-root-and-nothing-older", roots.length === 1 && early.length === 0, { commits: commits.length, roots: roots.map(([h, a]) => h.slice(0, 7) + " " + a), pCreatedAt: p?.createdAt, earlier: early.slice(0, 5).map(([h, a, c]) => h.slice(0, 7) + " " + a + " " + c) })
   const unsigned = commits.filter(([, , , g]) => !["G", "U"].includes(g))
   check("p-commits-signed", unsigned.length === 0, { unsigned: unsigned.slice(0, 10).map(([h, , , g]) => h.slice(0, 7) + " " + g), total: commits.length })
   for (const dir of x) {
@@ -72,7 +77,8 @@ export function scope({ evidenceDir, out, x = [] }) {
   if (out) {
     mkdirSync(path.dirname(path.resolve(out)), { recursive: true })
     writeFileSync(out.replace(/\.md$/, "") + ".json", JSON.stringify(data, null, 2) + "\n")
-    writeFileSync(out, ["# F4 scope fidelity", "", "Generated " + data.generatedAt + " by node scripts/qa-scope.mjs at P " + data.head + ".", "", "| Check | Result | Detail |", "| --- | --- | --- |", ...checks.map((c) => "| " + c.id + " | " + (c.ok ? "pass" : "**fail**") + " | " + JSON.stringify(c.detail).replaceAll("|", "\\|").slice(0, 400) + " |"), ""].join("\n"))
+    const limit = baseline?.source?.startsWith("reconstructed") ? ["Limit: the baseline was " + baseline.source + ". A repository created before plan start and deleted since is in neither list, so this check cannot see it.", ""] : []
+    writeFileSync(out, ["# F4 scope fidelity", "", "Generated " + data.generatedAt + " by node scripts/qa-scope.mjs at P " + data.head + ".", "", ...limit, "| Check | Result | Detail |", "| --- | --- | --- |", ...checks.map((c) => "| " + c.id + " | " + (c.ok ? "pass" : "**fail**") + " | " + JSON.stringify(c.detail).replaceAll("|", "\\|").slice(0, 400) + " |"), ""].join("\n"))
   }
   return data
 }
