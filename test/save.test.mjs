@@ -75,6 +75,19 @@ test('a save previews, commits only with its approval, and restores the captured
   assert.equal(again.status, 'satisfied');
 });
 
+// Claude Code keeps its MCP servers inside ~/.claude.json beside the account state: a profile file
+// with only takes just those keys, and load puts them back without touching the rest.
+test('a settings file read with only saves just the named keys', async (t) => {
+  const { home, dataRoot } = machine(t, { '.claude.json': JSON.stringify({ oauthAccount: { emailAddress: 'someone@example.com' }, numStartups: 9, mcpServers: { pencil: { command: '<HOME>/bin/pencil', args: [] } } }) });
+  const p = { files: [{ repo: 'configs/claude/mcp-servers.json', live: '{HOME}/.claude.json', rewritePaths: true, only: ['mcpServers'] }], dirs: [] };
+  writeFileSync(path.join(dataRoot, 'manifest.json'), JSON.stringify(p, null, 2) + '\n');
+  const prepared = await prepareSave({ dataRoot, profile: p, home });
+  commitSave(prepared, { approval: prepared.preview.digest });
+  const saved = JSON.parse(readFileSync(path.join(dataRoot, 'configs/claude/mcp-servers.json'), 'utf8'));
+  assert.deepEqual(Object.keys(saved), ['mcpServers']);
+  assert.equal(saved.mcpServers.pencil.command.includes(home), false, 'home paths are portable');
+});
+
 // An adapter names fields of a settings file that belong to this machine or person (a device id,
 // payment cards): save leaves them out of the profile.
 test('fields a settings file marks omitted never reach the profile', async (t) => {

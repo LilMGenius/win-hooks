@@ -9,11 +9,13 @@ const TABLE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'
 
 export function readProfileFiles(file = TABLE) {
   const t = JSON.parse(readFileSync(file, 'utf8'));
+  for (const [id, v] of Object.entries(t.adapters)) for (const d of v.derived ?? []) if (!/^configs\/[A-Za-z0-9._/-]+$/.test(d.repo) || !d.reason) throw new Error(id + ': a derived entry names a configs/ path and why the adapter makes it again: ' + d.repo);
   for (const [id, v] of Object.entries(t.adapters)) for (const e of [...v.files, ...v.dirs]) {
     if (Boolean(e.secret) !== e.repo.startsWith('secrets/')) throw new Error(id + ': ' + e.repo + ' must sit under secrets/ exactly when it is a secret');
     if (!/^(configs|secrets)\/[A-Za-z0-9._/-]+$/.test(e.repo) || e.repo.includes('..')) throw new Error(id + ': not a profile path: ' + e.repo);
     if (!/^\{(HOME|CLI_PROXY_API_HOME)\}\//.test(e.live)) throw new Error(id + ': a live path starts at {HOME} or {CLI_PROXY_API_HOME}: ' + e.live);
     if (e.omit !== undefined && !(Array.isArray(e.omit) && e.omit.every((p) => /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(p)))) throw new Error(id + ': omit lists dotted JSON field paths: ' + e.repo);
+    if (e.only !== undefined && !(Array.isArray(e.only) && e.only.length && e.only.every((p) => /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(p)))) throw new Error(id + ': only lists dotted JSON field paths: ' + e.repo);
   }
   return t.adapters;
 }
@@ -50,6 +52,28 @@ export function keepPaths(profileText, liveText, paths) {
     kept = true;
   }
   return kept ? JSON.stringify(o, null, 2) + '\n' : profileText;
+}
+
+// only is the other direction, for a file that holds the person's own state beside the settings
+// (Claude Code's ~/.claude.json keeps mcpServers next to the signed-in account): save keeps just
+// those paths, and load writes them into the live file and leaves every other key as it is.
+const read = (o, k) => k.reduce((v, s) => (v !== null && typeof v === 'object' ? v[s] : undefined), o);
+const put = (o, k, v) => { let n = o; for (const s of k.slice(0, -1)) { if (n[s] === null || typeof n[s] !== 'object') n[s] = {}; n = n[s]; } n[k.at(-1)] = v; };
+
+export function pickPaths(text, paths) {
+  const o = JSON.parse(text);
+  const out = {};
+  for (const p of paths) { const v = read(o, at(p)); if (v !== undefined) put(out, at(p), v); }
+  return JSON.stringify(out, null, 2) + '\n';
+}
+
+export function putPaths(profileText, liveText, paths) {
+  let live;
+  try { live = JSON.parse(liveText); } catch { return profileText; }
+  if (live === null || typeof live !== 'object' || Array.isArray(live)) return profileText;
+  const o = JSON.parse(profileText);
+  for (const p of paths) { const v = read(o, at(p)); if (v !== undefined) put(live, at(p), v); }
+  return JSON.stringify(live, null, 2) + '\n';
 }
 
 // The files and dirs a profile selecting these tools captures; the secret flag stays implied by

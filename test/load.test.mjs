@@ -63,6 +63,18 @@ test('a first load changes only the declared resources that differ', async (t) =
   assert.deepEqual([again.results.length, again.exitCode], [0, 0]);
 });
 
+test('a load writes only the keys a settings file names and keeps the rest of the live file', async (t) => {
+  const w = world(t);
+  mkdirSync(path.join(w.dataRoot, 'configs/claude'), { recursive: true });
+  writeFileSync(path.join(w.dataRoot, 'configs/claude/mcp-servers.json'), JSON.stringify({ mcpServers: { pencil: { command: 'pencil' } } }, null, 2) + '\n');
+  writeFileSync(path.join(w.home, '.claude.json'), JSON.stringify({ numStartups: 3, mcpServers: { old: { command: 'old' } } }));
+  const p = { ...profile, files: [{ repo: 'configs/claude/mcp-servers.json', live: '{HOME}/.claude.json', only: ['mcpServers'] }], dirs: [] };
+  const planned = planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() });
+  await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(w.home, '.claude.json'), 'utf8')), { numStartups: 3, mcpServers: { pencil: { command: 'pencil' } } });
+  assert.equal(planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() }).plan.actions.length, 0, 'a second load has nothing to do');
+});
+
 // The fields a profile leaves out (a device id, payment cards) belong to the machine: a load
 // writes the profile's values and keeps the machine's own at those paths.
 test('a load keeps the machine\'s own values at the fields a settings file omits', async (t) => {

@@ -13,7 +13,7 @@ import { sha256 } from './canonical.mjs';
 import { execute } from './executor.mjs';
 import { compilePlan } from './planner.mjs';
 import { fromPortable, TEXT_EXTENSIONS } from './portable.mjs';
-import { keepPaths } from './profiles/files.mjs';
+import { keepPaths, putPaths } from './profiles/files.mjs';
 import { fileDigest, ownedWrite } from './rollback.mjs';
 import { expandTokens } from './runtime.mjs';
 
@@ -38,16 +38,16 @@ function listTree(root, rel = '') {
 
 function wanted({ dataRoot, profile, home, platform, includeSecrets }) {
   const out = [];
-  const add = (repo, live, rewrite, omit) => {
+  const add = (repo, live, rewrite, omit, only) => {
     const src = path.join(dataRoot, repo);
     if (!existsSync(src)) return;
     const raw = readFileSync(src);
-    out.push({ repo, live, omit, bytes: rewrite ? Buffer.from(fromPortable(raw.toString('utf8'), home)) : raw });
+    out.push({ repo, live, omit, only, bytes: rewrite ? Buffer.from(fromPortable(raw.toString('utf8'), home)) : raw });
   };
   for (const f of profile.files ?? []) {
     if (f.windowsOnly && platform !== 'win32') continue;
     if (f.repo.startsWith('secrets/') && !includeSecrets) continue;
-    add(f.repo, f.live, Boolean(f.rewritePaths), f.omit);
+    add(f.repo, f.live, Boolean(f.rewritePaths), f.omit, f.only);
   }
   for (const d of profile.dirs ?? []) {
     if (d.repo.startsWith('secrets/') && !includeSecrets) continue;
@@ -75,6 +75,7 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     if (![home, cliProxyApiHome].filter(Boolean).some((root) => within(root, target))) throw new LoadError('outside-home', w.repo + ' would be written to ' + target + ', outside the home this load writes to');
     // The machine's own values at the fields the profile omits are kept (adapters/profile-files.json).
     if (w.omit?.length && existsSync(target)) w.bytes = Buffer.from(keepPaths(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), w.omit));
+    if (w.only?.length && existsSync(target)) w.bytes = Buffer.from(putPaths(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), w.only));
     const want = sha256(w.bytes);
     const have = fileDigest(target);
     if (want === have) continue;
