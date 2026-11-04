@@ -14,7 +14,7 @@
 // copy of the README and requires each to be caught. live follows the quickstart on a clean guest.
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { ROOT } from "../helpers/harness.mjs"
@@ -143,17 +143,29 @@ async function followQuickstart(ctx, steps, { run, ui, home, otherMachine }) {
 // The person's machine before the quickstart: Codex and one Codex settings file, which init --select
 // codex records. The other machine has Codex too, the same profile folder and no settings file, so the
 // quickstart moves settings; installing a missing tool is journey-load's and the adapters' cases.
-// Codex itself is a stand-in that only answers --version, since neither runner nor guest carries it.
+// Codex itself is a stand-in laid out as npm installs it (a shim beside node_modules/@openai/codex)
+// that only answers --version with the version agenv pins, since neither runner nor guest carries it.
 const SETTINGS = ["model = \"sample\"", ""].join("\n")
-const CODEX_STUB = process.platform === "win32" ? ["codex.cmd", "@echo codex-cli 0.166.0\r\n"] : ["codex", "#!/bin/sh\necho codex-cli 0.166.0\n"]
+const CODEX_VERSION = "0.166.0"
+function codexStandIn(root) {
+  const pkg = path.join(root, "node_modules", "@openai", "codex", "bin")
+  mkdirSync(pkg, { recursive: true })
+  if (process.platform === "win32") {
+    writeFileSync(path.join(pkg, "codex.js"), "console.log(\"codex-cli " + CODEX_VERSION + "\")\n")
+    writeFileSync(path.join(root, "codex.cmd"), "@ECHO off\r\nnode \"%~dp0%\\node_modules\\@openai\\codex\\bin\\codex.js\" %*\r\n")
+  } else {
+    writeFileSync(path.join(pkg, "codex"), "#!/bin/sh\necho codex-cli " + CODEX_VERSION + "\n", { mode: 0o755 })
+    symlinkSync(path.join(pkg, "codex"), path.join(root, "codex"))
+  }
+  return root
+}
 function hostRunner(ctx) {
   const rc = ctx.params.rc && path.resolve(ctx.params.rc)
   const exe = rc ? path.join(rc, process.platform === "win32" ? "win-x64" : "linux-x64", process.platform === "win32" ? "agenv.exe" : "agenv") : process.execPath
   const pre = rc ? [] : [BIN]
   let env = ctx.env()
   for (const k of Object.keys(env)) if (/^AGENV_/.test(k)) delete env[k]
-  const stubDir = ctx.tmp("codex-stand-in")
-  writeFileSync(path.join(stubDir, CODEX_STUB[0]), CODEX_STUB[1], { mode: 0o755 })
+  const stubDir = codexStandIn(path.join(ctx.tmp("codex-stand-in"), "npm"))
   const pathKey = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH"
   env[pathKey] = stubDir + path.delimiter + env[pathKey]
   mkdirSync(path.join(ctx.home, ".codex"), { recursive: true })
@@ -253,9 +265,10 @@ export async function live(ctx, target) {
   const ui = async () => { ctx.notRun("quickstart-ui", "journey-load runs agenv ui from the installed binary on the same guest and fetches its page"); return null }
   const settings = g.join(g.home, ".codex", "config.toml")
   await g.write(settings, SETTINGS)
-  const stub = g.win ? "C:\\Windows\\codex.cmd" : "/usr/local/bin/codex"
-  const placed = g.win ? await g.ps("Set-Content -LiteralPath '" + stub + "' -Value '@echo codex-cli 0.166.0'") : await g.run(["/bin/sh", "-c", "printf '#!/bin/sh\\necho codex-cli 0.166.0\\n' | sudo -n tee " + stub + " >/dev/null && sudo -n chmod 0755 " + stub])
-  ctx.check("codex-stand-in-placed", placed.exit === 0, { stub })
+  if (g.win) return ctx.inconclusive("release-docs live runs the quickstart on the Linux guest; the Windows guest runs it through the journey cases")
+  const pkg = "/usr/local/lib/node_modules/@openai/codex/bin"
+  const placed = await g.run(["/bin/sh", "-c", "sudo -n mkdir -p " + pkg + " && printf '#!/bin/sh\\necho codex-cli " + CODEX_VERSION + "\\n' | sudo -n tee " + pkg + "/codex >/dev/null && sudo -n chmod 0755 " + pkg + "/codex && sudo -n ln -sf " + pkg + "/codex /usr/local/bin/codex"])
+  ctx.check("codex-stand-in-placed", placed.exit === 0, { at: "/usr/local/bin/codex -> " + pkg + "/codex" })
   // One guest stands for both machines: before the first load the setting is removed, as on a machine that never had it.
   const otherMachine = async () => { await g.write(settings, ""); await (g.win ? g.ps("Remove-Item -LiteralPath '" + settings + "'") : g.sh("rm -f '" + settings + "'")); return g.home.replaceAll("\\", "/") }
   followQuickstart.moved = false
