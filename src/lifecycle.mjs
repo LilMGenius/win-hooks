@@ -161,16 +161,20 @@ export async function preflight(adapter, operation, ctx, inputs = {}, observatio
   const routes = (adapter.operations[operation] ?? []).filter((d) => d.supported && d.kind === 'route' && d.os.includes(where));
   if (!inputs.version || !['install', 'update'].includes(operation) || !routes.some((d) => d.offers)) return preflightRoute(adapter, operation, ctx, inputs, observation, null);
   const tried = [];
+  const unread = [];
   for (const d of routes) {
     if (d.offers) {
+      // A route whose offers check could not answer (a manager that timed out or failed) is not a
+      // route that lacks the version: it is tried and named with the cause.
       let ok = false;
-      try { ok = await d.offers(ctx, inputs.version); } catch {}
+      try { ok = await d.offers(ctx, inputs.version); } catch (e) { unread.push((d.name ?? d.manager ?? 'route') + ': ' + (e.message ?? String(e))); }
       if (!ok) { tried.push(d.name ?? d.manager ?? 'route'); continue; }
     }
     const ready = await preflightRoute(adapter, operation, ctx, inputs, observation, d);
     if (ready.status === 'blocked' && ready.blocked.code === 'missing-manager' && routes.indexOf(d) < routes.length - 1) { tried.push((d.name ?? d.manager) + ' (missing)'); continue; }
     return tried.length ? { ...ready, tried } : ready;
   }
+  if (unread.length) return blocked('failed', 'offer-unreadable', 'could not read which ' + adapter.id + ' versions are offered (' + unread.join('; ') + '), so whether ' + inputs.version + ' can be installed is unknown', routes[0]?.source ?? null, { tried });
   return blocked('unsupported', 'version-unavailable', adapter.id + ' ' + inputs.version + ' is offered by none of the routes tried: ' + tried.join(', ') + '; agenv installs only the exact version', routes[0]?.source ?? null, { tried });
 }
 
