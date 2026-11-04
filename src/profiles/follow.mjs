@@ -115,10 +115,10 @@ export async function planAdoption({ root, entry, registry, support, ctx, stateR
 
 // Applies an approved adoption plan and records the adoption. policy is kept from an existing
 // adoption unless given.
-export async function applyAdoption({ entry, adoptionPlan, approval, registry, ctx, stateRoot, journal, policy }) {
+export async function applyAdoption({ entry, adoptionPlan, approval, registry, ctx, stateRoot, journal, policy, signal }) {
   if (approval !== adoptionPlan.consent) throw new FollowError('approval-mismatch', 'approval does not name this adoption plan; the current one is ' + adoptionPlan.consent, 3);
   const adapters = Object.fromEntries(registry.ids().filter((id) => registry.get(id).lifecycle).map((id) => [id, executorAdapter(registry.get(id), ctx)]));
-  const run = await applyLoad({ planned: adoptionPlan.planned, approval: adoptionPlan.planned.digest, stateRoot, journal, adapters });
+  const run = await applyLoad({ planned: adoptionPlan.planned, approval: adoptionPlan.planned.digest, stateRoot, journal, adapters, signal });
   const prior = readAdoption(stateRoot, entry.id);
   const verification = { ...(prior?.verification ?? {}) };
   for (const t of adoptionPlan.profile.tools) verification[t.id] = 'current';

@@ -14,6 +14,7 @@ import { load } from '../src/commands/load.mjs';
 import { machine, UsageError } from '../src/commands/context.mjs';
 import { save } from '../src/commands/save.mjs';
 import { ui } from '../src/ui/command.mjs';
+import { desktop } from '../src/commands/desktop.mjs';
 import { EXIT } from '../src/schema.mjs';
 
 const HELP = [
@@ -31,6 +32,7 @@ const HELP = [
   "  follow   Check an adopted profile for a newer revision; changes need --approve unless compatible",
   "  contribute  Draft a redacted issue or pull request from a finding; --send with --approve sends it",
   "  ui       Open a local window for status, install, save and load (127.0.0.1 only)",
+  "  desktop  Open the same window as agenv's own PC app instead of the browser; closing it stops it",
   "",
   "Options",
   "  --data-root <dir>     The profile checkout (default: AGENV_DATA_ROOT)",
@@ -58,10 +60,28 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui };
+const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop };
 const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, profile: { type: 'string' }, policy: { type: 'string' }, keep: { type: 'string' }, stop: { type: 'boolean' }, create: { type: 'boolean' }, adapter: { type: 'string' }, os: { type: 'string' }, operation: { type: 'string' }, kind: { type: 'string' }, receipt: { type: 'string', multiple: true }, summary: { type: 'string' }, revision: { type: 'string' }, send: { type: 'string' }, withdraw: { type: 'string' }, head: { type: 'string' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
-export async function main(argv, env = process.env) {
+// Commands that wait for Ctrl+C themselves to stop a server (ui, desktop) keep their own handling.
+const STOPS_ITSELF = new Set(['ui', 'desktop']);
+
+// Ctrl+C or SIGTERM cancels through the executor: the running step finishes, nothing new starts,
+// its locks are released in the executor's finally, and the command then exits 130. A second
+// interrupt exits at once; proper-lockfile removes the locks it holds as the process exits.
+function cancelOnInterrupt(controller) {
+  let count = 0;
+  const onSignal = () => {
+    if (++count > 1) process.exit(EXIT.cancelled);
+    controller.abort();
+    process.stderr.write('agenv: cancelling; the running step finishes and nothing new starts (interrupt again to stop at once)\n');
+  };
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
+  return () => { process.off('SIGINT', onSignal); process.off('SIGTERM', onSignal); };
+}
+
+export async function main(argv, env = process.env, { interrupts = false } = {}) {
   let parsed;
   try { parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true }); }
   catch (e) { return { exitCode: EXIT.invalidInput, text: e.message + '\n\n' + HELP }; }
@@ -70,18 +90,22 @@ export async function main(argv, env = process.env) {
   const [name, ...rest] = positionals;
   const command = COMMANDS[name];
   if (!command || rest.length) return { exitCode: EXIT.invalidInput, text: (command ? 'unexpected argument: ' + rest[0] : 'unknown command: ' + name) + '\n\n' + HELP };
+  const controller = new AbortController();
+  const release = interrupts && !STOPS_ITSELF.has(name) ? cancelOnInterrupt(controller) : () => {};
   let out;
-  try { out = await command(values, machine(values, env)); }
+  try { out = await command(values, { ...machine(values, env), signal: controller.signal }); }
   catch (e) {
     if (!(e instanceof UsageError) && e.exitCode === undefined) throw e;
     out = { status: 'failed', exitCode: e.exitCode ?? EXIT.invalidInput, error: e.message, lines: [e.message] };
   }
+  finally { release(); }
+  if (controller.signal.aborted) out = { ...out, status: 'cancelled', exitCode: EXIT.cancelled, lines: [...out.lines, 'cancelled: nothing was started after the interrupt'] };
   const { lines, ...rest2 } = out;
   return { exitCode: out.exitCode, text: values.json ? JSON.stringify({ command: name, ...rest2 }, null, 2) : lines.join('\n') };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { exitCode, text } = await main(process.argv.slice(2));
+  const { exitCode, text } = await main(process.argv.slice(2), process.env, { interrupts: true });
   // The process ends once its answer is written: a step that outlived its deadline may still hold a
   // handle, and it must not keep a finished command running.
   (exitCode === EXIT.invalidInput ? process.stderr : process.stdout).write(text + '\n', () => process.exit(exitCode));

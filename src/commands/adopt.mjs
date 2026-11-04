@@ -28,7 +28,7 @@ async function propose(values, m, c, verb) {
   if (!values.approve) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: [...report.plan.actions, 'asks for: ' + p.profile.permissions.join(', '), ...p.preserved.map((x) => 'kept as yours: ' + x.resourceKey), 'to apply run: agenv ' + verb + ' --profile ' + c.entry.id + ' --approve ' + p.consent] };
   // A stale or forged approval changes nothing, the state root included.
   if (values.approve !== p.consent) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: ['approval does not name this plan; the current one is ' + p.consent] };
-  const { run, adoption } = await applyAdoption({ entry: c.entry, adoptionPlan: p, approval: values.approve, registry: c.registry, ctx: c.ctx, stateRoot: m.stateRoot, journal: m.journal(), policy: values.policy });
+  const { run, adoption } = await applyAdoption({ entry: c.entry, adoptionPlan: p, approval: values.approve, registry: c.registry, ctx: c.ctx, stateRoot: m.stateRoot, journal: m.journal(), policy: values.policy, signal: m.signal });
   const results = run.results.map((r) => ({ operation: r.operation, status: r.status, summary: r.evidence[0]?.summary }));
   return { status: run.exitCode === 0 ? 'changed' : 'failed', exitCode: run.exitCode, ...report, results, adoption, lines: results.map((r) => r.status + ' ' + r.summary) };
 }
