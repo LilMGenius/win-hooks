@@ -1,0 +1,7 @@
+{
+  "sha256": "8b5a3e0d08f2aa8169e38a47c357b17620d5add288c0a423cfa6d1a65493698b",
+  "secrets": "not included",
+  "view": "This machine",
+  "width": 1280,
+  "producedBy": "node scripts/qa.mjs --case release-docs --variant happy --param write-screenshot=1"
+}

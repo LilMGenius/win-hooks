@@ -39,7 +39,7 @@ function treeDigest(root, skip = []) {
   return h.digest("hex")
 }
 
-function setup(ctx, { tools = [], bare = false } = {}) {
+export function setup(ctx, { tools = [], bare = false } = {}) {
   const catalogRoot = ctx.tmp("catalog")
   const home = ctx.tmp("home")
   const dataRoot = ctx.tmp("data")
@@ -57,8 +57,8 @@ function setup(ctx, { tools = [], bare = false } = {}) {
   return { home, dataRoot, stateRoot, catalogRoot, env, trees, logDir: path.join(stateRoot, "logs", "ui") }
 }
 
-async function startUi(ctx, s) {
-  const argv = [process.execPath, BIN, "ui", "--data-root", s.dataRoot, "--no-open"]
+export async function startUi(ctx, s, extra = []) {
+  const argv = [process.execPath, BIN, "ui", "--data-root", s.dataRoot, "--no-open", ...extra]
   const child = spawn(argv[0], argv.slice(1), { env: s.env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true })
   const record = { command: argv, start: new Date().toISOString(), end: null, exit: null, signal: null }
   let out = ""
@@ -103,7 +103,7 @@ const change = (srv, route, digest, origin = srv.origin) => send(srv.port, { met
 const clickButton = (b, label) => b.evaluate("(() => { const el = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === " + q(label) + "); if (!el || el.disabled) return false; el.click(); return true })()")
 const clickStarting = (b, prefix) => b.evaluate("(() => { const el = [...document.querySelectorAll('main button')].find((x) => x.textContent.trim().startsWith(" + q(prefix) + ")); if (!el) return null; el.click(); return el.textContent.trim() })()")
 const heading = (b) => b.evaluate("document.querySelector('main h1')?.textContent ?? null")
-const ready = (b, title) => b.waitFor("document.querySelector('main h1')?.textContent === " + q(title) + " && !document.querySelector('main [role=status]')?.textContent.startsWith('Reading')")
+export const ready = (b, title) => b.waitFor("document.querySelector('main h1')?.textContent === " + q(title) + " && !document.querySelector('main [role=status]')?.textContent.startsWith('Reading')")
 const text = (b) => b.evaluate("document.body.innerText")
 
 async function go(b, title) {
