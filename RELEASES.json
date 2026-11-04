@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.59.2",
+      "tag": "v0.59.2",
+      "at": "2026-11-04T14:53:16+09:00",
+      "through": "219be6bab57b8a974f98e9636286165123da511d",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lifecycle",
+          "subject": "a failed offers check read as an unavailable version",
+          "breaking": false,
+          "sha": "219be6bab57b8a974f98e9636286165123da511d"
+        }
+      ]
+    },
+    {
       "version": "0.59.1",
       "tag": "v0.59.1",
       "at": "2026-11-04T14:52:41+09:00",
