@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.60.0",
+      "tag": "v0.60.0",
+      "at": "2026-11-04T15:07:21+09:00",
+      "through": "4242450cdad92cd705657341e0750902b39428b9",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "release",
+          "subject": "a candidate could not carry the PC window",
+          "breaking": false,
+          "sha": "6f9dae4e3f84df3d8af417cab8e7f2f618a09509"
+        }
+      ]
+    },
+    {
       "version": "0.59.3",
       "tag": "v0.59.3",
       "at": "2026-11-04T14:57:09+09:00",
