@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.54.1",
+      "tag": "v0.54.1",
+      "at": "2026-11-04T10:07:58+09:00",
+      "through": "4b47416042319f5c0e736930b7f3309e1b110d9f",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "migration",
+          "subject": "the guest runner never started on battery power",
+          "breaking": false,
+          "sha": "4b47416042319f5c0e736930b7f3309e1b110d9f"
+        }
+      ]
+    },
+    {
       "version": "0.54.0",
       "tag": "v0.54.0",
       "at": "2026-11-04T10:01:18+09:00",
