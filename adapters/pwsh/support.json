@@ -8,7 +8,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -17,7 +18,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -26,7 +28,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -35,7 +38,8 @@
       "operation": "install",
       "status": "experimental",
       "reason": "winget Microsoft.PowerShell route exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -43,7 +47,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "Homebrew cask powershell route declared; no run on this OS yet"
+      "reason": "Homebrew cask powershell route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -51,7 +56,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unsupported",
-      "reason": "Microsoft installs it from its own package repository, which agenv does not register"
+      "reason": "Microsoft installs it from its own package repository, which agenv does not register",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -59,7 +65,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "winget Microsoft.PowerShell route declared; no run on this OS yet"
+      "reason": "winget Microsoft.PowerShell route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -67,7 +74,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "Homebrew cask powershell route declared; no run on this OS yet"
+      "reason": "Homebrew cask powershell route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -75,7 +83,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unsupported",
-      "reason": "Microsoft installs it from its own package repository, which agenv does not register"
+      "reason": "Microsoft installs it from its own package repository, which agenv does not register",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -83,7 +92,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -91,7 +101,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair pwsh in place; the owning installer does"
+      "reason": "agenv does not repair pwsh in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -99,7 +110,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "pwsh holds no account"
+      "reason": "pwsh holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -107,7 +119,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "pwsh runs no background service"
+      "reason": "pwsh runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -115,7 +128,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -123,7 +137,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -131,7 +146,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair pwsh in place; the owning installer does"
+      "reason": "agenv does not repair pwsh in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -139,7 +155,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "pwsh holds no account"
+      "reason": "pwsh holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -147,7 +164,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "pwsh runs no background service"
+      "reason": "pwsh runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -155,7 +173,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -163,7 +182,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -171,7 +191,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair pwsh in place; the owning installer does"
+      "reason": "agenv does not repair pwsh in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -179,7 +200,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "pwsh holds no account"
+      "reason": "pwsh holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -187,7 +209,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "pwsh runs no background service"
+      "reason": "pwsh runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "pwsh",
@@ -195,7 +218,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     }
   ]
 }

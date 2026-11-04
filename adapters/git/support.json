@@ -8,7 +8,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -17,7 +18,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -26,7 +28,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -35,7 +38,8 @@
       "operation": "install",
       "status": "experimental",
       "reason": "winget Git.Git route exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -43,7 +47,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "Homebrew git route declared; no run on this OS yet"
+      "reason": "Homebrew git route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -52,7 +57,8 @@
       "operation": "install",
       "status": "experimental",
       "reason": "apt git route exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -60,7 +66,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "winget Git.Git route declared; no run on this OS yet"
+      "reason": "winget Git.Git route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -68,7 +75,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "Homebrew git route declared; no run on this OS yet"
+      "reason": "Homebrew git route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -76,7 +84,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "apt git route declared; no run on this OS yet"
+      "reason": "apt git route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -84,7 +93,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -92,7 +102,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair git in place; the owning installer does"
+      "reason": "agenv does not repair git in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -100,7 +111,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "git holds no account"
+      "reason": "git holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -108,7 +120,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "git runs no background service"
+      "reason": "git runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -116,7 +129,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -124,7 +138,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -132,7 +147,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair git in place; the owning installer does"
+      "reason": "agenv does not repair git in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -140,7 +156,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "git holds no account"
+      "reason": "git holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -148,7 +165,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "git runs no background service"
+      "reason": "git runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -156,7 +174,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -164,7 +183,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -172,7 +192,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair git in place; the owning installer does"
+      "reason": "agenv does not repair git in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -180,7 +201,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "git holds no account"
+      "reason": "git holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -188,7 +210,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "git runs no background service"
+      "reason": "git runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -196,7 +219,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "git",
@@ -205,7 +229,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "winget Git.Git 2.47.1 on agenv-win11-eval (base e8f52f80), seen by a fresh desktop-session launch",
-      "evidence": ".omo/evidence/agenv-execution/task-19/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)"
+      "evidence": ".omo/evidence/agenv-execution/task-19/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)",
+      "revision": "ff74d762fb48"
     }
   ]
 }

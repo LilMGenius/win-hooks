@@ -8,7 +8,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "lists every codex on PATH with its owning route and reads the provider route; tier F fixtures",
-      "evidence": ".omo/evidence/agenv-execution/task-23"
+      "evidence": ".omo/evidence/agenv-execution/task-23",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -16,7 +17,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet"
+      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -24,7 +26,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet"
+      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -33,7 +36,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "lists every codex on PATH with its owning route and reads the provider route; tier F fixtures",
-      "evidence": ".omo/evidence/agenv-execution/task-23"
+      "evidence": ".omo/evidence/agenv-execution/task-23",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -41,7 +45,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet"
+      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -49,7 +54,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet"
+      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -58,7 +64,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "lists every codex on PATH with its owning route and reads the provider route; tier F fixtures",
-      "evidence": ".omo/evidence/agenv-execution/task-23"
+      "evidence": ".omo/evidence/agenv-execution/task-23",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -66,7 +73,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet"
+      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -74,7 +82,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet"
+      "reason": "npm route at the exact pin after node, config.toml kept, fresh-launch check; no clean-guest run on this OS yet",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -82,7 +91,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "config.toml, AGENTS.md, skills and plugins are profile files load writes when selected; auth.json never is"
+      "reason": "config.toml, AGENTS.md, skills and plugins are profile files load writes when selected; auth.json never is",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -90,7 +100,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "config.toml, AGENTS.md, skills and plugins are profile files load writes when selected; auth.json never is"
+      "reason": "config.toml, AGENTS.md, skills and plugins are profile files load writes when selected; auth.json never is",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -98,7 +109,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "config.toml, AGENTS.md, skills and plugins are profile files load writes when selected; auth.json never is"
+      "reason": "config.toml, AGENTS.md, skills and plugins are profile files load writes when selected; auth.json never is",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -106,7 +118,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair Codex in place; codex doctor diagnoses it and the route that installed it reinstalls it"
+      "reason": "agenv does not repair Codex in place; codex doctor diagnoses it and the route that installed it reinstalls it",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -114,7 +127,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair Codex in place; codex doctor diagnoses it and the route that installed it reinstalls it"
+      "reason": "agenv does not repair Codex in place; codex doctor diagnoses it and the route that installed it reinstalls it",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -122,7 +136,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair Codex in place; codex doctor diagnoses it and the route that installed it reinstalls it"
+      "reason": "agenv does not repair Codex in place; codex doctor diagnoses it and the route that installed it reinstalls it",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -130,7 +145,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "unverified",
-      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with codex login; agenv reads codex login status and stores no credential"
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with codex login; agenv reads codex login status and stores no credential",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -138,7 +154,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "unverified",
-      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with codex login; agenv reads codex login status and stores no credential"
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with codex login; agenv reads codex login status and stores no credential",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -146,7 +163,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "unverified",
-      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with codex login; agenv reads codex login status and stores no credential"
+      "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with codex login; agenv reads codex login status and stores no credential",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -154,7 +172,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "agenv manages no Codex app-server service; the app that starts it owns it"
+      "reason": "agenv manages no Codex app-server service; the app that starts it owns it",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -162,7 +181,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "agenv manages no Codex app-server service; the app that starts it owns it"
+      "reason": "agenv manages no Codex app-server service; the app that starts it owns it",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -170,7 +190,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "agenv manages no Codex app-server service; the app that starts it owns it"
+      "reason": "agenv manages no Codex app-server service; the app that starts it owns it",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -178,7 +199,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv does not remove Codex, which holds the person's sessions and settings"
+      "reason": "agenv does not remove Codex, which holds the person's sessions and settings",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -186,7 +208,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv does not remove Codex, which holds the person's sessions and settings"
+      "reason": "agenv does not remove Codex, which holds the person's sessions and settings",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -194,7 +217,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv does not remove Codex, which holds the person's sessions and settings"
+      "reason": "agenv does not remove Codex, which holds the person's sessions and settings",
+      "revision": "38f5220cd2c6"
     },
     {
       "adapter": "codex",
@@ -203,7 +227,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "npm @openai/codex 0.166.0 after winget node on agenv-win11-eval, seen by a fresh desktop-session launch",
-      "evidence": ".omo/evidence/agenv-execution/task-23/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)"
+      "evidence": ".omo/evidence/agenv-execution/task-23/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)",
+      "revision": "ff74d762fb48"
     }
   ]
 }

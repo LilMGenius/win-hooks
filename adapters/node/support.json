@@ -8,7 +8,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -17,7 +18,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -26,7 +28,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -35,7 +38,8 @@
       "operation": "install",
       "status": "experimental",
       "reason": "winget OpenJS.NodeJS.LTS route exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -43,7 +47,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "nodejs.org tarball route declared; no run on this OS yet"
+      "reason": "nodejs.org tarball route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -52,7 +57,8 @@
       "operation": "install",
       "status": "experimental",
       "reason": "nodejs.org tarball route exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-19"
+      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -60,7 +66,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "winget OpenJS.NodeJS.LTS route declared; no run on this OS yet"
+      "reason": "winget OpenJS.NodeJS.LTS route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -68,7 +75,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "nodejs.org tarball route declared; no run on this OS yet"
+      "reason": "nodejs.org tarball route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -76,7 +84,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "nodejs.org tarball route declared; no run on this OS yet"
+      "reason": "nodejs.org tarball route declared; no run on this OS yet",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -84,7 +93,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -92,7 +102,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair node in place; the owning installer does"
+      "reason": "agenv does not repair node in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -100,7 +111,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "node holds no account"
+      "reason": "node holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -108,7 +120,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "node runs no background service"
+      "reason": "node runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -116,7 +129,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -124,7 +138,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -132,7 +147,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair node in place; the owning installer does"
+      "reason": "agenv does not repair node in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -140,7 +156,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "node holds no account"
+      "reason": "node holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -148,7 +165,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "node runs no background service"
+      "reason": "node runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -156,7 +174,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -164,7 +183,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "settings are profile files the files adapter writes"
+      "reason": "settings are profile files the files adapter writes",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -172,7 +192,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair node in place; the owning installer does"
+      "reason": "agenv does not repair node in place; the owning installer does",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -180,7 +201,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "node holds no account"
+      "reason": "node holds no account",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -188,7 +210,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "node runs no background service"
+      "reason": "node runs no background service",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -196,7 +219,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv never removes a prerequisite other tools may depend on"
+      "reason": "agenv never removes a prerequisite other tools may depend on",
+      "revision": "51558050fba3"
     },
     {
       "adapter": "node",
@@ -205,7 +229,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "nodejs.org tarball 24.22.1 on agenv-ubuntu-lts (base b8f57b15), seen by a fresh login shell",
-      "evidence": ".omo/evidence/agenv-execution/task-19/live-linux/happy.json (tier G, agenv-ubuntu-lts b8f57b15)"
+      "evidence": ".omo/evidence/agenv-execution/task-19/live-linux/happy.json (tier G, agenv-ubuntu-lts b8f57b15)",
+      "revision": "ff74d762fb48"
     },
     {
       "adapter": "node",
@@ -214,7 +239,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "winget OpenJS.NodeJS.LTS 24.22.1 on agenv-win11-eval (base e8f52f80), seen by a fresh desktop-session launch",
-      "evidence": ".omo/evidence/agenv-execution/task-23/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)"
+      "evidence": ".omo/evidence/agenv-execution/task-23/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)",
+      "revision": "ff74d762fb48"
     }
   ]
 }

@@ -8,7 +8,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-21"
+      "evidence": ".omo/evidence/agenv-execution/task-21",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -17,7 +18,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-21"
+      "evidence": ".omo/evidence/agenv-execution/task-21",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -26,7 +28,8 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-21"
+      "evidence": ".omo/evidence/agenv-execution/task-21",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -34,7 +37,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unverified",
-      "reason": "Homebrew cask ghostty route declared; no run on this OS yet"
+      "reason": "Homebrew cask ghostty route declared; no run on this OS yet",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -42,7 +46,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unverified",
-      "reason": "Homebrew cask ghostty route declared; no run on this OS yet"
+      "reason": "Homebrew cask ghostty route declared; no run on this OS yet",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -50,7 +55,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unsupported",
-      "reason": "Ghostty has no Windows build; agenv installs nothing in its place, so pick a Windows terminal yourself (Windows Terminal ships with Windows 11)"
+      "reason": "Ghostty has no Windows build; agenv installs nothing in its place, so pick a Windows terminal yourself (Windows Terminal ships with Windows 11)",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -58,7 +64,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unsupported",
-      "reason": "the Ghostty project publishes no Linux build of its own; distributions package it, so install it from your distribution or pick another terminal yourself"
+      "reason": "the Ghostty project publishes no Linux build of its own; distributions package it, so install it from your distribution or pick another terminal yourself",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -66,7 +73,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unsupported",
-      "reason": "Ghostty has no Windows build; agenv installs nothing in its place, so pick a Windows terminal yourself (Windows Terminal ships with Windows 11)"
+      "reason": "Ghostty has no Windows build; agenv installs nothing in its place, so pick a Windows terminal yourself (Windows Terminal ships with Windows 11)",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -74,7 +82,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unsupported",
-      "reason": "the Ghostty project publishes no Linux build of its own; distributions package it, so install it from your distribution or pick another terminal yourself"
+      "reason": "the Ghostty project publishes no Linux build of its own; distributions package it, so install it from your distribution or pick another terminal yourself",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -82,7 +91,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "the Ghostty config file is a profile file the files adapter writes when selected"
+      "reason": "the Ghostty config file is a profile file the files adapter writes when selected",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -90,7 +100,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "the Ghostty config file is a profile file the files adapter writes when selected"
+      "reason": "the Ghostty config file is a profile file the files adapter writes when selected",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -98,7 +109,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "not-applicable",
-      "reason": "the Ghostty config file is a profile file the files adapter writes when selected"
+      "reason": "the Ghostty config file is a profile file the files adapter writes when selected",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -106,7 +118,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair the app in place; reinstall it through Homebrew"
+      "reason": "agenv does not repair the app in place; reinstall it through Homebrew",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -114,7 +127,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair the app in place; reinstall it through Homebrew"
+      "reason": "agenv does not repair the app in place; reinstall it through Homebrew",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -122,7 +136,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "agenv does not repair the app in place; reinstall it through Homebrew"
+      "reason": "agenv does not repair the app in place; reinstall it through Homebrew",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -130,7 +145,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "Ghostty holds no account"
+      "reason": "Ghostty holds no account",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -138,7 +154,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "Ghostty holds no account"
+      "reason": "Ghostty holds no account",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -146,7 +163,8 @@
       "arch": "*",
       "operation": "auth",
       "status": "not-applicable",
-      "reason": "Ghostty holds no account"
+      "reason": "Ghostty holds no account",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -154,7 +172,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "Ghostty runs no background service"
+      "reason": "Ghostty runs no background service",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -162,7 +181,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "Ghostty runs no background service"
+      "reason": "Ghostty runs no background service",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -170,7 +190,8 @@
       "arch": "*",
       "operation": "service",
       "status": "not-applicable",
-      "reason": "Ghostty runs no background service"
+      "reason": "Ghostty runs no background service",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -178,7 +199,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv does not remove a terminal the person may be using"
+      "reason": "agenv does not remove a terminal the person may be using",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -186,7 +208,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv does not remove a terminal the person may be using"
+      "reason": "agenv does not remove a terminal the person may be using",
+      "revision": "4b123865d33d"
     },
     {
       "adapter": "ghostty",
@@ -194,7 +217,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv does not remove a terminal the person may be using"
+      "reason": "agenv does not remove a terminal the person may be using",
+      "revision": "4b123865d33d"
     }
   ]
 }
