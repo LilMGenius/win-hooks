@@ -14,6 +14,7 @@ import path from 'node:path';
 import { commandAdapter } from '../../src/adapters.mjs';
 import { download } from '../../src/download.mjs';
 import { LifecycleError, lifecycleAdapter, notApplicable, route, runArgv, unsupported, userAction, userAuth } from '../../src/lifecycle.mjs';
+import { probeExists, probeFailed } from '../probes.mjs';
 
 export const SOURCES = Object.freeze({
   install: 'https://hermes-agent.nousresearch.com/docs/getting-started/installation',
@@ -73,9 +74,17 @@ export function parseWslList(text) {
   return out;
 }
 
-const wslExe = () => path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'wsl.exe');
+const wslExe = (ctx = {}) => path.join((ctx.env ?? process.env).SystemRoot ?? process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'wsl.exe');
+// One wsl.exe call; ctx.wslRun replaces it in fixtures. A missing wsl.exe answers as absent (null); a
+// call that timed out or could not start answered nothing, so it is a detection failure.
+async function wsl(ctx, args, timeoutMs, what) {
+  if (!ctx.wslRun && !probeExists(wslExe(ctx))) return null;
+  const r = ctx.wslRun ? await ctx.wslRun(args, { timeoutMs }) : await runArgv([wslExe(ctx), ...args], ctx, { timeoutMs });
+  if (r.timedOut || (r.error && r.error !== 'ENOENT')) throw probeFailed(what, r);
+  return r.error === 'ENOENT' ? null : r;
+}
 async function wslDistros(ctx) {
-  const r = await runArgv([wslExe(), '-l', '-v'], ctx, { timeoutMs: 30_000 }).catch(() => null);
+  const r = await wsl(ctx, ['-l', '-v'], 30_000, 'wsl -l -v');
   if (!r || r.exit !== 0) return { available: false, distros: [], reason: r ? 'wsl -l -v exited ' + r.exit : 'wsl.exe is not present' };
   return { available: true, distros: parseWslList(r.stdout.text) };
 }
@@ -87,7 +96,7 @@ async function detectWsl(ctx) {
   const distro = w.distros.find((d) => d.version === 2 && (ctx.wslDistro ? d.name === ctx.wslDistro : d.default)) ?? null;
   obs.environment = { wsl: w.available, distro: distro?.name ?? null, wsl1Only: w.distros.length > 0 && !w.distros.some((d) => d.version === 2) };
   if (!distro) return obs;
-  const r = await runArgv([wslExe(), '-d', distro.name, '--', 'bash', '-lc', 'hermes --version'], ctx, { timeoutMs: 60_000 }).catch(() => null);
+  const r = await wsl(ctx, ['-d', distro.name, '--', 'bash', '-lc', 'hermes --version'], 60_000, 'hermes --version in WSL ' + distro.name);
   obs.installed = r?.exit === 0;
   obs.executable = r?.exit === 0;
   if (obs.installed) obs.route = { path: 'wsl:' + distro.name + ':~/.hermes', realPath: 'wsl:' + distro.name + ':~/.hermes', manager: 'hermes-installer', ownership: 'user', version: parseVersion(r.stdout.text), architecture: null };
@@ -102,7 +111,7 @@ async function wslInstallApply(ctx, { version }, { runSteps }) {
   const commit = commitFor(version);
   const got = await download({ url: SCRIPTS.sh.url, sha256: SCRIPTS.sh.sha256, cacheDir: ctx.cacheDir ?? path.join(ctx.home, '.cache', 'agenv') });
   const mnt = '/mnt/' + got.path[0].toLowerCase() + got.path.slice(2).replaceAll('\\', '/');
-  const r = await runArgv([wslExe(), '-d', distro.name, '--', 'bash', mnt, '--commit', commit, '--non-interactive', '--skip-browser'], ctx, { timeoutMs: 1_800_000 });
+  const r = await runArgv([wslExe(ctx), '-d', distro.name, '--', 'bash', mnt, '--commit', commit, '--non-interactive', '--skip-browser'], ctx, { timeoutMs: 1_800_000 });
   return r.exit === 0 ? { status: 'changed', records: [{ wsl: distro.name, exit: 0 }] } : { status: 'failed', summary: 'install.sh in ' + distro.name + ' exited ' + r.exit + ': ' + r.stderr.text.slice(-300), records: [] };
 }
 
