@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.55.2",
+      "tag": "v0.55.2",
+      "at": "2026-11-04T11:15:00+09:00",
+      "through": "6151bfcb51f7ea0ceeca2983967f641ab90f8454",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "an app rewriting its settings layout made every load redo it",
+          "breaking": false,
+          "sha": "6151bfcb51f7ea0ceeca2983967f641ab90f8454"
+        }
+      ]
+    },
+    {
       "version": "0.55.1",
       "tag": "v0.55.1",
       "at": "2026-11-04T11:11:25+09:00",
