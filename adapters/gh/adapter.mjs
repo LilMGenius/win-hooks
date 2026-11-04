@@ -47,7 +47,7 @@ export const adapters = [
     commands: ['gh'],
     detect: commandAdapter({ id: 'gh', commands: ['gh'] }).detect,
     sources: SOURCES,
-    defaultVersion: null,
+    defaultVersion: '2.101.0',
     operations: {
       install: release,
       update: release,

@@ -1,6 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withTools } from '../src/commands/init.mjs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { withTools, writeProfile } from '../src/commands/init.mjs';
+
+// Found by p_qa_lab on the clean Ubuntu guest: init --select codex on a machine without codex wrote
+// {"id":"codex"}, and a later load could not install it (unpinned, exit 5).
+test('a new profile pins a selected tool that is not installed at the version agenv names for it', (t) => {
+  const dataRoot = mkdtempSync(path.join(os.tmpdir(), 'agenv-init-'));
+  t.after(() => rmSync(dataRoot, { recursive: true, force: true }));
+  writeProfile({ dataRoot, select: ['codex', 'pwsh'], inventory: { tools: [{ id: 'codex', installed: false }, { id: 'pwsh', installed: false }] }, env: {}, home: os.tmpdir(), defaultVersion: (id) => ({ codex: '0.166.0' })[id] ?? null });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8')).tools, [{ id: 'codex', version: '0.166.0' }, { id: 'pwsh' }]);
+});
 
 // A profile made before an adapter existed can take that tool later: save --select adds the tool
 // at the version this machine runs (when agenv can install it) and the settings files its adapter

@@ -29,9 +29,10 @@ export function withTools(manifest, ids, inventory, installable = () => true) {
 // A new profile manifest: the selected tools at the versions this machine runs, the settings files
 // their adapters own (adapters/profile-files.json), and CLI_PROXY_API_HOME as this machine sets it,
 // with the home path as a token.
-export function writeProfile({ dataRoot, select, inventory, env, home, installable = () => true }) {
+export function writeProfile({ dataRoot, select, inventory, env, home, installable = () => true, defaultVersion = () => null }) {
   const versions = Object.fromEntries(inventory.tools.filter((t) => t.route?.version).map((t) => [t.id, t.route.version]));
-  const tools = select.filter(installable).map((id) => (versions[id] ? { id, version: versions[id] } : { id }));
+  // A tool this machine runs is pinned at its version; one it lacks at the version its adapter names.
+  const tools = select.filter(installable).map((id) => { const v = versions[id] ?? defaultVersion(id); return v ? { id, version: v } : { id }; });
   const { files, dirs } = profileEntries(select);
   const proxy = env.CLI_PROXY_API_HOME && select.includes('cli-proxy-api') ? { env: { CLI_PROXY_API_HOME: env.CLI_PROXY_API_HOME.split(home).join('{HOME}') } } : {};
   mkdirSync(dataRoot, { recursive: true });
@@ -61,6 +62,8 @@ export async function init(values, m) {
   const dataRoot = path.resolve(values['data-root']);
   const manifest = path.join(dataRoot, 'manifest.json');
   if (existsSync(manifest)) return { status: 'satisfied', exitCode: EXIT.ok, dataRoot, recommendations, ...extra, lines: ['a profile already exists at ' + dataRoot, ...notes] };
-  writeProfile({ dataRoot, select, inventory, env: m.env, home: m.home });
-  return { status: 'changed', exitCode: EXIT.ok, dataRoot, recommendations, ...extra, lines: ['created ' + manifest, ...notes] };
+  const defaultVersion = (id) => registry.get(id)?.defaultVersion ?? null;
+  writeProfile({ dataRoot, select, inventory, env: m.env, home: m.home, defaultVersion });
+  const unpinned = select.filter((id) => registry.get(id)?.lifecycle && !inventory.tools.find((t) => t.id === id)?.route?.version && !defaultVersion(id));
+  return { status: 'changed', exitCode: EXIT.ok, dataRoot, recommendations, ...extra, lines: ['created ' + manifest, ...notes, ...unpinned.map((id) => id + ' has no version to pin: it is not installed here and agenv names none; add a "version" for it in manifest.json before a load installs it')] };
 }

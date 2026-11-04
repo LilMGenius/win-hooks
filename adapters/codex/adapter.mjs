@@ -155,6 +155,7 @@ export const adapters = [
     parseVersion,
     detect,
     sources: Object.values(SOURCES),
+    defaultVersion: '0.166.0',
     operations: {
       install: npm,
       update: npm,

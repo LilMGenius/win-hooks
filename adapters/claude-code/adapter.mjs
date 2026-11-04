@@ -165,6 +165,7 @@ export const adapters = [
     parseVersion,
     detect,
     sources: Object.values(SOURCES),
+    defaultVersion: '2.1.317',
     operations: {
       install: native,
       update: native,
