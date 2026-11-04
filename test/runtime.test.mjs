@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -105,16 +106,20 @@ test('the deadline ends the whole process tree', async (t) => {
   const marker = path.join(dir, 'grandchild-survived');
   // The grandchild is detached so it leaves Node's own kill-on-close job on Windows and its
   // process group on POSIX: only a tree kill by the runtime can end it.
-  const grandchild = 'require("fs").writeFileSync(' + JSON.stringify(started) + ', "x"); setTimeout(() => require("fs").writeFileSync(' + JSON.stringify(marker) + ', "x"), 3000)';
+  const grandchild = 'require("fs").writeFileSync(' + JSON.stringify(started) + ', String(process.pid)); setTimeout(() => require("fs").writeFileSync(' + JSON.stringify(marker) + ', "x"), 30000)';
   const parent = 'require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "ignore", detached: true }); setInterval(() => {}, 1000)';
   const begun = Date.now();
   const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 2000 });
   assert.equal(r.timedOut, true);
   assert.equal(r.status, 'failed');
   assert.equal(r.error, 'timeout');
-  assert.ok(Date.now() - begun < 10_000);
+  assert.ok(Date.now() - begun < 20_000);
   assert.equal(existsSync(started), true);
-  await new Promise((done) => setTimeout(done, 4000));
+  // The run reports only once the tree is gone, so the grandchild is already dead here.
+  const pid = Number(readFileSync(started, 'utf8'));
+  const alive = (() => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } })();
+  if (alive) try { process.kill(pid, 'SIGKILL'); } catch {}
+  assert.equal(alive, false, 'the grandchild outlived the deadline');
   assert.equal(existsSync(marker), false);
 });
 
@@ -130,6 +135,32 @@ test('a program that exits while a process it started holds its output still fin
   const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 60_000 });
   assert.ok(Date.now() - begun < 15_000, 'the run waited ' + (Date.now() - begun) + ' ms for a pipe the program no longer held');
   assert.deepEqual([r.status, r.exit, r.stdout.text, r.outputHeldOpen], ['satisfied', 0, 'done', true]);
+});
+
+// Measured 2026-11-04 in the local CI replay: under a Rust build loading every core, a detached
+// grandchild outlived the deadline. The tree here keeps changing up to the deadline (a grandchild
+// started just before it, which starts its own child), every core is busy, and the run must not
+// report until each of them is gone.
+test('the deadline ends a tree that is still growing on a loaded machine before the run reports', { timeout: 60_000 }, async (t) => {
+  const dir = tmp(t, 'growing');
+  const pids = path.join(dir, 'pids');
+  const busy = Array.from({ length: os.availableParallelism() }, () => spawn(node, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
+  t.after(() => { for (const b of busy) b.kill('SIGKILL'); });
+  const leaf = 'require("fs").appendFileSync(' + JSON.stringify(pids) + ', process.pid + "\\n"); setInterval(() => {}, 1000)';
+  const middle = 'require("fs").appendFileSync(' + JSON.stringify(pids) + ', process.pid + "\\n"); require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(leaf) + '], { stdio: "ignore", detached: true }).unref(); setInterval(() => {}, 1000)';
+  // The parent keeps starting detached children up to the moment it is killed, so some are being
+  // created while the tree is ended; each child starts its own detached child too.
+  const parent = 'setTimeout(() => setInterval(() => require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(middle) + '], { stdio: "ignore", detached: true }).unref(), 25), 1200); setInterval(() => {}, 1000)';
+  const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 1800 });
+  assert.equal(r.timedOut, true);
+  // An ended process can stay a zombie until init reaps it, which a busy machine delays; it runs
+  // nothing, so on Linux its /proc state Z counts as gone.
+  const zombie = (pid) => { try { return /^\d+ \(.*\) Z/.test(readFileSync('/proc/' + pid + '/stat', 'utf8')); } catch { return false; } };
+  const alive = (pid) => { try { process.kill(pid, 0); return !zombie(pid); } catch (e) { return e.code === 'EPERM'; } };
+  const seen = existsSync(pids) ? readFileSync(pids, 'utf8').trim().split('\n').filter(Boolean).map(Number) : [];
+  const survivors = seen.filter(alive);
+  t.after(() => { for (const p of survivors) try { process.kill(p, 'SIGKILL'); } catch {} });
+  assert.deepEqual(survivors, [], 'processes of the tree still running when the run reported: ' + survivors.join(', ') + ' of ' + seen.join(', '));
 });
 
 test('output that should be JSON and is not fails as invalid output', async () => {

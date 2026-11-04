@@ -7,7 +7,7 @@
 // both output streams close.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -91,23 +91,109 @@ export function expandTokens(text, { home, cliProxyApiHome, windows = process.pl
   return windows ? out.replaceAll('/', '\\') : out;
 }
 
-function killTree(child) {
-  if (process.platform === 'win32') {
-    const taskkill = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
-    spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill('SIGKILL'));
-    return;
-  }
-  // A descendant may have left the process group with setsid, so the tree is read from the
-  // parent links ps reports and every member is killed before the group.
-  const kill = (pid, sig) => { try { process.kill(pid, sig); } catch {} };
-  try {
-    const table = execFileSync('/bin/ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number));
-    const tree = [child.pid];
-    for (let i = 0; i < tree.length; i++) for (const [pid, ppid] of table) if (ppid === tree[i]) tree.push(pid);
-    for (const pid of tree.reverse()) kill(pid, 'SIGKILL');
-  } catch {}
-  kill(-child.pid, 'SIGKILL');
+// Ends a process and every descendant, including ones still being started while it runs, and
+// resolves only when none is left (measured 2026-11-04: under full CPU load a detached grandchild
+// outlived a single taskkill /T, and the run reported before it was gone).
+// Windows keeps a dead parent's id as its children's ParentProcessId, so the tree is re-read and
+// ended until a pass finds nothing alive; the creation-time bound keeps a reused id from pulling in
+// an unrelated process. POSIX stops each member first (a stopped process cannot start another),
+// re-reads until the tree stops growing, then kills every member and each one's process group.
+const KILL_TREE_PS = [
+  'param([int]$Root, [long]$SinceFileTime)',
+  '$after = [DateTime]::FromFileTimeUtc($SinceFileTime)',
+  '$known = New-Object System.Collections.Generic.HashSet[int]; [void]$known.Add($Root)',
+  '$quiet = 0',
+  'for ($pass = 0; $pass -lt 100; $pass++) {',
+  '  $all = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate | Where-Object { $_.ProcessId -ne $PID -and $_.CreationDate.ToUniversalTime() -ge $after })',
+  '  do { $grew = $false; foreach ($p in $all) { if ($known.Contains([int]$p.ParentProcessId) -and $known.Add([int]$p.ProcessId)) { $grew = $true } } } while ($grew)',
+  '  $alive = @($all | Where-Object { $known.Contains([int]$_.ProcessId) }) + @(Get-Process -Id $Root -ErrorAction SilentlyContinue)',
+  '  if (-not $alive.Count) { $quiet++; if ($quiet -ge 3) { "gone $($known.Count)"; exit 0 }; Start-Sleep -Milliseconds 200; continue }',
+  '  $quiet = 0',
+  '  foreach ($p in $alive) { Stop-Process -Id ([int]$(if ($p.ProcessId) { $p.ProcessId } else { $p.Id })) -Force -ErrorAction SilentlyContinue }',
+  '  Start-Sleep -Milliseconds 100',
+  '}',
+  '"left"; exit 1',
+].join('\n');
+
+const finished = (exe, args, limitMs) => new Promise((resolve) => {
+  const k = spawn(exe, args, { windowsHide: true, stdio: 'ignore' });
+  const give = setTimeout(() => { k.kill('SIGKILL'); resolve(); }, limitMs);
+  k.once('error', () => { clearTimeout(give); resolve(); });
+  k.once('exit', () => { clearTimeout(give); resolve(); });
+});
+
+// Nothing is ended before the sweep has read it, since a process ended before its children were
+// read takes their parent link with it (taskkill /T first left them unreachable, measured).
+async function killTreeWindows(child, startedAt) {
+  const sys = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
+  const since = BigInt(startedAt - 2000) * 10000n + 116444736000000000n;
+  const encoded = Buffer.from('& {\n' + KILL_TREE_PS + '\n} -Root ' + child.pid + ' -SinceFileTime ' + since, 'utf16le').toString('base64');
+  await finished(path.join(sys, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], 60_000);
   child.kill('SIGKILL');
+}
+
+function killTreePosix(child) {
+  const kill = (pid, sig) => { try { process.kill(pid, sig); return true; } catch { return false; } };
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  if (existsSync('/proc/self/task')) return killTreeProc(child, kill, pause);
+  const table = () => {
+    try { return execFileSync('/bin/ps', ['-A', '-o', 'pid=,ppid=,pgid='], { encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number)); } catch { return []; }
+  };
+  const tree = new Map([[child.pid, child.pid]]);
+  kill(child.pid, 'SIGSTOP');
+  // A fork already in flight when its parent stopped still completes, so the tree counts as read
+  // only after three passes in a row, 30 ms apart, find nothing new.
+  for (let pass = 0, quiet = 0; pass < 200 && quiet < 3; pass++) {
+    let grew = false;
+    for (const [pid, ppid, pgid] of table()) if (tree.has(ppid) && !tree.has(pid)) { tree.set(pid, pgid); kill(pid, 'SIGSTOP'); grew = true; }
+    quiet = grew ? 0 : quiet + 1;
+    if (!grew) Atomics.wait(pause, 0, 0, 30);
+  }
+  for (const [pid, pgid] of tree) { kill(pid, 'SIGKILL'); if (pgid > 1) kill(-pgid, 'SIGKILL'); }
+  kill(-child.pid, 'SIGKILL');
+  return Promise.resolve();
+}
+
+// Linux: each member is stopped and read only once the kernel reports it stopped (state T), which
+// it reaches only after any fork it was in has finished, so its children list is then complete.
+function killTreeProc(child, kill, pause) {
+  const state = (pid) => { try { return readFileSync('/proc/' + pid + '/stat', 'utf8').replace(/^.*\) /s, '')[0]; } catch { return null; } };
+  // The parent of every process, read from /proc/<pid>/stat (the children files need a kernel option
+  // not every kernel, WSL's included, has).
+  const children = (pid) => {
+    const out = [];
+    for (const name of readdirSync('/proc')) {
+      if (!/^\d+$/.test(name)) continue;
+      try { if (Number(readFileSync('/proc/' + name + '/stat', 'utf8').replace(/^.*\) /s, '').split(' ')[1]) === pid) out.push(Number(name)); } catch {}
+    }
+    return out;
+  };
+  const pgid = (pid) => { try { return Number(readFileSync('/proc/' + pid + '/stat', 'utf8').replace(/^.*\) /s, '').split(' ')[2]); } catch { return 0; } };
+  const tree = [];
+  const queue = [child.pid];
+  const seen = new Set();
+  while (queue.length) {
+    const pid = queue.shift();
+    if (seen.has(pid)) continue;
+    seen.add(pid);
+    if (!kill(pid, 'SIGSTOP')) continue;
+    for (let i = 0; i < 400; i++) { const s = state(pid); if (s === null || s === 'T' || s === 't' || s === 'Z') break; Atomics.wait(pause, 0, 0, 5); }
+    tree.push([pid, pgid(pid)]);
+    queue.push(...children(pid));
+  }
+  for (const [pid, g] of tree) { kill(pid, 'SIGKILL'); if (g > 1) kill(-g, 'SIGKILL'); }
+  kill(-child.pid, 'SIGKILL');
+  // A killed process on a loaded machine may not have run yet to die; the tree counts as ended once
+  // each member is gone or a zombie, which runs nothing.
+  for (let i = 0; i < 1000; i++) {
+    if (tree.every(([pid]) => { const s = state(pid); return s === null || s === 'Z' || s === 'X'; })) break;
+    Atomics.wait(pause, 0, 0, 10);
+  }
+  return Promise.resolve();
+}
+
+function killTree(child, startedAt) {
+  return process.platform === 'win32' ? killTreeWindows(child, startedAt) : killTreePosix(child);
 }
 
 function capture(limit) {
@@ -152,8 +238,10 @@ export function run({ executable, args = [], cwd, env = process.env, timeoutMs =
     let spawnError = null;
     let outputHeldOpen = false;
     let afterExit = null;
+    let treeGone = null;
+    const startedAt = Date.now();
     const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
-    const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs);
+    const timer = setTimeout(() => { timedOut = true; treeGone = killTree(child, startedAt); }, timeoutMs);
     child.stdout.on('data', (c) => out.add(c));
     child.stderr.on('data', (c) => err.add(c));
     child.on('error', (e) => { spawnError = e.code ?? e.message; });
@@ -175,7 +263,8 @@ export function run({ executable, args = [], cwd, env = process.env, timeoutMs =
       if (status === 'satisfied' && parse === 'json') {
         try { parsed = JSON.parse(stdout.text); } catch { status = 'failed'; error = 'invalid-output'; }
       }
-      resolve({ ...record, end: new Date().toISOString(), exit, signal, timedOut, error, status, stdout, stderr, ...(outputHeldOpen ? { outputHeldOpen } : {}), ...(parse === 'json' && status === 'satisfied' ? { parsed } : {}) });
+      // A run past its deadline reports only once its whole tree is gone.
+      Promise.resolve(treeGone).then(() => resolve({ ...record, end: new Date().toISOString(), exit, signal, timedOut, error, status, stdout, stderr, ...(outputHeldOpen ? { outputHeldOpen } : {}), ...(parse === 'json' && status === 'satisfied' ? { parsed } : {}) }));
     });
   });
 }
