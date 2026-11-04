@@ -58,8 +58,11 @@ function listTree(root, include, rel = '') {
 // The person's file in the data root, followed through a link so the link itself survives.
 function targetIn(dataRoot, repo) {
   const p = path.join(dataRoot, repo);
-  try { if (lstatSync(p).isSymbolicLink()) return realpathSync(p); } catch {}
-  return p;
+  // A file that is not there yet is written at its path; any other failure to read the entry or
+  // follow its link is real.
+  let st;
+  try { st = lstatSync(p); } catch (e) { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return p; throw e; }
+  return st.isSymbolicLink() ? realpathSync(p) : p;
 }
 
 export async function prepareSave(options) {
