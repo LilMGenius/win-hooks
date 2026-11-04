@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.58.3",
+      "tag": "v0.58.3",
+      "at": "2026-11-04T13:02:30+09:00",
+      "through": "0851690a3c7a71020ee1a5803e5a1d5c84ca7891",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "importing the migration case needed gh on the machine",
+          "breaking": false,
+          "sha": "0851690a3c7a71020ee1a5803e5a1d5c84ca7891"
+        }
+      ]
+    },
+    {
       "version": "0.58.2",
       "tag": "v0.58.2",
       "at": "2026-11-04T11:50:22+09:00",
