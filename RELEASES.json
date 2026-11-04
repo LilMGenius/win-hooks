@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.54.3",
+      "tag": "v0.54.3",
+      "at": "2026-11-04T10:36:17+09:00",
+      "through": "d04a55857e2e8ca64a51acc89a849e13655034d3",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "init",
+          "subject": "a selected tool missing here was recorded without a version",
+          "breaking": false,
+          "sha": "d04a55857e2e8ca64a51acc89a849e13655034d3"
+        },
+        {
+          "type": "fix",
+          "scope": "download",
+          "subject": "a large file on a slow link was cut off mid-transfer",
+          "breaking": false,
+          "sha": "0dacbcd78f2fa7653b111745cb82589fa97b5434"
+        }
+      ]
+    },
+    {
       "version": "0.54.2",
       "tag": "v0.54.2",
       "at": "2026-11-04T10:09:16+09:00",
