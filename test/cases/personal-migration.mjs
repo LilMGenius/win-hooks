@@ -81,7 +81,7 @@ export async function live(ctx, target) {
   const load = async (step, approve) => {
     const out = base + "\\out\\" + step
     const task = "agenv-migrate-" + step
-    await guestRun(ctx, guest, ps("$u = [Security.Principal.WindowsIdentity]::GetCurrent().Name; $arg = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + base + "\\run.ps1\" -Out \"" + out + "\"" + (approve ? " -Approve " + approve : "") + "'; Register-ScheduledTask -TaskName '" + task + "' -Action (New-ScheduledTaskAction -Execute '" + PS + "' -Argument $arg) -Settings (New-ScheduledTaskSettingsSet -Hidden -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Principal (New-ScheduledTaskPrincipal -UserId $u -LogonType Interactive -RunLevel Highest) -Force | Out-Null; Start-ScheduledTask -TaskName '" + task + "'; 'started'"))
+    await guestRun(ctx, guest, ps("$u = [Security.Principal.WindowsIdentity]::GetCurrent().Name; $arg = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + base + "\\run.ps1\" -Out \"" + out + "\"" + (approve ? " -Approve " + approve : "") + "'; Register-ScheduledTask -TaskName '" + task + "' -Action (New-ScheduledTaskAction -Execute '" + PS + "' -Argument $arg) -Settings (New-ScheduledTaskSettingsSet -Hidden -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Principal (New-ScheduledTaskPrincipal -UserId $u -LogonType Interactive -RunLevel Highest) -Force | Out-Null; Start-ScheduledTask -TaskName '" + task + "'; 'started'"))
     // Progress is the journal and the load's own run log growing; a load that adds no line for
     // STALL_MS is stopped and the step it was on (a start with no end in the log) is recorded.
     const STALL_MS = 12 * 60_000
