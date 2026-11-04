@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.58.8",
+      "tag": "v0.58.8",
+      "at": "2026-11-04T14:21:52+09:00",
+      "through": "cfa27ac8523cae8dfb9da369be60fab24386add5",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "cli",
+          "subject": "4042462 imported a desktop command that was never committed",
+          "breaking": false,
+          "sha": "cfa27ac8523cae8dfb9da369be60fab24386add5"
+        }
+      ]
+    },
+    {
       "version": "0.58.7",
       "tag": "v0.58.7",
       "at": "2026-11-04T14:18:08+09:00",
