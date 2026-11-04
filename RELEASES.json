@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.55.0",
+      "tag": "v0.55.0",
+      "at": "2026-11-04T11:10:54+09:00",
+      "through": "3059b0e2fdb8a1d0bc144bb273f8cdd2d3c6800b",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "aside",
+          "subject": "the release the founder runs had no pinned installer",
+          "breaking": false,
+          "sha": "3059b0e2fdb8a1d0bc144bb273f8cdd2d3c6800b"
+        }
+      ]
+    },
+    {
       "version": "0.54.3",
       "tag": "v0.54.3",
       "at": "2026-11-04T10:36:17+09:00",
