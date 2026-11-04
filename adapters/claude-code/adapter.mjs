@@ -61,8 +61,9 @@ export async function detect(ctx) {
   const env = ctx.env ?? process.env;
   // Compared through the long real path: a home given as an 8.3 alias (RUNNER~1) never matches
   // the long path a resolved executable has.
+  // A home that does not exist yet is compared as given; any other failure to resolve it is real.
   let home = ctx.home;
-  try { home = realpathSync.native(ctx.home); } catch {}
+  try { home = realpathSync.native(ctx.home); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   const found = await whichAll('claude', { env, platform: ctx.platform });
   const real = (f) => { try { return realpathSync.native(f); } catch { return f; } };
   const routes = found.map((f) => ({ path: f, route: routeOf(real(f), home) ?? routeOf(f, ctx.home) }));
@@ -91,8 +92,9 @@ export async function detect(ctx) {
 export async function authStatus(ctx, executable) {
   const r = await run({ executable, args: ['auth', 'status', '--json'], env: ctx.env ?? process.env, timeoutMs: 30_000 });
   let s = null;
-  try { s = JSON.parse(r.stdout.text); } catch {}
-  if (!s || typeof s.loggedIn !== 'boolean') return { status: 'failed', reason: 'claude auth status gave no answer: exit ' + (r.exit ?? r.error) };
+  let unparsed = null;
+  try { s = JSON.parse(r.stdout.text); } catch (e) { unparsed = e.message; }
+  if (!s || typeof s.loggedIn !== 'boolean') return { status: 'failed', reason: 'claude auth status gave no answer: exit ' + (r.exit ?? r.error) + (unparsed ? '; its output was not JSON (' + unparsed + ')' : '') };
   const provider = s.apiProvider ?? 'firstParty';
   const recovery = {
     firstParty: 'run claude and sign in with /login, or claude auth login',

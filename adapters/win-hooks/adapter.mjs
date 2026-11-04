@@ -77,18 +77,22 @@ const ONLY_WINDOWS = (op) => unsupported(NOT_WINDOWS, SOURCES.readme, { os: ['ma
 export function activation(ctx) {
   const env = ctx.env ?? process.env;
   const home = ctx.home ?? '';
-  let claude = false;
-  try { claude = JSON.parse(readFileSync(path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'settings.json'), 'utf8')).enabledPlugins?.['win-hooks@win-hooks'] === true; } catch {}
+  // A settings file that is missing means the host never enabled the plugin; one that exists and
+  // cannot be read or parsed is an error with its cause, so detection never reports a silent "off".
+  const present = (file) => { try { return readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
+  const settings = present(path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'settings.json'));
+  const claude = settings !== null && JSON.parse(settings).enabledPlugins?.['win-hooks@win-hooks'] === true;
   let codex = false;
-  try {
+  const toml = present(path.join(env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'));
+  if (toml !== null) {
     let table = null;
-    for (const raw of readFileSync(path.join(env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'), 'utf8').split(/\r?\n/)) {
+    for (const raw of toml.split(/\r?\n/)) {
       const line = raw.trim();
       const h = line.match(/^\[(.+)\]$/);
       if (h) { table = h[1]; continue; }
       if (table === 'plugins."win-hooks@win-hooks"' && /^enabled\s*=\s*true\b/.test(line)) codex = true;
     }
-  } catch {}
+  }
   return { claude, codex };
 }
 

@@ -71,9 +71,11 @@ export async function stage(ctx, guest, { driver, extra = [] }) {
       if (win) {
         // An install inside the driver outlasts lab's 80 s default, so the run names its own limit.
         const r = await guestRun(ctx, guest, [nodeExe, join("driver.mjs"), ...args], { timeoutMs: 1_500_000 })
+        // A driver that printed no JSON result returns out: null with why; every case checks out.
         let out = null
-        try { out = JSON.parse(String(r?.stdout ?? "").trim().split("\n").pop()) } catch {}
-        return { exit: r?.exit, out, stderr: String(r?.stderr ?? "").slice(-600) }
+        let unparsed = ""
+        try { out = JSON.parse(String(r?.stdout ?? "").trim().split("\n").pop()) } catch (e) { unparsed = "driver output was not JSON: " + e.message + "\n" }
+        return { exit: r?.exit, out, stderr: unparsed + String(r?.stderr ?? "").slice(-600) }
       }
       // A Linux lab run ends after 80 s, shorter than an npm install, so the driver runs detached and
       // its result file is polled; the watchdog in the case bounds the whole run.
@@ -85,8 +87,9 @@ export async function stage(ctx, guest, { driver, extra = [] }) {
         if (String(done?.stdout ?? "").trim()) {
           const o = await guestRun(ctx, guest, ["/bin/sh", "-c", "tail -n 1 " + res + "; echo; tail -c 600 " + res + ".err >&2"])
           let out = null
-          try { out = JSON.parse(String(o?.stdout ?? "").trim().split("\n")[0]) } catch {}
-          return { exit: Number(String(done.stdout).trim()), out, stderr: String(o?.stderr ?? "") }
+          let unparsed = ""
+          try { out = JSON.parse(String(o?.stdout ?? "").trim().split("\n")[0]) } catch (e) { unparsed = "driver output was not JSON: " + e.message + "\n" }
+          return { exit: Number(String(done.stdout).trim()), out, stderr: unparsed + String(o?.stderr ?? "") }
         }
         await new Promise((r) => setTimeout(r, 5000))
       }

@@ -32,12 +32,13 @@ function appPackage(root) {
   const direct = path.join(root, 'resources', 'app', 'package.json');
   const mac = path.join(root, 'Resources', 'app', 'package.json');
   for (const f of [direct, mac]) if (existsSync(f)) return f;
-  try {
-    for (const e of readdirSync(root, { withFileTypes: true })) {
-      const f = path.join(root, e.name, 'resources', 'app', 'package.json');
-      if (e.isDirectory() && existsSync(f)) return f;
-    }
-  } catch {}
+  // A root that is missing or not a folder holds no build; any other read failure is real.
+  let entries;
+  try { entries = readdirSync(root, { withFileTypes: true }); } catch (e) { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null; throw e; }
+  for (const e of entries) {
+    const f = path.join(root, e.name, 'resources', 'app', 'package.json');
+    if (e.isDirectory() && existsSync(f)) return f;
+  }
   return null;
 }
 
