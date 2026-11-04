@@ -1,6 +1,6 @@
 {
   "name": "show-me-the-env",
-  "version": "0.58.8",
+  "version": "0.59.0",
   "private": true,
   "description": "Save and restore your whole agent and coding environment as one versioned .agenv repository.",
   "type": "module",
