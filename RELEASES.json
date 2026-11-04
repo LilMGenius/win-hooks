@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.59.1",
+      "tag": "v0.59.1",
+      "at": "2026-11-04T14:52:41+09:00",
+      "through": "11d5f91b8b2e0c79c41f40aa77d96e360c373988",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "a dangling link in the data root was replaced by a file",
+          "breaking": false,
+          "sha": "7f6de01c66c46b7b5276583892a31b43eef68173"
+        },
+        {
+          "type": "fix",
+          "scope": "journal",
+          "subject": "a corrupt journal line was dropped without a trace",
+          "breaking": false,
+          "sha": "416dcfecb08394fba2f528c26c0713502da3817d"
+        }
+      ]
+    },
+    {
       "version": "0.59.0",
       "tag": "v0.59.0",
       "at": "2026-11-04T14:25:00+09:00",
