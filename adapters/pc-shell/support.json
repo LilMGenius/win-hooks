@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "pc-shell",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "agenv desktop finds agenv-desktop.exe beside agenv; tier F runs the command with a stand-in window on the host",
+      "evidence": ".omo/evidence/agenv-execution/pc-shell",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "detect",
+      "status": "experimental",
+      "reason": "agenv desktop finds agenv-desktop beside agenv; tier F runs the command with a stand-in window",
+      "evidence": ".omo/evidence/agenv-execution/pc-shell",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "windows",
+      "arch": "x64",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "install.ps1 installs agenv-desktop.exe beside agenv from a candidate folder; no clean-guest receipt yet",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "linux",
+      "arch": "x64",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "install.sh installs agenv-desktop beside agenv from a candidate folder; it needs libwebkit2gtk-4.1-0, which the candidate lists; no clean-guest receipt yet",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "unverified",
+      "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unverified",
+      "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unverified",
+      "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "unverified",
+      "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
+      "revision": "d64c54fe2d8c"
+    },
+    {
+      "adapter": "pc-shell",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unverified",
+      "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
+      "revision": "d64c54fe2d8c"
+    }
+  ]
+}

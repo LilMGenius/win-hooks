@@ -14,7 +14,7 @@ A cell is **verified** only when a run on a clean guest restored from its base s
 
 ## Cells by adapter
 
-Verified cells: Windows 27, Linux 33, macOS 0. Experimental cells: Windows 25, Linux 13, macOS 11. The `*` row holds the cells every adapter shares, such as read-only detection.
+Verified cells: Windows 27, Linux 33, macOS 0. Experimental cells: Windows 26, Linux 14, macOS 11. The `*` row holds the cells every adapter shares, such as read-only detection.
 
 | Adapter | Windows | Linux | macOS |
 | --- | --- | --- | --- |
@@ -41,6 +41,7 @@ Verified cells: Windows 27, Linux 33, macOS 0. Experimental cells: Windows 25, L
 | `openclaw` | unsupported: repair | verified: detect (x64), install (x64), service (x64), uninstall (x64); unsupported: repair | unsupported: repair |
 | `opencode` | verified: detect (x64), install (x64), uninstall (x64); unsupported: repair, service | unsupported: repair, service | unsupported: repair, service |
 | `opencodex` | experimental: install (x64); unsupported: repair | verified: detect (x64), install (x64), configure (x64), service (x64), uninstall (x64); unsupported: repair | unsupported: repair |
+| `pc-shell` | experimental: detect | experimental: detect | unverified |
 | `pwsh` | experimental: detect, install; unsupported: repair, uninstall | experimental: detect; unsupported: install, update, repair, uninstall | experimental: detect; unsupported: repair, uninstall |
 | `tmux` | experimental: detect; unsupported: install, update, repair, uninstall | verified: install (x64); experimental: detect; unsupported: repair, uninstall | experimental: detect; unsupported: repair, uninstall |
 | `vscode` | verified: install (x64); experimental: detect; unsupported: repair, uninstall | experimental: detect; unsupported: repair, uninstall | experimental: detect; unsupported: repair, uninstall |

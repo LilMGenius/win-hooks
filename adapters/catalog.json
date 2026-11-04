@@ -12,6 +12,12 @@
       "commands": [
         "gpg"
       ]
+    },
+    {
+      "id": "pc-shell",
+      "commands": [
+        "agenv-desktop"
+      ]
     }
   ]
 }
