@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.53.1",
+      "tag": "v0.53.1",
+      "at": "2026-11-04T09:01:37+09:00",
+      "through": "bf3ce85ff48cba8a0532531102b3b301d8d7ee25",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "git",
+          "subject": "a clean Windows load stopped because git had no version",
+          "breaking": false,
+          "sha": "bf3ce85ff48cba8a0532531102b3b301d8d7ee25"
+        }
+      ]
+    },
+    {
       "version": "0.53.0",
       "tag": "v0.53.0",
       "at": "2026-11-04T08:54:55+09:00",
