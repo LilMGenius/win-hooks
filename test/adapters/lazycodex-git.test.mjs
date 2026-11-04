@@ -28,7 +28,9 @@ test("lazycodex install requires git and starts codex with git's folder on PATH"
   writeFileSync(preload, "import fs from 'node:fs'; const k = Object.keys(process.env).find((x) => x.toUpperCase() === 'PATH'); fs.appendFileSync(" + JSON.stringify(record) + ", process.env[k] + '\\n'); process.exit(0)\n")
   const home = path.join(dir, "home")
   mkdirSync(home)
-  const system = win ? [process.env.SystemRoot + "\\System32"] : ["/usr/bin", "/bin"]
+  // No folder that may hold a real git (Ubuntu's /usr/bin does): the copied node needs no PATH, and
+  // a git found there would rightly leave codex's PATH as it is.
+  const system = win ? [process.env.SystemRoot + "\\System32"] : []
   const env = { CODEX_HOME: path.join(home, ".codex"), CODEX_LOCAL_BIN_DIR: path.join(home, "bin"), SystemRoot: process.env.SystemRoot, PATHEXT: process.env.PATHEXT, NODE_OPTIONS: "--import=" + pathToFileURL(preload).href, PATH: [codexDir, ...system].join(path.delimiter) }
   // git is found only where a fresh launch looks, as after a winget install earlier in the load.
   const ctx = { platform: process.platform, home, env, freshWhich: async (c) => (c === "git" ? path.join(gitDir, win ? "git.exe" : "git") : null) }
