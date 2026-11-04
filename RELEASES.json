@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.53.2",
+      "tag": "v0.53.2",
+      "at": "2026-11-04T09:01:59+09:00",
+      "through": "1477408d150702b8281aa9197e948600bec19462",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "hermes",
+          "subject": "a timed-out WSL probe read as hermes absent",
+          "breaking": false,
+          "sha": "1477408d150702b8281aa9197e948600bec19462"
+        }
+      ]
+    },
+    {
       "version": "0.53.1",
       "tag": "v0.53.1",
       "at": "2026-11-04T09:01:37+09:00",
