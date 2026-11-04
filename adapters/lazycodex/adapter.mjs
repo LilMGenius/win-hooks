@@ -104,16 +104,30 @@ async function installApply(ctx, { version }, { runSteps }) {
   // codex loads config.toml before every plugin command, and a model_catalog_json naming a file that
   // does not exist (opencodex writes ~/.codex/opencodex-catalog.json when it first runs) makes every
   // command fail with only "os error 2", git present or not; measured on agenv-win11-eval and here.
+  // When the file is opencodex's own catalog (a profile routed through opencodex), opencodex writes
+  // it from its local configuration with ocx sync --local-only, measured with opencodex 2.97.0 in a
+  // disposable home; any other missing catalog is the person's file to restore.
   const catalog = readIfPresent(() => readFileSync(path.join(codexHome(ctx), 'config.toml'), 'utf8'))?.match(/^model_catalog_json\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/m);
   const catalogFile = catalog ? (catalog[1] !== undefined ? JSON.parse('"' + catalog[1] + '"') : catalog[2]) : null;
-  if (catalogFile && !existsSync(catalogFile)) return { status: 'failed', summary: 'codex cannot load config.toml: model_catalog_json names ' + catalogFile + ', which does not exist yet; opencodex writes it on its first run, so start opencodex (or remove that line) and load again', records: [] };
+  const records = [];
+  if (catalogFile && !existsSync(catalogFile)) {
+    const missing = 'codex cannot load config.toml: model_catalog_json names ' + catalogFile + ', which does not exist yet';
+    if (path.basename(catalogFile) !== 'opencodex-catalog.json') return { status: 'failed', summary: missing + '; restore that file or remove the line, then load again', records };
+    const env = ctx.env ?? process.env;
+    const own = !ctx.home || path.resolve(ctx.home).toLowerCase() === os.homedir().toLowerCase();
+    const ocx = (await whichAll('ocx', { env, platform: ctx.platform }))[0] ?? (ctx.freshWhich ? await ctx.freshWhich('ocx') : own ? await freshWhich('ocx', ctx).catch(() => null) : null);
+    if (!ocx) return { status: 'failed', summary: missing + '; opencodex writes it, and opencodex is not installed: load opencodex first (or remove that line), then load again', records };
+    records.push(...(await runSteps([{ run: [ocx, 'sync', '--local-only'] }], ctx)));
+    if (!existsSync(catalogFile)) return { status: 'failed', summary: missing + '; ocx sync --local-only ran but did not write it', records };
+  }
   const env = await gitPath(ctx);
   const withGit = (...args) => ({ ...codex(...args), env });
   const steps = [];
   // A marketplace added from another ref must be removed first; Codex refuses to re-add it.
   if (d.marketplace) steps.push(withGit('plugin', 'marketplace', 'remove', MARKETPLACE));
   steps.push(withGit('plugin', 'marketplace', 'add', REPO, '--ref', 'v' + version), withGit('plugin', 'add', PLUGIN));
-  return { records: await runSteps(steps, ctx) };
+  records.push(...(await runSteps(steps, ctx)));
+  return { records };
 }
 
 async function repairApply(ctx, inputs, { runSteps }) {

@@ -16,12 +16,12 @@ test("lazycodex install names a model_catalog_json that does not exist instead o
   mkdirSync(codexHome)
   const catalog = path.join(codexHome, "opencodex-catalog.json")
   writeFileSync(path.join(codexHome, "config.toml"), "model = \"x\"\nmodel_catalog_json = " + JSON.stringify(catalog) + "\n")
-  let started = 0
-  const ctx = { platform: process.platform, home, env: { CODEX_HOME: codexHome, CODEX_LOCAL_BIN_DIR: path.join(home, "bin"), PATH: "" }, freshWhich: async () => { started++; return null } }
+  const looked = []
+  const ctx = { platform: process.platform, home, env: { CODEX_HOME: codexHome, CODEX_LOCAL_BIN_DIR: path.join(home, "bin"), PATH: "" }, freshWhich: async (c) => { looked.push(c); return null } }
   const r = await L.applyOperation(adapters[0], "install", ctx, { version: "5.1.59" })
   assert.equal(r.status, "failed")
   assert.match(r.summary, /model_catalog_json/)
   assert.ok(r.summary.includes(catalog), r.summary)
   assert.match(r.summary, /opencodex/)
-  assert.equal(started, 0, "codex was looked up before the config was known to load")
+  assert.deepEqual(looked, ["ocx"], "only opencodex, which writes the catalog, may be looked up before codex: " + looked.join(","))
 })
