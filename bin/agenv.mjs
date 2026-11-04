@@ -14,6 +14,7 @@ import { load } from '../src/commands/load.mjs';
 import { machine, UsageError } from '../src/commands/context.mjs';
 import { save } from '../src/commands/save.mjs';
 import { ui } from '../src/ui/command.mjs';
+import { desktop } from '../src/commands/desktop.mjs';
 import { EXIT } from '../src/schema.mjs';
 
 const HELP = [
@@ -31,6 +32,7 @@ const HELP = [
   "  follow   Check an adopted profile for a newer revision; changes need --approve unless compatible",
   "  contribute  Draft a redacted issue or pull request from a finding; --send with --approve sends it",
   "  ui       Open a local window for status, install, save and load (127.0.0.1 only)",
+  "  desktop  Open the same window as agenv's own PC app instead of the browser; closing it stops it",
   "",
   "Options",
   "  --data-root <dir>     The profile checkout (default: AGENV_DATA_ROOT)",
@@ -58,10 +60,10 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui };
+const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop };
 const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, profile: { type: 'string' }, policy: { type: 'string' }, keep: { type: 'string' }, stop: { type: 'boolean' }, create: { type: 'boolean' }, adapter: { type: 'string' }, os: { type: 'string' }, operation: { type: 'string' }, kind: { type: 'string' }, receipt: { type: 'string', multiple: true }, summary: { type: 'string' }, revision: { type: 'string' }, send: { type: 'string' }, withdraw: { type: 'string' }, head: { type: 'string' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
-// Commands that wait for Ctrl+C themselves to stop a server keep their own handling.
+// Commands that wait for Ctrl+C themselves to stop a server (ui, desktop) keep their own handling.
 const STOPS_ITSELF = new Set(['ui', 'desktop']);
 
 // Ctrl+C or SIGTERM cancels through the executor: the running step finishes, nothing new starts,

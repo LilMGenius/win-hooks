@@ -1,0 +1,24 @@
+[package]
+name = "agenv-desktop"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "agenv's PC window: a native window over the agenv engine's loopback UI"
+
+[[bin]]
+name = "agenv-desktop"
+path = "src/main.rs"
+
+[dependencies]
+tauri = { version = "=2.12.5", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

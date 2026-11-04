@@ -1,0 +1,4 @@
+# A clean Windows has no VCRUNTIME140.dll, and a binary that needs it starts and prints nothing
+# (measured in task 41), so the C runtime is linked in.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
