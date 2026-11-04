@@ -119,7 +119,9 @@ export async function happy(ctx) {
   const applied = await agenv(["follow", "--profile", PROFILE_ID, "--approve", update.out?.plan?.digest ?? "none"], 0)
   item("follow-applies-approved-update", applied.ok, { exit: applied.exit })
 
-  const draft = await agenv(["contribute", "--adapter", "git", "--os", "linux", "--operation", "uninstall", "--kind", "gap", "--summary", "uninstall has no route"], 3)
+  const draft = await agenv(["contribute", "--adapter", "git", "--os", "linux", "--operation", "uninstall", "--kind", "gap", "--summary", "uninstall has no route"], 0)
+  // A written draft is done and exits 0 (8ad02d0, the plan's contribution-preview journey); only
+  // --send with the exact preview sends it.
   item("contribute-drafts-without-sending", draft.ok && Boolean(draft.out?.draft?.preview), { exit: draft.exit })
   const sendStale = await agenv(["contribute", "--send", draft.out?.draft?.id ?? "c-0000000000000000", "--approve", "0".repeat(64)], 3)
   item("contribute-refuses-stale-preview", sendStale.ok, { exit: sendStale.exit })
