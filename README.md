@@ -75,7 +75,7 @@ From [packaging/benchmark-decision.json](packaging/benchmark-decision.json): a f
 - Most tool cells are unverified or experimental; [references/support.md](references/support.md) lists them per tool, operation and platform.
 - On Windows the first launch of the native binary unpacks its payload and is slower than later launches (measured in [references/architecture.md](references/architecture.md)).
 - The native Linux binary needs `libatomic1`, which Ubuntu cloud images leave out.
-- `load` installs a missing tool only at the version the profile pins. A tool selected with `init --select` on a machine where it is not installed is recorded without a version, and a later `load` on a machine without it reports that install as unsupported and exits 5, after applying the settings files.
+- `load` installs a missing tool only at the version the profile pins. `init --select` pins a tool that is not installed at the version its adapter names; where an adapter names none, `init` says so, and `load` reports that install as unsupported (exit 5) until a version is added to `manifest.json`.
 - There is no rollback command yet; the window's History view is read-only.
 - A follow conflict is detected for tool settings a profile sets; profile files are not compared against the adopted revision.
 
