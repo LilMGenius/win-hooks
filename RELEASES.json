@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.54.2",
+      "tag": "v0.54.2",
+      "at": "2026-11-04T10:09:16+09:00",
+      "through": "bc9beaafb25555f443c5a786ffff367dd0b746a4",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lab",
+          "subject": "guest tasks stayed queued while the host ran on battery",
+          "breaking": false,
+          "sha": "bc9beaafb25555f443c5a786ffff367dd0b746a4"
+        }
+      ]
+    },
+    {
       "version": "0.54.1",
       "tag": "v0.54.1",
       "at": "2026-11-04T10:07:58+09:00",
