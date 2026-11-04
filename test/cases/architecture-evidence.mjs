@@ -52,7 +52,7 @@ export async function failure(ctx) {
 }
 
 export async function live(ctx, target) {
-  const { guestRun, lab, pickGuest, restoreGuest } = await import("../helpers/lab.mjs")
+  const { guestRun, interactiveTaskArgv, lab, pickGuest, restoreGuest } = await import("../helpers/lab.mjs")
   const guest = pickGuest(target.guest)
   if (!guest) return ctx.inconclusive("no registered guest named " + target.guest)
   const win = guest.os === "windows"
@@ -97,8 +97,7 @@ export async function live(ctx, target) {
     const script = ["$ErrorActionPreference = 'Stop'", "& " + q(dest.node) + " " + args.map(q).join(" ") + " *> " + q(join(base, "measure.log")), "Set-Content -LiteralPath " + q(join(base, "measure.exit")) + " -Value $LASTEXITCODE"].join("\n")
     const ps = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
     await guestRun(ctx, guest, [ps, "-NoProfile", "-Command", "Set-Content -LiteralPath " + q(join(base, "run.ps1")) + " -Value " + q(script)])
-    const tr = ps + " -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File " + join(base, "run.ps1")
-    const made = await guestRun(ctx, guest, ["C:\\Windows\\System32\\schtasks.exe", "/Create", "/TN", "agenv-measure", "/TR", tr, "/SC", "ONCE", "/ST", "23:59", "/IT", "/F"])
+    const made = await guestRun(ctx, guest, interactiveTaskArgv("agenv-measure", ps, "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File " + join(base, "run.ps1")))
     const ran = await guestRun(ctx, guest, ["C:\\Windows\\System32\\schtasks.exe", "/Run", "/TN", "agenv-measure"])
     const waited = await guestRun(ctx, guest, [ps, "-NoProfile", "-Command", "foreach ($i in 1..1500) { if (Test-Path " + q(join(base, "measure.exit")) + ") { break }; Start-Sleep 2 }; $c = Get-Content " + q(join(base, "measure.exit")) + " -ErrorAction SilentlyContinue; Get-Content " + q(join(base, "measure.log")) + " -Tail 40 -ErrorAction SilentlyContinue; if ($c -eq '0') { exit 0 } else { exit 1 }"], { timeoutMs: 3_200_000 })
     await guestRun(ctx, guest, ["C:\\Windows\\System32\\schtasks.exe", "/Delete", "/TN", "agenv-measure", "/F"])

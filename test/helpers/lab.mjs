@@ -55,3 +55,14 @@ export async function guestRun(ctx, guest, argv, { timeoutMs } = {}) {
   }
   return r.json
 }
+
+// Argv for the guest that registers an interactive scheduled task (the signed-in desktop session
+// PowerShell Direct lacks) running execute with argument. Task Scheduler's default settings refuse
+// to start a task on battery and leave it Queued; Hyper-V passes the host's battery to the guest,
+// so on a laptop host running unplugged every default task stalls. These tasks run on battery.
+export function interactiveTaskArgv(name, execute, argument = "") {
+  const q = (s) => "'" + String(s).replaceAll("'", "''") + "'"
+  const script = "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero); $p = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited; $a = New-ScheduledTaskAction -Execute " + q(execute) + (argument ? " -Argument " + q(argument) : "") + "; Register-ScheduledTask -TaskName " + q(name) + " -Action $a -Principal $p -Settings $s -Force | Out-Null; 'registered'"
+  return ["C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]
+}
+

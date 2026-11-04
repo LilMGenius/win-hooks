@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { ROOT } from "./harness.mjs"
-import { guestRun, lab, pickGuest, restoreGuest } from "./lab.mjs"
+import { guestRun, interactiveTaskArgv, lab, pickGuest, restoreGuest } from "./lab.mjs"
 
 const RC = path.join(ROOT, "scripts", "release-candidate.mjs")
 const PS = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
@@ -111,8 +111,7 @@ export async function onGuest(ctx, target, { rc } = {}) {
     await g.write(file, text)
     // The base snapshot was taken with the Start menu open; Escape from the new window closes it.
     await g.write(join(base, "show.ps1"), "$Host.UI.RawUI.WindowTitle = 'agenv journey'\nStart-Sleep -Milliseconds 800\n(New-Object -ComObject WScript.Shell).SendKeys('{ESC}')\nClear-Host\nGet-Content -LiteralPath " + psq(file) + "\n")
-    const tr = PS + " -NoExit -NoProfile -ExecutionPolicy Bypass -File " + join(base, "show.ps1")
-    await run(["C:\\Windows\\System32\\schtasks.exe", "/Create", "/TN", "agenv-journey-show", "/TR", tr, "/SC", "ONCE", "/ST", "23:59", "/IT", "/F"])
+    await run(interactiveTaskArgv("agenv-journey-show", PS, "-NoExit -NoProfile -ExecutionPolicy Bypass -File " + join(base, "show.ps1")))
     await run(["C:\\Windows\\System32\\schtasks.exe", "/Run", "/TN", "agenv-journey-show"])
     await ps("Start-Sleep -Seconds 6")
     await run(["C:\\Windows\\System32\\schtasks.exe", "/Delete", "/TN", "agenv-journey-show", "/F"])

@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { classifyStop, commands, definition, killCommand, layout, ownedName, ownedProcesses, parseProcessList, processListCommand, reconcileVersion, shimText } from "../../src/platform/startup.mjs"
-import { guestRun, pickGuest, restoreGuest } from "../helpers/lab.mjs"
+import { guestRun, interactiveTaskArgv, pickGuest, restoreGuest } from "../helpers/lab.mjs"
 
 export const name = "startup"
 export const tier = "F"
@@ -210,7 +210,7 @@ export async function live(ctx, target) {
   // Stable fields only: a transient unit's ExecStart also reports its live status.
   const controlQuery = platform === "win32" ? ["C:\\Windows\\System32\\schtasks.exe", "/Query", "/TN", control, "/XML"] : ["systemctl", "--user", "show", control + ".service", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID"]
   if (platform === "win32") {
-    await guestRun(ctx, guest, ["C:\\Windows\\System32\\schtasks.exe", "/Create", "/TN", control, "/TR", "C:\\Windows\\System32\\cmd.exe /d /c " + v1, "/SC", "ONCE", "/ST", "23:59", "/IT", "/F"])
+    await guestRun(ctx, guest, interactiveTaskArgv(control, "C:\\Windows\\System32\\cmd.exe", "/d /c " + v1))
   }
   const reg = await guestRun(ctx, guest, c.register)
   const q = await guestRun(ctx, guest, c.query)
