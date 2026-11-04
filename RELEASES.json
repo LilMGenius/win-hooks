@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.58.1",
+      "tag": "v0.58.1",
+      "at": "2026-11-04T11:49:44+09:00",
+      "through": "f92afacd74595f951454af66deca307d558f2c2d",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lazycodex",
+          "subject": "a load could run lazycodex before the opencodex it needs",
+          "breaking": false,
+          "sha": "f92afacd74595f951454af66deca307d558f2c2d"
+        }
+      ]
+    },
+    {
       "version": "0.58.0",
       "tag": "v0.58.0",
       "at": "2026-11-04T11:39:52+09:00",
