@@ -2,6 +2,7 @@
 // Runs one registered scenario case and writes its receipt from observed results only.
 //   node scripts/qa.mjs --case NAME --variant happy|failure --evidence-dir DIR [--live GUEST] [--param k=v]...
 //   node scripts/qa.mjs --list
+//   node scripts/qa.mjs --report --evidence-dir E --out E/final/compliance.md [--plan P] [--q DIR] [--d DIR]  (scripts/qa-report.mjs)
 // Exit 0: the receipt matched its variant (happy passed, failure failed on its planted defects).
 // Exit 1: it did not. Exit 2: invalid input, including no case to run or a live target that is this
 // host. Exit 3: inconclusive (missing guest, permission or network), which is never a pass.
@@ -29,6 +30,11 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
         "cases-dir": { type: "string" },
         "timeout-ms": { type: "string" },
         list: { type: "boolean" },
+        report: { type: "boolean" },
+        out: { type: "string" },
+        plan: { type: "string" },
+        q: { type: "string" },
+        d: { type: "string" },
       },
       strict: true,
     }))
@@ -37,6 +43,16 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
     return 2
   }
   try {
+    if (values.report) {
+      if (!values["evidence-dir"] || !values.out) throw new UsageError("--report needs --evidence-dir and --out")
+      const { report } = await import("./qa-report.mjs")
+      const pick = (v, env) => (v ?? process.env[env]) && path.resolve(v ?? process.env[env])
+      const d = await report({ evidenceDir: values["evidence-dir"], out: values.out, plan: pick(values.plan, "AGENV_PLAN"), q: pick(values.q, "AGENV_Q_ROOT"), d: pick(values.d, "AGENV_D_ROOT") })
+      const gaps = d.tasks.filter((t) => t.gaps.length).length
+      for (const k of ["P", "Q", "D"]) stdout.write(k + " " + (d.trees[k].head ?? d.trees[k].note) + "\n")
+      stdout.write("tasks with gaps " + gaps + ", flagged receipts " + d.flagged.length + ", support cells lacking fields " + d.supportCells.gaps + " -> " + values.out + "\n")
+      return gaps || d.flagged.length || d.supportCells.gaps ? 1 : 0
+    }
     const cases = await loadCases(values["cases-dir"] ? path.resolve(values["cases-dir"]) : CASES_DIR)
     if (cases.size === 0) throw new UsageError("no cases are registered; zero-case execution is an error")
     if (values.list) {
