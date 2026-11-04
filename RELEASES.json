@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.53.4",
+      "tag": "v0.53.4",
+      "at": "2026-11-04T09:38:35+09:00",
+      "through": "7974dd0a22fad68f7459c6adca968eab2654284b",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "topology",
+          "subject": "retiring Q would compare against the product repo's id",
+          "breaking": false,
+          "sha": "7974dd0a22fad68f7459c6adca968eab2654284b"
+        }
+      ]
+    },
+    {
       "version": "0.53.3",
       "tag": "v0.53.3",
       "at": "2026-11-04T09:12:45+09:00",
