@@ -269,7 +269,7 @@ export async function happy(ctx) {
 
     const drafted = await cli(ctx, s, "contribute", "--adapter", "git", "--os", "linux", "--operation", "uninstall", "--kind", "gap", "--summary", "uninstall has no route")
     const draftId = drafted.json?.draft?.id
-    ctx.check("contributions-view-ready", drafted.exit === 3 && Boolean(draftId) && Boolean(await go(b, "Contributions")) && Boolean(await b.waitFor("document.querySelector('pre.draft')?.textContent.includes('uninstall has no route')")), { exit: drafted.exit, id: draftId })
+    ctx.check("contributions-view-ready", drafted.exit === 0 && Boolean(draftId) && Boolean(await go(b, "Contributions")) && Boolean(await b.waitFor("document.querySelector('pre.draft')?.textContent.includes('uninstall has no route')")), { exit: drafted.exit, id: draftId })
     ctx.check("send-waits-for-consent", Boolean(await b.evaluate("[...document.querySelectorAll('main button')].some((x) => x.textContent === 'Send this issue…')")), null)
     ctx.check("contributions-actions-distinct", (await viewActions(b)).duplicates.length === 0, await viewActions(b))
     await sweep(ctx, b, "contributions", dir, shots)
