@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.53.3",
+      "tag": "v0.53.3",
+      "at": "2026-11-04T09:12:45+09:00",
+      "through": "75d2dd3b125d7bebc03fb8055208ddf326698ad2",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "desktop-ui still expected a contribution draft to exit 3",
+          "breaking": false,
+          "sha": "75d2dd3b125d7bebc03fb8055208ddf326698ad2"
+        }
+      ]
+    },
+    {
       "version": "0.53.2",
       "tag": "v0.53.2",
       "at": "2026-11-04T09:01:59+09:00",
