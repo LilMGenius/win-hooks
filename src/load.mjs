@@ -13,7 +13,7 @@ import { sha256 } from './canonical.mjs';
 import { execute } from './executor.mjs';
 import { compilePlan } from './planner.mjs';
 import { fromPortable, TEXT_EXTENSIONS } from './portable.mjs';
-import { keepPaths, putPaths } from './profiles/files.mjs';
+import { keepPaths, putPaths, sameAt } from './profiles/files.mjs';
 import { fileDigest, ownedWrite } from './rollback.mjs';
 import { expandTokens } from './runtime.mjs';
 
@@ -74,6 +74,7 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     // climbs out or is absolute elsewhere is refused before anything is planned.
     if (![home, cliProxyApiHome].filter(Boolean).some((root) => within(root, target))) throw new LoadError('outside-home', w.repo + ' would be written to ' + target + ', outside the home this load writes to');
     // The machine's own values at the fields the profile omits are kept (adapters/profile-files.json).
+    if ((w.only?.length || w.omit?.length) && existsSync(target) && sameAt(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), { only: w.only ?? [], omit: w.omit ?? [] })) continue;
     if (w.omit?.length && existsSync(target)) w.bytes = Buffer.from(keepPaths(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), w.omit));
     if (w.only?.length && existsSync(target)) w.bytes = Buffer.from(putPaths(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), w.only));
     const want = sha256(w.bytes);

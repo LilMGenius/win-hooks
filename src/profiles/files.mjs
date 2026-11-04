@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { digest } from '../canonical.mjs';
 
 const TABLE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'adapters', 'profile-files.json');
 
@@ -74,6 +75,17 @@ export function putPaths(profileText, liveText, paths) {
   const o = JSON.parse(profileText);
   for (const p of paths) { const v = read(o, at(p)); if (v !== undefined) put(live, at(p), v); }
   return JSON.stringify(live, null, 2) + '\n';
+}
+
+// Whether the live file already holds what the profile gives, compared as values: an app that
+// rewrites its settings file in its own layout (Claude Code with ~/.claude.json) has not changed it.
+const parsed = (text) => { try { return JSON.parse(text); } catch { return undefined; } };
+export function sameAt(profileText, liveText, { only = [], omit = [] }) {
+  const p = parsed(profileText);
+  const l = parsed(liveText);
+  if (p === undefined || l === undefined) return false;
+  if (only.length) return only.every((x) => digest(read(p, at(x)) ?? null) === digest(read(l, at(x)) ?? null));
+  return digest(JSON.parse(stripPaths(profileText, omit))) === digest(JSON.parse(stripPaths(liveText, omit)));
 }
 
 // The files and dirs a profile selecting these tools captures; the secret flag stays implied by

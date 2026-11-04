@@ -73,6 +73,10 @@ test('a load writes only the keys a settings file names and keeps the rest of th
   await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
   assert.deepEqual(JSON.parse(readFileSync(path.join(w.home, '.claude.json'), 'utf8')), { numStartups: 3, mcpServers: { pencil: { command: 'pencil' } } });
   assert.equal(planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() }).plan.actions.length, 0, 'a second load has nothing to do');
+  // Claude Code rewrites ~/.claude.json in its own layout on its next start (measured 2026-11-04 on
+  // the clean Windows guest); with the same servers there, a load still has nothing to do.
+  writeFileSync(path.join(w.home, '.claude.json'), JSON.stringify({ mcpServers: { pencil: { command: 'pencil' } }, numStartups: 4 }));
+  assert.equal(planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() }).plan.actions.length, 0, 'the same values in another layout are not a change');
 });
 
 // The fields a profile leaves out (a device id, payment cards) belong to the machine: a load
