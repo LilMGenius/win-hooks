@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.60.2",
+      "tag": "v0.60.2",
+      "at": "2026-11-04T16:21:54+09:00",
+      "through": "5da6238a743448072cc646482e7684f194d9459b",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "PowerShell probes wrote a module cache into the caller",
+          "breaking": false,
+          "sha": "5da6238a743448072cc646482e7684f194d9459b"
+        }
+      ]
+    },
+    {
       "version": "0.60.1",
       "tag": "v0.60.1",
       "at": "2026-11-04T15:26:50+09:00",
