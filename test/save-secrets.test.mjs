@@ -155,7 +155,7 @@ test('a Git install makes gpg available to the same load and the imported secret
     writeFileSync(source, 'using System; using System.IO; class P { static void Main(string[] a) { File.AppendAllText(Environment.GetEnvironmentVariable("FAKE_LOG"), String.Join(" ",a)+"\\n"); if (Array.IndexOf(a,"--list-secret-keys")>=0 && File.Exists(Environment.GetEnvironmentVariable("FAKE_IMPORTED"))) Console.WriteLine("fpr:::::::::' + fpr + ':"); if (Array.IndexOf(a,"--import")>=0) File.WriteAllText(Environment.GetEnvironmentVariable("FAKE_IMPORTED"),"yes"); } }');
     execFileSync(path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'), ['/nologo', '/out:' + built, source]);
   } else {
-    writeFileSync(built, '#!/bin/sh\necho "$*" >> "$FAKE_LOG"\ncase " $* " in *" --import "*) touch "$FAKE_IMPORTED";; *" --list-secret-keys "*) test ! -f "$FAKE_IMPORTED" || echo fpr:::::::::' + fpr + ':;; esac\n', { mode: 0o755 });
+    writeFileSync(built, '#!/bin/sh\necho "$*" >> "$FAKE_LOG"\ncase " $* " in *" --import "*) : > "$FAKE_IMPORTED";; *" --list-secret-keys "*) test ! -f "$FAKE_IMPORTED" || echo fpr:::::::::' + fpr + ':;; esac\n', { mode: 0o755 });
   }
   const profile = { ...keyProfile(true), git: { gpgProgram: { windows: target } }, signingKeys: { repo: 'secrets/gpg', keys: [fpr] } };
   mkdirSync(path.join(dataRoot, 'secrets/gpg/private-keys-v1.d'), { recursive: true });
