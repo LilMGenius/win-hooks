@@ -84,10 +84,12 @@ export async function remoteOf(dir, m) {
   return { repository: name, visibility: v.ok ? v.out.toLowerCase() : null };
 }
 
-// After an approved save: commit what was written and push it to S.
+// After an approved save: commit what was written and push it to S. Only the written paths and
+// the profile manifest (which --create writes before the first save) are staged, so a file the
+// person keeps in the checkout untracked (a local-only record) never rides along with a save.
 export async function publishSnapshot(dir, m, written) {
   const git = await tool('git', m);
-  const steps = [['add', '-A'], ['commit', '-q', '-m', 'chore(snapshot): save this machine', '-m', '- ' + written.length + ' path(s) saved by agenv save after preview approval'], ['push', '-q', '-u', 'origin', 'main']];
+  const steps = [['add', '-A', '--', ...new Set(['manifest.json', ...written])], ['commit', '-q', '-m', 'chore(snapshot): save this machine', '-m', '- ' + written.length + ' path(s) saved by agenv save after preview approval'], ['push', '-q', '-u', 'origin', 'main']];
   for (const args of steps) {
     const r = await call(git, args, m, dir);
     if (!r.ok && !(args[0] === 'commit' && /nothing to commit/.test(r.out + r.err))) throw new SnapshotError('git-failed', 'git ' + args[0] + ' failed: ' + (r.err || r.out).slice(-300));
