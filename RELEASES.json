@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.0",
+      "tag": "v0.62.0",
+      "at": "2026-11-05T23:02:32+09:00",
+      "through": "9c9923a80c603d8a9a09edd2e075e0a49d465977",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "save",
+          "subject": "a profile could not carry the keys and records it keeps",
+          "breaking": false,
+          "sha": "9c9923a80c603d8a9a09edd2e075e0a49d465977"
+        },
+        {
+          "type": "fix",
+          "scope": "snapshot",
+          "subject": "a save committed every untracked file in the checkout",
+          "breaking": false,
+          "sha": "194e22d2e713ba813560e352d0f39180450033c7"
+        },
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "a file read again during a save took the fields it omits",
+          "breaking": false,
+          "sha": "1f5cc0899c417b171005ef1b959578d6ed46657c"
+        }
+      ]
+    },
+    {
       "version": "0.61.0",
       "tag": "v0.61.0",
       "at": "2026-11-05T22:30:09+09:00",
