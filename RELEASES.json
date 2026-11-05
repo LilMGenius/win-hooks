@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.14",
+      "tag": "v0.62.14",
+      "at": "2026-11-06T03:11:28+09:00",
+      "through": "b47368aca56f1408561f62c9f9b34648039d58fe",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "a new PC never imported the signing key",
+          "breaking": false,
+          "sha": "b47368aca56f1408561f62c9f9b34648039d58fe"
+        }
+      ]
+    },
+    {
       "version": "0.62.13",
       "tag": "v0.62.13",
       "at": "2026-11-06T02:54:51+09:00",
