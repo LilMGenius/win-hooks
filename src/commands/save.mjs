@@ -1,12 +1,16 @@
 // agenv save: capture this machine into the profile's data root. Without --approve it prints the
 // preview and its digest and changes nothing; with the digest of that exact preview it writes.
 import { readPolicy } from '../collect.mjs';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { whichAll } from '../adapters.mjs';
+import { sha256 } from '../canonical.mjs';
 import { builtinRegistry, inspect } from '../inventory.mjs';
+import { run } from '../runtime.mjs';
 import { commitSave, prepareSave, preview, SaveError } from '../save.mjs';
 import { EXIT } from '../schema.mjs';
-import { ensureSnapshot, publishSnapshot, SnapshotError } from '../snapshot.mjs';
+import { exportSigning } from '../signing.mjs';
+import { ensureSnapshot, publishSnapshot, remoteOf, SnapshotError } from '../snapshot.mjs';
 import { cliProxyApiHome, profileRoot, UsageError } from './context.mjs';
 import { withTools } from './init.mjs';
 
@@ -36,6 +40,8 @@ export async function save(values, m) {
   const where = snapshot ? { snapshot: { dataRoot, repository: snapshot.repository, visibility: snapshot.visibility, created: snapshot.created } } : {};
   let prepared = await prepareSave({ dataRoot, profile, home: m.home, platform: m.platform, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform), includeSecrets: Boolean(values['include-secrets']), policy: await readPolicy(m.stateRoot) });
   if (manifestBytes) { prepared.entries.push({ repo: 'manifest.json', bytes: manifestBytes }); prepared = preview({ ...prepared, preview: null }); }
+  prepared = await withHeldAndKeys(prepared, { dataRoot, profile, includeSecrets: Boolean(values['include-secrets']), m });
+  prepared = await secretsStayPrivate(prepared, dataRoot, m);
   const p = prepared.preview;
   const lines = [...p.changes.map((c) => (c.after === null ? 'remove ' : c.before === null ? 'add ' : 'update ') + c.path), ...p.listChanges.map((l) => 'list ' + l.key + ': -' + l.removed.length + ' +' + l.added.length), ...p.authRequirements.map((a) => 'not saved, sign in on the target machine: ' + a.repo), ...p.conflicts.map((c) => 'conflict ' + c.repo + ': ' + c.reason), ...p.refused.map((r) => 'refused ' + r.repo + ': ' + r.reason), ...p.failures.map((f) => 'failed ' + f.repo + ': ' + f.reason)];
   const report = { ...where, preview: { digest: p.digest, changes: p.changes, listChanges: p.listChanges, authRequirements: p.authRequirements, conflicts: p.conflicts, refused: p.refused, failures: p.failures } };
@@ -50,4 +56,50 @@ export async function save(values, m) {
     if (e instanceof SaveError) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: [e.message + '; the current preview is ' + p.digest] };
     throw e;
   }
+}
+
+// Two kinds of secret a live file cannot carry. held names records the person keeps in the data
+// root itself (an identity or login register): each joins the save when it differs from its
+// committed copy. signingKeys names OpenPGP keys whose public halves and owner trust gpg exports
+// (src/signing.mjs). Both stay out without --include-secrets, as every secrets/ path does.
+async function withHeldAndKeys(prepared, { dataRoot, profile, includeSecrets, m }) {
+  const held = profile.held ?? [];
+  const keys = profile.signingKeys;
+  if (!held.length && !keys) return prepared;
+  for (const repo of held) {
+    if (repo.startsWith('secrets/') && !includeSecrets) { prepared.authRequirements.push({ repo, adapterId: 'held', kind: 'login' }); continue; }
+    const file = path.join(dataRoot, repo);
+    if (!existsSync(file)) { prepared.failures.push({ repo, reason: 'a held record is missing from the data root' }); continue; }
+    prepared.entries.push({ repo, bytes: readFileSync(file), held: true, committed: await committedDigest(dataRoot, repo, m) });
+  }
+  if (keys && !includeSecrets) prepared.authRequirements.push({ repo: keys.repo, adapterId: 'gpg', kind: 'login' });
+  else if (keys) {
+    try { for (const e of await exportSigning({ profile, env: m.env, platform: m.platform })) prepared.entries.push(e); }
+    catch (e) { prepared.failures.push({ repo: keys.repo, reason: e.message }); }
+  }
+  return preview({ ...prepared, preview: null });
+}
+
+// The sha256 of a path's blob at HEAD, or null when git does not track it there.
+async function committedDigest(dataRoot, repo, m) {
+  const [git] = await whichAll('git', { env: m.env, platform: m.platform });
+  if (!git) return null;
+  const r = await run({ executable: git, args: ['-C', dataRoot, 'cat-file', 'blob', 'HEAD:' + repo], env: m.env, timeoutMs: 30_000 });
+  return r.status === 'satisfied' ? r.stdout.sha256 : null;
+}
+
+// A secret written into the data root leaves the machine with the next push, so a save that would
+// write any secrets/ path asks GitHub for the visibility of the data root's origin remote and is
+// refused, with nothing written, unless that remote is private. A public or internal remote, a
+// remote GitHub cannot name and a checkout with no origin at all are each refused: the last would
+// publish its secrets wherever its first remote points. m.remoteOf stands in for GitHub in tests.
+async function secretsStayPrivate(prepared, dataRoot, m) {
+  if (!prepared.entries.some((e) => e.repo.startsWith('secrets/') && e.bytes !== null)) return prepared;
+  let remote;
+  try { remote = await (m.remoteOf ?? remoteOf)(dataRoot, m); }
+  catch (e) { remote = { repository: null, visibility: null, error: e.message }; }
+  if (remote.visibility === 'private') return prepared;
+  const why = !remote.repository ? 'the data root has no GitHub origin remote' + (remote.error ? ' (' + remote.error + ')' : '') : remote.visibility ? remote.repository + ' is ' + remote.visibility : 'GitHub did not report the visibility of ' + remote.repository;
+  prepared.refused.push({ repo: 'secrets/', reason: why + '; secrets are saved only into a private repository' });
+  return preview({ ...prepared, preview: null });
 }

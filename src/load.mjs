@@ -62,7 +62,7 @@ function wanted({ dataRoot, profile, home, platform, includeSecrets }) {
 
 // toolPlan is what planTools (src/lifecycle.mjs) found the profile's tools need; without it a
 // tool the inventory does not find becomes a plain install action for its adapter.
-export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, toolPlan = null, support, profileRevision = null, overrides = [] }) {
+export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, toolPlan = null, support, profileRevision = null, overrides = [], signing = null }) {
   const os = { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform];
   const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
   const files = new Map();
@@ -96,6 +96,14 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     observed[key] = { digest: fresh ? null : have };
     files.set(key, { target, bytes: w.bytes });
     desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], soft: softAfterTools, permissions: ['write-home'] });
+  }
+  // Signing keys the profile names and gpg here does not list as secret keys are imported once
+  // every secrets/ file of this load is written, since their secret key files are among them.
+  // signing is what heldKeys (src/signing.mjs) found on this machine.
+  const sk = profile.signingKeys;
+  if (sk && includeSecrets && signing && existsSync(path.join(dataRoot, sk.repo))) {
+    const missing = sk.keys.filter((k) => !signing.held.includes(k));
+    if (missing.length) desired.push({ id: 'signing-keys', adapterId: 'signing-keys', operation: 'auth', inputs: { repo: sk.repo, keys: missing.join(',') }, writes: ['config:gpg/signing-keys'], soft: [...softAfterTools, ...desired.filter((d) => d.id.startsWith('secrets/')).map((d) => d.id)], permissions: ['write-home'] });
   }
   if (toolPlan) {
     for (const t of toolPlan) {

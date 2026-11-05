@@ -80,9 +80,12 @@ const NEVER = [
   [/(^|[\\/])(secring|pubring|trustdb)\.[a-z]+$|(^|[\\/])private-keys-v1\.d([\\/]|$)/i, 'the GnuPG key store'],
 ];
 // A credential file an agent keeps is saved only under secrets/, which the person includes and
-// confirms; anywhere else it is refused.
+// confirms; anywhere else it is refused. An entry under secrets/ that its profile marks keyMaterial
+// is the one way past the list above: the person named that key or record in their own manifest,
+// it still stays out without --include-secrets, and the save command refuses it unless the data
+// root's remote is private (src/commands/save.mjs).
 const CREDENTIAL = /(^|[\\/])(\.?credentials(\.json)?|auth\.json|\.git-credentials|\.netrc|_netrc)$/i;
-export const neverSaved = (live, repo = '') => NEVER.find(([re]) => re.test(live) || re.test(repo))?.[1] ?? (!repo.startsWith('secrets/') && CREDENTIAL.test(live) ? 'a credential file outside secrets/' : null);
+export const neverSaved = (live, repo = '', keyMaterial = false) => (keyMaterial && repo.startsWith('secrets/') ? null : NEVER.find(([re]) => re.test(live) || re.test(repo))?.[1]) ?? (!repo.startsWith('secrets/') && CREDENTIAL.test(live) ? 'a credential file outside secrets/' : null);
 
 function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, platform = process.platform, cliProxyApiHome, retries = 2, policy, records, io = nodeIo }) {
   const entries = [];
@@ -92,8 +95,8 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
   const authRequirements = [];
   const skipped = [];
   const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
-  const take = (repo, live, rewrite, omit = [], only = []) => {
-    const never = neverSaved(live, repo);
+  const take = (repo, live, rewrite, omit = [], only = [], keyMaterial = false) => {
+    const never = neverSaved(live, repo, keyMaterial);
     if (never) { refused.push({ repo, reason: never + ' is never saved' }); return; }
     const got = readStable(live, retries, io);
     if (!got) { conflicts.push({ repo, reason: 'kept changing while it was read' }); return; }
@@ -111,7 +114,7 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
       const text = bytes.toString('latin1');
       if (redactString(text) !== text) { refused.push({ repo, reason: 'carries a credential or planted canary' }); return; }
     }
-    entries.push({ repo, bytes, attempts: got.attempts, live, rewrite, omit, only, seen: got.seen });
+    entries.push({ repo, bytes, attempts: got.attempts, live, rewrite, omit, only, keyMaterial, seen: got.seen });
   };
   for (const f of profile.files ?? []) {
     if (f.windowsOnly && platform !== 'win32') { skipped.push({ repo: f.repo, reason: 'windows only' }); continue; }
@@ -122,14 +125,14 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
       failures.push({ repo: f.repo, reason: 'missing live source ' + f.live });
       continue;
     }
-    try { take(f.repo, live, Boolean(f.rewritePaths), f.omit, f.only); } catch (e) { failures.push({ repo: f.repo, reason: e.code ?? e.message }); }
+    try { take(f.repo, live, Boolean(f.rewritePaths), f.omit, f.only, Boolean(f.keyMaterial)); } catch (e) { failures.push({ repo: f.repo, reason: e.code ?? e.message }); }
   }
   for (const d of profile.dirs ?? []) {
     if (d.repo.startsWith('secrets/') && !includeSecrets) { authRequirements.push({ repo: d.repo, adapterId: d.repo.split('/')[1], kind: 'login' }); continue; }
     const live = expand(d.live);
     if (!existsSync(live)) { if (!d.optional) failures.push({ repo: d.repo, reason: 'missing live directory ' + d.live }); continue; }
     try {
-      for (const rel of listTree(live, d.include)) take(path.posix.join(d.repo, rel.split(path.sep).join('/')), path.join(live, rel), TEXT_EXTENSIONS.has(path.extname(rel).toLowerCase()));
+      for (const rel of listTree(live, d.include)) take(path.posix.join(d.repo, rel.split(path.sep).join('/')), path.join(live, rel), TEXT_EXTENSIONS.has(path.extname(rel).toLowerCase()), [], [], Boolean(d.keyMaterial));
     } catch (e) { failures.push({ repo: d.repo, reason: e.code ?? e.message }); }
   }
   // The snapshot is coherent only if every captured file still holds what was read once all of
@@ -140,7 +143,7 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
     if (!moved.length) break;
     for (const e of moved) entries.splice(entries.indexOf(e), 1);
     if (round >= retries) { for (const e of moved) conflicts.push({ repo: e.repo, reason: 'changed while the save was taken' }); break; }
-    for (const e of moved) { try { take(e.repo, e.live, e.rewrite, e.omit, e.only); } catch (err) { failures.push({ repo: e.repo, reason: err.code ?? err.message }); } }
+    for (const e of moved) { try { take(e.repo, e.live, e.rewrite, e.omit, e.only, e.keyMaterial); } catch (err) { failures.push({ repo: e.repo, reason: err.code ?? err.message }); } }
   }
   return { entries, conflicts, refused, failures, authRequirements, skipped, lists, dataRoot, home, records, policy };
 }
@@ -160,11 +163,14 @@ function currentManifest(dataRoot) {
 }
 
 // The diff against the data root and its digest; the digest is what a person approves.
+// A held entry is a record the person keeps in the data root itself (an identity or login
+// register), so it is compared with its committed copy: committed holds that blob's sha256, or
+// null when git has never tracked it.
 export function preview(prepared) {
   const changes = [];
   for (const e of prepared.entries) {
     const target = targetIn(prepared.dataRoot, e.repo);
-    const before = existsSync(target) ? sha256(readFileSync(target)) : null;
+    const before = e.held ? e.committed : existsSync(target) ? sha256(readFileSync(target)) : null;
     const after = e.bytes === null ? null : sha256(e.bytes);
     if (before !== after) changes.push({ path: e.repo, before, after });
   }
@@ -189,6 +195,7 @@ export function commitSave(prepared, { approval }) {
   if (now.preview.digest !== prepared.preview.digest) throw new SaveError('stale-preview', 'the data root changed since the preview; prepare again');
   const written = [];
   for (const e of prepared.entries) {
+    if (e.held) { if (sha256(e.bytes) !== e.committed) written.push(e.repo); continue; }
     const target = targetIn(prepared.dataRoot, e.repo);
     const want = e.bytes === null ? null : sha256(e.bytes);
     const have = existsSync(target) ? sha256(readFileSync(target)) : null;

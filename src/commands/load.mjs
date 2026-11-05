@@ -4,6 +4,7 @@ import { applyLoad, LoadError, planLoad } from '../load.mjs';
 import { builtinRegistry, inspect, loadSupport } from '../inventory.mjs';
 import { executorAdapter, planTools } from '../lifecycle.mjs';
 import { EXIT } from '../schema.mjs';
+import { heldKeys, signingAdapter } from '../signing.mjs';
 import { cliProxyApiHome, jobs, profileRoot } from './context.mjs';
 
 export async function load(values, m) {
@@ -14,7 +15,9 @@ export async function load(values, m) {
   const ctx = { env: m.env, platform: m.platform, arch: m.arch, home: m.home, installRoot: m.installRoot };
   const inventory = select.length ? await inspect({ registry, select, ctx }) : null;
   const toolPlan = (profile.tools ?? []).length ? await planTools({ registry, profile, inventory, ctx }) : [];
-  const planned = planLoad({ dataRoot, profile, home: m.home, platform: m.platform, arch: m.arch, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform), includeSecrets: Boolean(values['include-secrets']), inventory, toolPlan, support: loadSupport() });
+  const includeSecrets = Boolean(values['include-secrets']);
+  const signing = profile.signingKeys && includeSecrets ? await heldKeys({ keys: profile.signingKeys.keys, env: m.env, platform: m.platform }) : null;
+  const planned = planLoad({ dataRoot, profile, home: m.home, platform: m.platform, arch: m.arch, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform), includeSecrets, inventory, toolPlan, support: loadSupport(), signing });
   const actions = planned.plan.actions.map((a) => ({ actionId: a.action.actionId, adapterId: a.action.adapterId, operation: a.action.operation, target: a.action.inputs.repo ?? a.action.adapterId + (a.action.inputs.version ? ' ' + a.action.inputs.version : ''), requires: a.requires, ...(a.blocked ? { blocked: a.blocked } : {}) }));
   const report = { plan: { digest: planned.digest, actions } };
   if (!actions.length) return { status: 'satisfied', exitCode: EXIT.ok, ...report, lines: ['nothing to load; this machine already matches the profile'] };
@@ -25,6 +28,7 @@ export async function load(values, m) {
   if (values.approve !== planned.digest) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: ['approval does not name this plan; the current plan is ' + planned.digest] };
   try {
     const adapters = Object.fromEntries(registry.ids().filter((id) => registry.get(id).lifecycle).map((id) => [id, executorAdapter(registry.get(id), ctx)]));
+    if (signing) adapters['signing-keys'] = signingAdapter({ dataRoot, gpg: signing.gpg, env: m.env, platform: m.platform });
     const run = await applyLoad({ planned, approval: values.approve, stateRoot: m.stateRoot, journal: m.journal(), jobs: parallel, adapters, signal: m.signal });
     const results = run.results.map((r) => ({ actionId: r.actionId, operation: r.operation, status: r.status, summary: r.evidence[0]?.summary, ...(r.evidence.length > 1 ? { steps: r.evidence.slice(1).map((e) => e.summary) } : {}) }));
     return { status: run.exitCode === 0 ? 'changed' : 'failed', exitCode: run.exitCode, ...report, runId: run.runId, results, lines: results.map((r) => r.status + ' ' + r.summary) };
