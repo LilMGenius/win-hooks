@@ -21,8 +21,9 @@ test('publishing a save stages only the paths it wrote and the manifest', async 
   for (const [k, v] of [['commit.gpgsign', 'false'], ['user.name', 't'], ['user.email', 't@example.invalid']]) git(dir, 'config', k, v);
   git(dir, 'remote', 'add', 'origin', remote);
   writeFileSync(path.join(dir, 'manifest.json'), '{}\n');
+  writeFileSync(path.join(dir, '.gitignore'), '*.local*\n');
   writeFileSync(path.join(dir, 'settings.json'), '{}\n');
-  writeFileSync(path.join(dir, 'identity.local.json'), 'private\n');
+  writeFileSync(path.join(dir, 'notes.txt'), 'private\n');
   await publishSnapshot(dir, machine({}, process.env), ['settings.json']);
-  assert.deepEqual(git(dir, 'ls-files').trim().split('\n'), ['manifest.json', 'settings.json']);
+  assert.deepEqual(git(dir, 'ls-files').trim().split('\n'), ['.gitignore', 'manifest.json', 'settings.json']);
 });

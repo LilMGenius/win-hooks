@@ -65,6 +65,7 @@ test('save --create makes the private snapshot repository under snapshotDefaults
   assert.equal(done.exitCode, 0, done.lines?.join('\n'));
   const files = execFileSync('git', ['--git-dir', w.remote, 'ls-tree', '-r', '--name-only', 'main'], { encoding: 'utf8' }).trim().split('\n');
   assert.ok(files.includes('configs/codex/config.toml') && files.includes('manifest.json'), files.join(' '));
+  assert.equal(execFileSync('git', ['--git-dir', w.remote, 'show', 'main:.gitignore'], { encoding: 'utf8' }), '*.local*\n', 'a new snapshot ignores local-only records');
   assert.ok(!files.some((f) => f.startsWith('secrets/')), 'no secret reached S');
   const saved = execFileSync('git', ['--git-dir', w.remote, 'show', 'main:configs/codex/config.toml'], { encoding: 'utf8' });
   assert.ok(!saved.includes(w.home.replaceAll('\\', '/')), 'the home path is tokenized');

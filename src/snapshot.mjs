@@ -3,7 +3,7 @@
 // repoName (repoNameFallback when GitHub refuses the name) with the configured visibility, under the
 // signed-in gh account. A new S selects every tool this machine runs that owns settings files, and
 // records nothing the person has not approved: the profile is written, then save previews it.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchCommand, whichAll } from './adapters.mjs';
 import { builtinRegistry, inspect } from './inventory.mjs';
@@ -15,6 +15,8 @@ import { writeProfile } from './commands/init.mjs';
 export class SnapshotError extends Error {
   constructor(code, message) { super(message); this.code = code; this.exitCode = 5; }
 }
+
+const IGNORE = '*.local*\n';
 
 export function snapshotDefaults(home, root = APPLICATION_ROOT) {
   const d = JSON.parse(readFileSync(path.join(root, 'manifest.json'), 'utf8')).snapshotDefaults;
@@ -53,6 +55,9 @@ export async function ensureSnapshot(m, { create = false } = {}) {
   // pinned as tools, so a load never plans an install no adapter can run.
   writeProfile({ dataRoot: d.localPath, select, inventory, env: m.env, home: m.home, installable: (id) => Boolean(registry.get(id)?.lifecycle) });
   for (const args of [['init', '-q', '-b', 'main'], ['config', 'core.autocrlf', 'false']]) { const r = await call(git, args, m, d.localPath); if (!r.ok) throw new SnapshotError('git-failed', 'git ' + args[0] + ' failed: ' + r.err); }
+  // A person keeps local-only records beside the profile (identity.local.json); the same pattern
+  // every one of their repositories ignores keeps them out of git.
+  writeFileSync(path.join(d.localPath, '.gitignore'), IGNORE);
   const visibility = d.visibility === 'public' ? '--public' : '--private';
   let name = null;
   for (const candidate of [d.repoName, d.repoNameFallback].filter(Boolean)) {
@@ -84,12 +89,13 @@ export async function remoteOf(dir, m) {
   return { repository: name, visibility: v.ok ? v.out.toLowerCase() : null };
 }
 
-// After an approved save: commit what was written and push it to S. Only the written paths and
-// the profile manifest (which --create writes before the first save) are staged, so a file the
-// person keeps in the checkout untracked (a local-only record) never rides along with a save.
+// After an approved save: commit what was written and push it to S. Only the written paths, the
+// profile manifest and the ignore file (both written by --create before the first save) are
+// staged, so a file the person keeps in the checkout untracked never rides along with a save.
 export async function publishSnapshot(dir, m, written) {
   const git = await tool('git', m);
-  const steps = [['add', '-A', '--', ...new Set(['manifest.json', ...written])], ['commit', '-q', '-m', 'chore(snapshot): save this machine', '-m', '- ' + written.length + ' path(s) saved by agenv save after preview approval'], ['push', '-q', '-u', 'origin', 'main']];
+  const own = ['manifest.json', ...(existsSync(path.join(dir, '.gitignore')) ? ['.gitignore'] : [])];
+  const steps = [['add', '-A', '--', ...new Set([...own, ...written])], ['commit', '-q', '-m', 'chore(snapshot): save this machine', '-m', '- ' + written.length + ' path(s) saved by agenv save after preview approval'], ['push', '-q', '-u', 'origin', 'main']];
   for (const args of steps) {
     const r = await call(git, args, m, dir);
     if (!r.ok && !(args[0] === 'commit' && /nothing to commit/.test(r.out + r.err))) throw new SnapshotError('git-failed', 'git ' + args[0] + ' failed: ' + (r.err || r.out).slice(-300));
