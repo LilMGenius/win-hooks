@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { save } from '../src/commands/save.mjs';
 import { machine } from '../src/commands/context.mjs';
 import { prepareSave } from '../src/save.mjs';
-import { planLoad } from '../src/load.mjs';
+import { applyLoad, planLoad } from '../src/load.mjs';
+import { openJournal } from '../src/journal.mjs';
+import { heldKeys, signingAdapter } from '../src/signing.mjs';
 import { validate } from '../src/schema.mjs';
 import { profileEntries } from '../src/profiles/files.mjs';
 
@@ -126,3 +128,49 @@ test('a load with secrets imports a signing key gpg lacks after its key files ar
   assert.equal(plan(null, false).length, 0, 'without secrets nothing of the key is loaded');
 });
 
+
+test('signing import waits for Git installed in the same load', (t) => {
+  const fpr = '0123456789ABCDEF0123456789ABCDEF01234567';
+  const profile = { ...keyProfile(true), git: { gpgProgram: { windows: 'C:/Program Files/Git/usr/bin/gpg.exe' } }, signingKeys: { repo: 'secrets/gpg', keys: [fpr] } };
+  const { home, dataRoot } = setup(t, profile);
+  mkdirSync(path.join(dataRoot, 'secrets/gpg'), { recursive: true });
+  const toolPlan = [{ id: 'git', operation: 'install', version: '1.0.0', after: [], state: null }];
+  const actions = planLoad({ dataRoot, profile, home, platform: 'win32', includeSecrets: true, toolPlan, signing: { gpg: null, held: [] } }).plan.actions;
+  const install = actions.find((a) => a.action.adapterId === 'git');
+  const imp = actions.find((a) => a.action.adapterId === 'signing-keys');
+  assert.equal(imp.blocked, undefined);
+  assert.ok(imp.runsAfter.includes(install.action.actionId));
+});
+
+test('a Git install makes gpg available to the same load and the imported secret is listed', async (t) => {
+  const fpr = '0123456789ABCDEF0123456789ABCDEF01234567';
+  const { home, dataRoot } = setup(t, keyProfile(true));
+  const bin = path.join(home, 'bin');
+  mkdirSync(bin);
+  const target = path.join(bin, process.platform === 'win32' ? 'gpg.exe' : 'gpg');
+  const log = path.join(home, 'calls');
+  const source = path.join(home, 'fake.cs');
+  const built = path.join(home, 'fake.exe');
+  if (process.platform === 'win32') {
+    writeFileSync(source, 'using System; using System.IO; class P { static void Main(string[] a) { File.AppendAllText(Environment.GetEnvironmentVariable("FAKE_LOG"), String.Join(" ",a)+"\\n"); if (Array.IndexOf(a,"--list-secret-keys")>=0 && File.Exists(Environment.GetEnvironmentVariable("FAKE_IMPORTED"))) Console.WriteLine("fpr:::::::::' + fpr + ':"); if (Array.IndexOf(a,"--import")>=0) File.WriteAllText(Environment.GetEnvironmentVariable("FAKE_IMPORTED"),"yes"); } }');
+    execFileSync(path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'), ['/nologo', '/out:' + built, source]);
+  } else {
+    writeFileSync(built, '#!/bin/sh\necho "$*" >> "$FAKE_LOG"\ncase " $* " in *" --import "*) touch "$FAKE_IMPORTED";; *" --list-secret-keys "*) test ! -f "$FAKE_IMPORTED" || echo fpr:::::::::' + fpr + ':;; esac\n', { mode: 0o755 });
+  }
+  const profile = { ...keyProfile(true), git: { gpgProgram: { windows: target } }, signingKeys: { repo: 'secrets/gpg', keys: [fpr] } };
+  mkdirSync(path.join(dataRoot, 'secrets/gpg/private-keys-v1.d'), { recursive: true });
+  writeFileSync(path.join(dataRoot, 'secrets/gpg/private-keys-v1.d/ABCD.key'), 'key');
+  writeFileSync(path.join(dataRoot, 'secrets/gpg/public-keys.asc'), 'public');
+  writeFileSync(path.join(dataRoot, 'secrets/gpg/ownertrust.txt'), 'trust');
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH')), PATH: bin, FAKE_LOG: log, FAKE_IMPORTED: path.join(home, 'imported') };
+  const signing = await heldKeys({ keys: [fpr], env, platform: process.platform });
+  assert.equal(signing.gpg, null);
+  const tool = process.platform === 'win32' ? 'git' : 'gpg';
+  const planned = planLoad({ dataRoot, profile, home, platform: process.platform, includeSecrets: true, toolPlan: [{ id: tool, operation: 'install', version: '1.0.0', after: [], state: null }], signing });
+  const stateRoot = path.join(home, 'state');
+  const gitAdapter = { async observe(keys) { return Object.fromEntries(keys.map((k) => [k, null])); }, async apply(action) { copyFileSync(built, target); return { status: 'changed', summary: 'installed fake Git', changedResources: action.resourceKeys, rollbackCapability: 'none' }; } };
+  const result = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home }), adapters: { [tool]: gitAdapter, 'signing-keys': signingAdapter({ dataRoot, gpg: signing.gpg, configuredGpg: target, env, platform: process.platform }) } });
+  assert.equal(result.exitCode, 0, JSON.stringify(result.results));
+  assert.deepEqual((await heldKeys({ keys: [fpr], env, platform: process.platform, gpg: target })).held, [fpr]);
+  assert.match(readFileSync(log, 'utf8'), /--list-secret-keys/);
+});

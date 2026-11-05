@@ -7,6 +7,7 @@
 // missing its subkey and exits 0, so it is never used. load imports the public keys and owner trust
 // once the key files are in place and then requires gpg to list every named secret key.
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { whichAll } from './adapters.mjs';
 import { run } from './runtime.mjs';
 
@@ -60,10 +61,11 @@ export async function exportSigning({ profile, env, platform }) {
 
 // The executor adapter that imports the public keys and owner trust from the data root and then
 // requires gpg to list every key the action names as a secret key.
-export function signingAdapter({ dataRoot, gpg, env, platform }) {
+export function signingAdapter({ dataRoot, gpg, configuredGpg, env, platform }) {
   return {
     async observe(keys) { return Object.fromEntries(keys.map((k) => [k, null])); },
     async apply(action) {
+      gpg ??= await gpgProgram({ env, platform }) ?? (configuredGpg && existsSync(configuredGpg) ? configuredGpg : null);
       if (!gpg) throw new Error('gpg is not on PATH and git names no gpg.program, so the signing keys cannot be imported');
       const dir = path.join(dataRoot, action.inputs.repo);
       const imported = await gpgRun(gpg, ['--import', path.join(dir, PUBLIC)], env);

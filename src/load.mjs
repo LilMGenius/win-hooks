@@ -106,8 +106,8 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   const sk = profile.signingKeys;
   if (sk && includeSecrets && signing && existsSync(path.join(dataRoot, sk.repo))) {
     const missing = sk.keys.filter((k) => !signing.held.includes(k));
-    // With no gpg here the import is planned blocked, so the person sees why before approving.
-    const block = signing.gpg ? {} : { block: { status: 'unsupported', code: 'missing-manager', reason: 'gpg is not on PATH and git names no gpg.program, so the signing keys cannot be imported; install Git for Windows or GnuPG and load again' } };
+    const gpgMayInstall = installing.has('gpg') || (platform === 'win32' && installing.has('git') && profile.git?.gpgProgram?.windows);
+    const block = signing.gpg || gpgMayInstall ? {} : { block: { status: 'unsupported', code: 'missing-manager', reason: 'gpg is not on PATH and git names no gpg.program, so the signing keys cannot be imported; install Git for Windows or GnuPG and load again' } };
     if (missing.length) desired.push({ id: 'signing-keys', adapterId: 'signing-keys', operation: 'auth', inputs: { repo: sk.repo, keys: missing.join(',') }, writes: ['config:gpg/signing-keys'], soft: [...softAfterTools, ...desired.filter((d) => d.id.startsWith('secrets/')).map((d) => d.id)], permissions: ['write-home'], ...block });
   }
   if (toolPlan) {
