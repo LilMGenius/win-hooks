@@ -154,8 +154,8 @@ export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 
 
 // One JSON line per action start and end, and one per minute an action keeps running, in a file per
 // Seoul day under <state root>/logs, so a load that stops or stalls names the step it was on and how
-// long each step took. It carries ids, adapters, operations, statuses and durations only, never file
-// contents or settings values.
+// long each step took. It carries ids, adapters, operations, statuses, durations and the cause of an
+// action that did not complete, never file contents or settings values.
 function runLog(stateRoot, runId) {
   const dir = path.join(stateRoot, 'logs');
   return (e) => {

@@ -142,6 +142,21 @@ test('drift after the plan is a conflict and the drifted file is kept', async (t
   assert.equal(r.exitCode, 4);
 });
 
+// Measured 2026-11-06 on the clean Windows guest: the load log named a hundred failed list actions
+// with no cause, so the step that went wrong could only be read once the whole load had ended.
+test('the load log carries the cause of every action that did not complete', async (t) => {
+  const w = world(t);
+  const planned = plan(w);
+  writeFileSync(path.join(w.home, '.tool/settings.json'), 'edited after planning');
+  const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
+  const dir = path.join(w.stateRoot, 'logs');
+  const ends = readFileSync(path.join(dir, readdirSync(dir)[0]), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.type === 'end');
+  const conflict = ends.find((l) => l.status === 'conflict');
+  assert.match(conflict?.reason ?? '', /changed after the plan was made/);
+  assert.equal(conflict.reason, r.results.find((x) => x.status === 'conflict').evidence[0].summary);
+  assert.ok(ends.filter((l) => l.status === 'changed').every((l) => !('reason' in l)), 'a completed action carries no reason');
+});
+
 test('approval must name the plan, and a missing tool needs its adapter', async (t) => {
   const w = world(t);
   const planned = plan(w, { inventory: { tools: [{ id: 'faketool', installed: false }] } });

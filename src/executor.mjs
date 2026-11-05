@@ -60,7 +60,9 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
     results.set(e.id, r);
     running.delete(e.id);
     const at = Date.now();
-    onEvent({ type: 'end', actionId: e.id, adapterId: e.action.adapterId, operation: e.action.operation, status: r.status, durationMs: startedAt.has(e.id) ? at - startedAt.get(e.id) : 0, at });
+    // An action that did not complete names its cause, the summary its result carries.
+    const done = r.status === 'changed' || r.status === 'satisfied';
+    onEvent({ type: 'end', actionId: e.id, adapterId: e.action.adapterId, operation: e.action.operation, status: r.status, ...(done ? {} : { reason: r.evidence[0]?.summary ?? null }), durationMs: startedAt.has(e.id) ? at - startedAt.get(e.id) : 0, at });
     schedule();
   };
 
