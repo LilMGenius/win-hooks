@@ -8,7 +8,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "No clean-guest receipt yet",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -17,7 +17,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "No clean-guest receipt yet",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -26,7 +26,7 @@
       "operation": "configure",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -35,7 +35,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "No clean-guest receipt yet",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -44,7 +44,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -53,7 +53,7 @@
       "operation": "auth",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -62,7 +62,7 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -71,7 +71,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -80,7 +80,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "No clean-guest receipt yet",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -89,7 +89,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "No clean-guest receipt yet",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -98,7 +98,7 @@
       "operation": "configure",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -107,7 +107,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "No clean-guest receipt yet",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -116,7 +116,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -125,7 +125,7 @@
       "operation": "auth",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -134,7 +134,7 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -143,7 +143,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -152,7 +152,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "No clean-guest receipt yet",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -161,7 +161,7 @@
       "operation": "install",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -170,7 +170,7 @@
       "operation": "configure",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -179,7 +179,7 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -188,7 +188,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -197,7 +197,7 @@
       "operation": "auth",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -206,7 +206,7 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     },
     {
       "adapter": "rhwp",
@@ -215,7 +215,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "No adapter route for this operation",
-      "revision": "working-tree"
+      "revision": "a002f072fc1e"
     }
   ]
 }
