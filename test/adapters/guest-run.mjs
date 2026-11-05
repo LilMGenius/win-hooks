@@ -25,12 +25,14 @@ export function lockGuest(name, caseName) {
 }
 
 // Waits while another run (D's load, E's lab work) holds the guest, then takes it by exclusive create.
-export async function lockGuestWait(name, caseName, { timeoutMs = 3_600_000 } = {}) {
+// The repokit CI runner frees the lock between jobs and takes it back within seconds while jobs are
+// queued, so a slow retry never wins the gap; one every two seconds does.
+export async function lockGuestWait(name, caseName, { timeoutMs = 3_600_000, retryMs = 2_000 } = {}) {
   const end = Date.now() + timeoutMs
   for (;;) {
     const lock = lockGuest(name, caseName)
     if (lock.held || Date.now() > end) return lock
-    await new Promise((r) => setTimeout(r, 15_000))
+    await new Promise((r) => setTimeout(r, retryMs))
   }
 }
 

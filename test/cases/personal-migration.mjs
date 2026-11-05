@@ -6,7 +6,13 @@
 // and the case must exit nonzero) and checks a save without secret confirmation left secrets out.
 // Live loads S on a clean Windows guest with the release candidate binary and requires the
 // approved load to finish and a second load to have nothing to do.
+// The guest is held through the lab lock for the whole run: the repokit CI runner restores the same
+// guest to base before and after every job it takes from that lock (measured 2026-11-05: a 2-hour run
+// whose guest Hyper-V saved and restored every 5 to 25 minutes ended on a Broken PowerShell Direct
+// session). Each lab call opens a fresh session, so a poll that fails is retried, never read as progress,
+// and a marker written after the restore tells a guest reset under the case apart from a stalled load.
 import { execFileSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
 import { mkdirSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -70,10 +76,17 @@ export async function failure(ctx) {
 export async function live(ctx, target) {
   if (target.variant === "failure") return ctx.inconclusive("the failure variant runs at tier F")
   const { pickGuest, restoreGuest, guestRun, lab } = await import("../helpers/lab.mjs")
+  const { lockGuestWait } = await import("../adapters/guest-run.mjs")
   const guest = pickGuest(target.guest)
   if (!guest || guest.os !== "windows") return ctx.inconclusive("no registered Windows guest named " + target.guest)
   const rc = process.env.AGENV_RC_DIR
   if (!rc) return ctx.inconclusive("AGENV_RC_DIR names no release candidate")
+  const lock = await lockGuestWait(guest.name, name)
+  if (!lock.held) return ctx.inconclusive("another lab user held " + lock.file + " for the whole wait")
+  try { await liveHeld(ctx, guest, rc, { restoreGuest, guestRun, lab }) } finally { lock.release() }
+}
+
+async function liveHeld(ctx, guest, rc, { restoreGuest, guestRun, lab }) {
   const stage = ctx.tmp("stage")
   const sTree = path.join(stage, "snapshot")
   mkdirSync(sTree, { recursive: true })
@@ -94,7 +107,8 @@ export async function live(ctx, target) {
   writeFileSync(path.join(stage, "run.ps1"), runner)
   await lab(ctx, ["push", "--name", guest.name, "--src", path.join(stage, "run.ps1"), "--dest", base + "\\run.ps1"])
   const ps = (t) => [PS, "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(t, "utf16le").toString("base64")]
-  await guestRun(ctx, guest, ps("New-Item -ItemType Directory -Force " + base + "\\out | Out-Null; 'ok'"))
+  const marker = base + "\\out\\run-" + randomUUID() + ".marker"
+  await guestRun(ctx, guest, ps("New-Item -ItemType Directory -Force " + base + "\\out | Out-Null; Set-Content -LiteralPath '" + marker + "' -Value ok; 'ok'"))
   // The Hyper-V Default Switch's DNS proxy can stop answering after the host changes networks while
   // NAT keeps working (measured 2026-11-04: names failed, 1.1.1.1:443 connected). The disposable
   // guest then resolves through public resolvers, and the receipt says so.
@@ -111,14 +125,25 @@ export async function live(ctx, target) {
     const deadline = Date.now() + 110 * 60_000
     const logGlob = base + "\\state\\logs\\load-*.jsonl"
     const journal = base + "\\state\\journal\\operations.jsonl"
-    let seen = -1
+    let seen = null
     let grewAt = Date.now()
+    let lostSince = null
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 15_000))
-      const polled = await guestRun(ctx, guest, ps("if (Test-Path -LiteralPath '" + out + ".exit') { 'EXIT=' + (Get-Content -Raw -LiteralPath '" + out + ".exit').Trim(); Get-Content -Raw -LiteralPath '" + out + ".json' } else { $n = @(Get-Content -LiteralPath '" + journal + "' -ErrorAction SilentlyContinue).Count + @(Get-Content -Path '" + logGlob + "' -ErrorAction SilentlyContinue).Count; 'PENDING=' + $n }"))
-      const m = (polled?.stdout ?? "").match(/EXIT=(\d+)/)
+      const polled = await guestRun(ctx, guest, ps("if (-not (Test-Path -LiteralPath '" + marker + "')) { 'RESET' } elseif (Test-Path -LiteralPath '" + out + ".exit') { 'EXIT=' + (Get-Content -Raw -LiteralPath '" + out + ".exit').Trim(); Get-Content -Raw -LiteralPath '" + out + ".json' } else { $n = @(Get-Content -LiteralPath '" + journal + "' -ErrorAction SilentlyContinue).Count + @(Get-Content -Path '" + logGlob + "' -ErrorAction SilentlyContinue).Count; 'PENDING=' + $n }"))
+      const said = polled?.exit === 0 ? String(polled.stdout ?? "") : ""
+      // A poll that did not answer (a dropped or Broken session) is neither progress nor a stall;
+      // the next lab call opens a new session, and ten minutes without any answer ends the step.
+      if (!/^(RESET|EXIT=|PENDING=)/m.test(said)) {
+        lostSince ??= Date.now()
+        if (Date.now() - lostSince < 10 * 60_000) continue
+        return { exit: null, json: null, stalled: { sessionLostMs: Date.now() - lostSince, lastError: String(polled?.stderr ?? polled?.error ?? "no answer").slice(-300) } }
+      }
+      lostSince = null
+      if (/^RESET/m.test(said)) return { exit: null, json: null, stalled: { reset: "the guest lost the run marker, so something restored it under the case" } }
+      const m = said.match(/EXIT=(\d+)/)
       if (!m) {
-        const n = Number((polled?.stdout ?? "").match(/PENDING=(\d+)/)?.[1] ?? -1)
+        const n = Number(said.match(/PENDING=(\d+)/)[1])
         if (n !== seen) { seen = n; grewAt = Date.now(); continue }
         if (Date.now() - grewAt < STALL_MS) continue
         const stalled = await guestRun(ctx, guest, ps("$l = @(Get-Content -Path '" + logGlob + "' -ErrorAction SilentlyContinue | ForEach-Object { $_ | ConvertFrom-Json }); $ended = @($l | Where-Object type -eq 'end' | ForEach-Object actionId); $l | Where-Object { $_.type -eq 'start' -and $ended -notcontains $_.actionId } | ForEach-Object { 'OPEN ' + $_.adapterId + ' ' + $_.operation + ' since ' + $_.at }; Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt (Get-Date).AddHours(-3) -and $_.Name -notmatch '^(svchost|WmiPrvSE|conhost)\\.exe$' } | ForEach-Object { 'PROC ' + $_.ProcessId + ' ' + $_.ParentProcessId + ' ' + $_.Name }; Stop-ScheduledTask -TaskName '" + task + "' -ErrorAction SilentlyContinue; Get-Process agenv -ErrorAction SilentlyContinue | Stop-Process -Force; 'stopped'"))
