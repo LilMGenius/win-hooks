@@ -1,0 +1,157 @@
+// The lists whose owner program installs through its own command line (uv, rustup, Chocolatey,
+// dotnet global tools, gh extensions and the account's remote Codex plugins), against a throwaway
+// home and fake programs: load plans only what each program does not report, runs that program's
+// own install command, and a second plan is empty; save proposes each list as the program reports
+// it. test/lists.test.mjs drives npm, Claude plugins, skills, git and VS Code the same way; together
+// they are the evidence behind the support rows that say a list is reinstalled on load.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { listAdapter, planLists, readLists } from '../src/lists.mjs';
+import { applyLoad, planLoad } from '../src/load.mjs';
+import { openJournal } from '../src/journal.mjs';
+import { loadSupport } from '../src/inventory.mjs';
+import { preview } from '../src/save.mjs';
+import { fakeCommand } from './fixtures/fake-manager.mjs';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Each fake prints its list in the shape the real program does and records an install in one state file.
+const FAKE = String.raw`
+const fs = require('fs'); const path = require('path');
+const name = path.basename(process.argv[1]).replace(/\.cjs$/, '');
+const args = process.argv.slice(2);
+const st = JSON.parse(fs.readFileSync(process.env.FAKE_STATE, 'utf8'));
+st.calls.push([name, ...args].join(' '));
+const have = st.have[name];
+const out = (s) => process.stdout.write(s);
+const cmd = args.join(' ');
+if (name === 'uv' && cmd === 'tool list') out(have.map((x) => x + ' v1.0.0\n- ' + x).join('\n') + '\n');
+else if (name === 'uv' && args[1] === 'install') have.push(args[2]);
+else if (name === 'rustup' && cmd === 'toolchain list') out(have.map((x, i) => x + (i === 0 ? ' (default)' : '')).join('\n') + '\n');
+else if (name === 'rustup' && args[1] === 'install') have.push(args[2]);
+else if (name === 'choco' && args[0] === 'list') out(['chocolatey|2.4.0', ...have.map((x) => x + '|1.0.0')].join('\n') + '\n');
+else if (name === 'choco' && args[0] === 'install') have.push(args[2]);
+else if (name === 'dotnet' && cmd === 'tool list -g') out('Package Id      Version      Commands\n-------------------------------------\n' + have.map((x) => x + '      1.0.0      ' + x).join('\n') + '\n');
+else if (name === 'dotnet' && args[1] === 'install') have.push(args[3]);
+else if (name === 'gh' && cmd === 'extension list') out(have.map((x) => 'gh ' + x.split('/')[1] + '\t' + x + '\tv1.0.0').join('\n') + '\n');
+else if (name === 'gh' && args[1] === 'install') have.push(args[2]);
+else if (name === 'codex' && cmd === 'plugin list') out(have.map((x) => x + '  installed').join('\n') + '\n');
+else if (name === 'codex' && args[1] === 'add') have.push(args[2]);
+else if (name === 'bun' && cmd === 'pm ls -g') out(process.env.FAKE_HOME + ' node_modules (' + have.length + ')\n' + have.map((x) => '├── ' + x + '@1.0.0').join('\n') + '\n');
+else if (name === 'bun' && args[0] === 'add') have.push(args[2]);
+else if (name === 'pnpm' && args[0] === 'ls') out(JSON.stringify([{ dependencies: Object.fromEntries(have.map((x) => [x, { version: '1.0.0' }])) }]));
+else if (name === 'pnpm' && args[0] === 'add') have.push(args[2]);
+else if (name === 'winget' && args[0] === 'export') fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({ Sources: [{ SourceDetails: { Name: 'winget' }, Packages: have.map((x) => ({ PackageIdentifier: x })) }] }));
+else if (name === 'winget' && args[0] === 'install') have.push(args[args.indexOf('--id') + 1]);
+else if (name === 'code' && args[0] === '--list-extensions') out(have.join('\n') + '\n');
+else if (name === 'code' && args[0] === '--install-extension') have.push(args[1]);
+fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st));
+`;
+const PROGRAMS = ['uv', 'rustup', 'choco', 'dotnet', 'bun', 'pnpm', 'winget', 'gh', 'codex', 'code'];
+
+function machine(t, have) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'agenv-package-lists-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, 'home');
+  const bin = path.join(root, 'bin');
+  mkdirSync(home, { recursive: true });
+  for (const n of PROGRAMS) fakeCommand(bin, n, FAKE);
+  const stateFile = path.join(root, 'state.json');
+  writeFileSync(stateFile, JSON.stringify({ calls: [], have: { ...Object.fromEntries(PROGRAMS.map((n) => [n, []])), ...have } }));
+  const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH'));
+  const env = { ...base, PATH: bin + path.delimiter + path.dirname(process.execPath), FAKE_STATE: stateFile, FAKE_HOME: home, PNPM_HOME: path.join(root, 'pnpm'), CODEX_HOME: path.join(home, '.codex'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') };
+  const ctx = { env, platform: process.platform, arch: process.arch, home, applicationRoot: ROOT, userEnv: new Map(), userPath: () => '' };
+  return { root, home, ctx, state: () => JSON.parse(readFileSync(stateFile, 'utf8')) };
+}
+
+const profile = {
+  packageLists: { uvTools: ['ruff', 'black'], rustupToolchains: ['stable', 'nightly'], chocoPackages: ['git'], dotnetTools: ['dotnet-ef'], bunGlobals: ['cowsay'], pnpmGlobals: ['serve'], wingetPackages: ['Example.Tool'] },
+  ghExtensions: ['example/gh-dash'],
+  vscodeExtensions: ['example.theme'],
+  codexPlugins: { remote: ['notes@openai-curated-remote'] },
+};
+
+async function loadOnce(m) {
+  const lists = await planLists({ profile, ctx: m.ctx });
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: lists.desired });
+  return { lists, planned };
+}
+
+test('load installs each missing package through its own program and a second load has nothing to do', async (t) => {
+  const m = machine(t, { uv: ['ruff'], rustup: ['stable'] });
+  const first = await loadOnce(m);
+  assert.deepEqual(first.planned.plan.actions.map((a) => a.action.inputs.list + ' ' + a.action.inputs.item).sort(), [
+    'codexPlugins.remote notes@openai-curated-remote', 'ghExtensions example/gh-dash', 'packageLists.bunGlobals cowsay', 'packageLists.chocoPackages git',
+    'packageLists.dotnetTools dotnet-ef', 'packageLists.pnpmGlobals serve', 'packageLists.rustupToolchains nightly', 'packageLists.uvTools black', 'packageLists.wingetPackages Example.Tool', 'vscodeExtensions example.theme',
+  ]);
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned: first.planned, approval: first.planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status), Array(10).fill('changed'), JSON.stringify(run.results.map((r) => r.evidence[0].summary)));
+  const reads = /^(uv tool list|rustup toolchain list|choco list|dotnet tool list|bun pm ls|pnpm ls|winget export|gh extension list|codex plugin list|code --list-extensions)/;
+  assert.deepEqual(m.state().calls.filter((c) => !reads.test(c)).sort(), ['bun add -g cowsay', 'choco install -y git', 'code --install-extension example.theme', 'codex plugin add notes@openai-curated-remote', 'dotnet tool install -g dotnet-ef', 'gh extension install example/gh-dash', 'pnpm add -g serve', 'rustup toolchain install nightly', 'uv tool install black', 'winget install --id Example.Tool --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity']);
+  const second = await loadOnce(m);
+  assert.deepEqual(second.planned.plan.actions, []);
+});
+
+test('save proposes each package list as its program reports it, remote plugins only from the curated marketplace', async (t) => {
+  const m = machine(t, { uv: ['ruff', 'black', 'httpie'], rustup: ['stable'], choco: ['git'], dotnet: ['dotnet-ef'], bun: ['cowsay'], pnpm: ['serve', 'vite'], winget: ['Example.Tool'], gh: ['example/gh-dash'], codex: ['notes@openai-curated-remote', 'local@my-market'], code: ['example.theme'] });
+  const toml = '[plugins."notes@openai-curated-remote"]\nenabled = true\n\n[plugins."local@my-market"]\nenabled = true\n';
+  const declared = { ...profile, codexPlugins: { enabled: [], remote: profile.codexPlugins.remote } };
+  writeFileSync(path.join(m.root, 'manifest.json'), JSON.stringify(declared, null, 2) + '\n');
+  const lists = await readLists({ profile: declared, ctx: m.ctx, file: (repo) => (repo === 'configs/codex/config.toml' ? toml : null) });
+  const changes = preview({ entries: [], conflicts: [], refused: [], failures: [], authRequirements: [], lists: lists.values, dataRoot: m.root }).preview.listChanges;
+  assert.deepEqual(changes.map((c) => [c.key, c.removed, c.added]).sort(), [
+    ['codexPlugins.enabled', [], ['local@my-market', 'notes@openai-curated-remote']],
+    ['packageLists.pnpmGlobals', [], ['vite']],
+    ['packageLists.rustupToolchains', ['nightly'], []],
+    ['packageLists.uvTools', [], ['httpie']],
+  ].sort());
+});
+
+// The user environment is a Windows list (a POSIX shell reads variables from its own startup files);
+// ctx.userEnv stands in for the user registry hive the real read and write go through.
+test('load sets a missing user environment variable once and a second load has nothing to do', { skip: process.platform !== 'win32' && 'the env list restores only on Windows' }, async (t) => {
+  const m = machine(t, {});
+  const p = { env: { AGENV_FIXTURE_HOME: '{HOME}/fixture' } };
+  const plan = async () => planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: (await planLists({ profile: p, ctx: m.ctx })).desired });
+  const first = await plan();
+  assert.deepEqual(first.plan.actions.map((a) => a.action.inputs.list + ' ' + a.action.inputs.item), ['env AGENV_FIXTURE_HOME']);
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned: first, approval: first.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status), ['changed']);
+  assert.equal(m.ctx.userEnv.get('AGENV_FIXTURE_HOME'), path.join(m.home, 'fixture').replaceAll('/', '\\'));
+  assert.deepEqual((await plan()).plan.actions, []);
+});
+
+// Connectors and Chrome extensions are read from the files their owners keep (the tool list Codex
+// caches for the signed-in account, the named Chrome profile's preferences), and a missing one is a
+// step for a person, since both need a sign-in or a store click that agenv never makes.
+function personLists(m) {
+  const cache = path.join(m.home, '.codex', 'cache', 'codex_apps_tools');
+  mkdirSync(cache, { recursive: true });
+  writeFileSync(path.join(cache, 'tools.json'), JSON.stringify({ tools: [{ connector_id: 'connector_gmail', connector_name: 'Gmail' }, { connector_id: 'connector_openai_web', connector_name: 'Web' }] }));
+  const userData = process.platform === 'win32' ? path.join(m.home, 'AppData', 'Local', 'Google', 'Chrome', 'User Data') : process.platform === 'darwin' ? path.join(m.home, 'Library', 'Application Support', 'Google', 'Chrome') : path.join(m.home, '.config', 'google-chrome');
+  mkdirSync(path.join(userData, 'Profile 1'), { recursive: true });
+  writeFileSync(path.join(userData, 'Local State'), JSON.stringify({ profile: { info_cache: { 'Profile 1': { name: 'Work' } } } }));
+  writeFileSync(path.join(userData, 'Profile 1', 'Preferences'), JSON.stringify({ extensions: { settings: { aaa: { manifest: { name: 'Reader' }, location: 1 }, bbb: { manifest: { name: 'Component' }, location: 5 } } } }));
+}
+
+test('connectors and Chrome extensions are saved from their owners\' files and a missing one is planned for a person', async (t) => {
+  const m = machine(t, {});
+  personLists(m);
+  const saved = { chatgptConnectors: { list: [] }, chromeExtensions: { profile: 'Work', list: [] } };
+  writeFileSync(path.join(m.root, 'manifest.json'), JSON.stringify(saved, null, 2) + '\n');
+  const lists = await readLists({ profile: saved, ctx: m.ctx, file: () => null });
+  const changes = preview({ entries: [], conflicts: [], refused: [], failures: [], authRequirements: [], lists: lists.values, dataRoot: m.root }).preview.listChanges;
+  assert.deepEqual(changes.map((c) => [c.key, c.added]), [['chatgptConnectors.list', ['Gmail']], ['chromeExtensions.list', ['aaa Reader']]]);
+  const wanted = { chatgptConnectors: { list: ['Gmail', 'Linear'] }, chromeExtensions: { profile: 'Work', list: ['aaa Reader', 'ccc Notes'] } };
+  const planned = await planLists({ profile: wanted, ctx: m.ctx });
+  assert.deepEqual(planned.desired.map((x) => [x.inputs.list, x.inputs.item, x.block?.code].join(' ')).sort(), ['chatgptConnectors.list Linear person-step', 'chromeExtensions.list ccc Notes person-step']);
+});
+
+
+
