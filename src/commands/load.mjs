@@ -39,11 +39,23 @@ export async function load(values, m) {
     const adapters = Object.fromEntries(registry.ids().filter((id) => registry.get(id).lifecycle).map((id) => [id, executorAdapter(registry.get(id), ctx)]));
     if (signing) adapters['signing-keys'] = signingAdapter({ dataRoot, gpg: signing.gpg, configuredGpg: m.platform === 'win32' ? profile.git?.gpgProgram?.windows : null, env: m.env, platform: m.platform });
     adapters.lists = listAdapter({ profile, ctx: listCtx });
-    const run = await applyLoad({ planned, approval: values.approve, stateRoot: m.stateRoot, journal: m.journal(), jobs: parallel, adapters, signal: m.signal });
+    const run = await applyLoad({ planned, approval: values.approve, stateRoot: m.stateRoot, journal: m.journal(), jobs: parallel, adapters, signal: m.signal, onProgress: m.progress ? progressLines(actions, m.progress) : undefined });
     const results = run.results.map((r) => ({ actionId: r.actionId, operation: r.operation, status: r.status, summary: r.evidence[0]?.summary, ...(r.evidence.length > 1 ? { steps: r.evidence.slice(1).map((e) => e.summary) } : {}) }));
     return { status: run.exitCode === 0 ? 'changed' : 'failed', exitCode: run.exitCode, ...report, runId: run.runId, results, lines: results.map((r) => r.status + ' ' + r.summary) };
   } catch (e) {
     if (e instanceof LoadError) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, next: next.argv, lines: [e.message + '; to apply the current plan run: ' + next.line] };
     throw e;
   }
+}
+
+// One line per action start and end, and one per minute it keeps running, numbered against the plan.
+function progressLines(actions, write) {
+  const target = new Map(actions.map((a) => [a.actionId, a.operation + ' ' + a.target]));
+  let ended = 0;
+  return (e) => {
+    const what = target.get(e.actionId) ?? e.adapterId + ' ' + e.operation;
+    if (e.type === 'start') write('[' + (ended + 1) + '/' + actions.length + '] ' + what);
+    else if (e.type === 'running') write('  still ' + what + ' after ' + Math.round(e.elapsedMs / 60_000) + ' min');
+    else if (e.type === 'end') { ended++; if (e.status !== 'changed' && e.status !== 'satisfied') write('  ' + e.status + ': ' + what); }
+  };
 }

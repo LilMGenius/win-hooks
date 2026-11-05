@@ -133,7 +133,9 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   return { ...compiled, files, unchecked };
 }
 
-export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 1, signal, adapters = {}, runId, actionTimeoutMs }) {
+// onProgress receives every executor event (start, running, end) as it happens, for a person
+// watching the command; the load log under the state root receives the same events.
+export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 1, signal, adapters = {}, runId, actionTimeoutMs, heartbeatMs, onProgress = () => {} }) {
   if (approval !== planned.digest) throw new LoadError('approval-mismatch', 'approval does not name this plan');
   const id = runId ?? 'load-' + planned.digest.slice(0, 12) + '-' + Date.now();
   const filesAdapter = {
@@ -145,13 +147,15 @@ export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 
       return { status: out.status, summary: 'wrote ' + action.inputs.repo, changedResources: out.status === 'changed' ? [key] : [], rollbackCapability: 'reversible' };
     },
   };
-  const run = await execute({ plan: planned.plan, adapters: { ...adapters, files: filesAdapter }, jobs, lockRoot: path.join(stateRoot, 'locks'), signal, consented: true, ...(actionTimeoutMs ? { actionTimeoutMs } : {}), onEvent: runLog(stateRoot, id) });
+  const log = runLog(stateRoot, id);
+  const run = await execute({ plan: planned.plan, adapters: { ...adapters, files: filesAdapter }, jobs, lockRoot: path.join(stateRoot, 'locks'), signal, consented: true, ...(actionTimeoutMs ? { actionTimeoutMs } : {}), ...(heartbeatMs ? { heartbeatMs } : {}), onEvent: (e) => { log(e); onProgress(e); } });
   return { ...run, runId: id };
 }
 
-// One JSON line per action start and end, in a file per Seoul day under <state root>/logs, so a load
-// that stops or stalls names the step it was on and how long each step took. It carries ids,
-// adapters, operations, statuses and durations only, never file contents or settings values.
+// One JSON line per action start and end, and one per minute an action keeps running, in a file per
+// Seoul day under <state root>/logs, so a load that stops or stalls names the step it was on and how
+// long each step took. It carries ids, adapters, operations, statuses and durations only, never file
+// contents or settings values.
 function runLog(stateRoot, runId) {
   const dir = path.join(stateRoot, 'logs');
   return (e) => {

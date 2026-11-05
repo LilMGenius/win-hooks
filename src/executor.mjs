@@ -10,6 +10,12 @@
 // with its adapter and operation named, its locks are released and the run goes on, so one step
 // that never returns cannot hold a load open (measured 2026-11-03: a load on the clean Windows
 // guest sat 75 minutes with no child, no socket and no journal growth after its 34th action).
+// An adapter whose step legitimately runs longer (a winget install of a multi-gigabyte editor)
+// names its own deadline for that action with deadlineMs(action).
+// While an action runs it reports a running event every heartbeatMs with its elapsed time, so a
+// long step (a winget install downloading a multi-gigabyte editor) reads as progress to whoever
+// watches the log; silence then means the process itself stopped (measured 2026-11-06: the clean
+// guest's stall detector stopped a load 12 minutes into Unity's install, which wrote no line).
 import PQueue from 'p-queue';
 import { digest } from './canonical.mjs';
 import { acquire } from './locks.mjs';
@@ -33,9 +39,10 @@ function result(action, status, summary, extra = {}) {
 
 // consented means the person approved this exact plan, permissions included, so its consent
 // actions run; without it they report needs-consent.
-export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxRetries = 2, consented = false, actionTimeoutMs = 30 * 60_000, onEvent = () => {} }) {
+export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxRetries = 2, consented = false, actionTimeoutMs = 30 * 60_000, heartbeatMs = 60_000, onEvent = () => {} }) {
   if (!Number.isInteger(jobs) || jobs < 1 || jobs > 16) throw new Error('jobs must be an integer from 1 to 16');
   if (!Number.isInteger(actionTimeoutMs) || actionTimeoutMs <= 0) throw new Error('actionTimeoutMs must be a positive integer');
+  if (!Number.isInteger(heartbeatMs) || heartbeatMs <= 0) throw new Error('heartbeatMs must be a positive integer');
   const entries = plan.actions.map((e) => ({ ...e, id: e.action.actionId }));
   const byId = new Map(entries.map((e) => [e.id, e]));
   const results = new Map();
@@ -60,12 +67,13 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
   // The apply raced against the action's deadline; the abort tells an adapter that honors its
   // signal to stop, and the rejection ends the wait for one that does not.
   const applyWithin = async (adapter, e) => {
+    const limit = adapter.deadlineMs?.(e.action) ?? actionTimeoutMs;
     const ac = new AbortController();
     let timer;
     const work = Promise.resolve().then(() => adapter.apply(e.action, { signal: signal ? AbortSignal.any([signal, ac.signal]) : ac.signal }));
     const deadline = new Promise((_, reject) => {
       // lingering carries the apply that is still running, so its locks stay held until it ends.
-      timer = setTimeout(() => { ac.abort(); reject(Object.assign(new Error(e.action.adapterId + ' ' + e.action.operation + ' did not finish within ' + span(actionTimeoutMs)), { code: 'deadline', lingering: work })); }, actionTimeoutMs);
+      timer = setTimeout(() => { ac.abort(); reject(Object.assign(new Error(e.action.adapterId + ' ' + e.action.operation + ' did not finish within ' + span(limit)), { code: 'deadline', lingering: work })); }, limit);
     });
     try { return await Promise.race([work, deadline]); }
     finally { clearTimeout(timer); }
@@ -75,6 +83,7 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
     const adapter = adapters[e.action.adapterId];
     let release = null;
     let lingering = null;
+    let beat = null;
     try {
       if (!adapter) return finish(e, result(e.action, 'unsupported', 'no adapter ' + e.action.adapterId + ' is installed'));
       release = await acquire(e.action.resourceKeys, { lockRoot, onCompromised: (err) => { stopped ??= 'lock lost on ' + err.resourceKey; onEvent({ type: 'lock-lost', actionId: e.id, at: Date.now() }); } });
@@ -82,6 +91,7 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
       if (digest(state) !== e.action.expectedStateDigest) return finish(e, result(e.action, 'conflict', 'state of ' + e.action.resourceKeys.join(', ') + ' changed after the plan was made'));
       startedAt.set(e.id, Date.now());
       onEvent({ type: 'start', actionId: e.id, adapterId: e.action.adapterId, operation: e.action.operation, at: startedAt.get(e.id) });
+      beat = setInterval(() => { const at = Date.now(); onEvent({ type: 'running', actionId: e.id, adapterId: e.action.adapterId, operation: e.action.operation, elapsedMs: at - startedAt.get(e.id), at }); }, heartbeatMs);
       const retryable = adapter.idempotent?.[e.action.operation] === true;
       for (let attempt = 0; ; attempt++) {
         try {
@@ -96,6 +106,7 @@ export async function execute({ plan, adapters, jobs = 1, lockRoot, signal, maxR
     } catch (err) {
       finish(e, result(e.action, 'failed', (err.code ? err.code + ': ' : '') + err.message));
     } finally {
+      clearInterval(beat);
       // An apply abandoned at its deadline may still be writing: its resources stay locked until it
       // ends, so no other writer takes them mid-change.
       // Its rejection was already reported as the deadline failure; only the release order matters.

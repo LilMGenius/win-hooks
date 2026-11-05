@@ -231,7 +231,7 @@ async function onUserPath(ctx, dir) {
 const item = (list, id, extra = {}) => ({ list, item: id, ...extra });
 const npmName = (spec) => spec.slice(0, spec.lastIndexOf('@'));
 const npmVersion = (spec) => spec.slice(spec.lastIndexOf('@') + 1);
-const manager = (key, argvOf, { owner = null, operation = 'configure', resource = (id) => 'package:' + key + '/' + id, env = null } = {}) => ({ owner, operation, resource, async apply(ctx, entry) { return exec(ctx, argvOf(entry), { fresh: true, timeoutMs: 900_000, env: env?.(ctx) }); } });
+const manager = (key, argvOf, { owner = null, operation = 'configure', resource = (id) => 'package:' + key + '/' + id, env = null, timeoutMs = 900_000 } = {}) => ({ owner, operation, resource, timeoutMs, async apply(ctx, entry) { return exec(ctx, argvOf(entry), { fresh: true, timeoutMs, env: env?.(ctx) }); } });
 const sourceKey = (s) => norm(String(s).replace(/\.git$/i, '').replace(/\/+$/, ''));
 
 // A package another selected tool's adapter installs through npm (opencodex, codex, opencode) is
@@ -258,7 +258,10 @@ const PACKAGE_LISTS = {
   dotnetTools: { exe: 'dotnet', read: fromCommand(['dotnet', 'tool', 'list', '-g'], (t) => lines(t).slice(2).map((l) => l.split(/\s+/)[0])), install: (p) => ['dotnet', 'tool', 'install', '-g', p] },
   bunGlobals: { exe: 'bun', read: fromCommand(['bun', 'pm', 'ls', '-g'], (t) => lines(t).map((l) => l.match(/^[^\w@]+\s(@?[^@\s]+)@\S+$/)?.[1]).filter(Boolean)), install: (p) => ['bun', 'add', '-g', p] },
   pnpmGlobals: { exe: 'pnpm', env: pnpmEnv, read: fromCommand(['pnpm', 'ls', '-g', '--depth=0', '--json'], (t) => [].concat(JSON.parse(t)).flatMap((x) => Object.keys(x?.dependencies ?? {})), { env: pnpmEnv }), install: (p) => ['pnpm', 'add', '-g', p] },
-  wingetPackages: { exe: 'winget', read: readWinget, install: (p) => { const [source, id] = p.includes(':') ? p.split(/:(.*)/s) : ['winget', p]; return ['winget', 'install', '--id', id, '--exact', '--source', source, '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity']; } },
+  // An editor-sized package outlasts the 15 minutes other managers get: measured 2026-11-06 on the
+  // clean Windows guest, winget took 36 minutes for Unity.Unity.6000 (22 to download 3.85 GB, 14 for
+  // its silent installer to write 16 GB), all of it progress, so winget gets 90.
+  wingetPackages: { exe: 'winget', read: readWinget, timeoutMs: 90 * 60_000, install: (p) => { const [source, id] = p.includes(':') ? p.split(/:(.*)/s) : ['winget', p]; return ['winget', 'install', '--id', id, '--exact', '--source', source, '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity']; } },
   condaEnvs: { exe: 'conda', read: fromCommand(['conda', 'env', 'list', '--json'], (t) => Object.entries(JSON.parse(t).envs_details ?? {}).filter(([, v]) => !v.base).map(([p, v]) => v.name || path.basename(p))), install: null },
 };
 
@@ -413,7 +416,7 @@ export const LISTS = [
     items: (p) => (p.packageLists?.[sub] ?? []).map((x) => item('packageLists.' + sub, x, m.install ? {} : { block: { status: 'unsupported', code: 'no-installer', reason: 'a conda environment is created from its exported file, which agenv save does not write yet; run snapshot.ps1 and conda env create --file configs/conda/envs/' + x + '.yml' } })),
     read: m.read,
     present: (e, r) => r.have.map(norm).includes(norm(e.item)),
-    ...manager(m.exe, (e) => m.install(e.item), { resource: (id) => 'package:' + m.exe + '/' + id, env: m.env }),
+    ...manager(m.exe, (e) => m.install(e.item), { resource: (id) => 'package:' + m.exe + '/' + id, env: m.env, ...(m.timeoutMs ? { timeoutMs: m.timeoutMs } : {}) }),
     save: (ctx, { have }) => have,
   })),
   {
@@ -514,6 +517,12 @@ export function listAdapter({ profile, ctx }) {
   return {
     idempotent: {},
     async observe(keys) { return Object.fromEntries(keys.map((k) => [k, null])); },
+    // The executor's deadline covers the install and the read after it: the install's own timeout
+    // plus the longest list read (winget export's 5 minutes) and a minute's margin.
+    deadlineMs(action) {
+      const spec = LISTS.find((l) => l.key === action.inputs.list);
+      return spec?.timeoutMs ? spec.timeoutMs + 6 * 60_000 : undefined;
+    },
     async apply(action) {
       const spec = LISTS.find((l) => l.key === action.inputs.list);
       const entry = spec?.items(profile, ctx).find((e) => e.item === action.inputs.item);

@@ -93,7 +93,9 @@ export async function main(argv, env = process.env, { interrupts = false } = {})
   const controller = new AbortController();
   const release = interrupts && !STOPS_ITSELF.has(name) ? cancelOnInterrupt(controller) : () => {};
   let out;
-  try { out = await command(values, { ...machine(values, env), signal: controller.signal }); }
+  // A real terminal run reports each load step on stderr as it happens; stdout keeps the one answer.
+  const progress = interrupts ? (line) => process.stderr.write('agenv: ' + line + '\n') : null;
+  try { out = await command(values, { ...machine(values, env), signal: controller.signal, progress }); }
   catch (e) {
     if (!(e instanceof UsageError) && e.exitCode === undefined) throw e;
     out = { status: 'failed', exitCode: e.exitCode ?? EXIT.invalidInput, error: e.message, lines: [e.message] };

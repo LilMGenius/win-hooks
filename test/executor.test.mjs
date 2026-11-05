@@ -48,6 +48,25 @@ function entry(name, keys, { dependsOn = [], requires = 'none', state } = {}) {
 }
 const overlap = (a, b) => a.start < b.end && b.start < a.end;
 
+// Measured 2026-11-06 on the clean Windows guest: a winget install of the Unity editor wrote no log
+// line for 12 minutes, so the case's stall detector stopped a load that was still downloading.
+test('an action that keeps running reports a running event with its elapsed time until it ends', { timeout: 15_000 }, async (t) => {
+  const dir = tmp(t, 'heartbeat');
+  const slow = { idempotent: {}, async observe(keys) { return Object.fromEntries(keys.map((k) => [k, null])); }, apply: () => sleep(450).then(() => ({ status: 'changed' })) };
+  const e = entry('slow', ['pkg:slow']);
+  const events = [];
+  const r = await execute({ plan: { actions: [{ ...e, action: { ...e.action, adapterId: 'slow', operation: 'install' } }] }, adapters: { slow }, jobs: 1, lockRoot: path.join(dir, 'locks'), heartbeatMs: 100, onEvent: (x) => events.push(x) });
+  assert.equal(r.results[0].status, 'changed');
+  const types = events.map((x) => x.type);
+  const beats = events.filter((x) => x.type === 'running');
+  assert.ok(beats.length >= 3, 'a running event every heartbeat: ' + types.join(' '));
+  assert.ok(types.indexOf('start') < types.indexOf('running') && types.lastIndexOf('running') < types.indexOf('end'), 'running events fall between start and end');
+  assert.ok(beats.every((x) => x.actionId === e.action.actionId && x.adapterId === 'slow' && x.operation === 'install'), 'each names the action');
+  assert.ok(beats.every((x, i) => x.elapsedMs >= 100 * (i + 1) - 20), 'each carries the time since start');
+  await sleep(250);
+  assert.equal(events.filter((x) => x.type === 'running').length, beats.length, 'no running event after the action ended');
+});
+
 test('an action whose apply never settles ends at its deadline and the run still finishes', { timeout: 15_000 }, async (t) => {
   const dir = tmp(t, 'deadline');
   const files = fileAdapter(dir, { delay: 10 });
@@ -58,6 +77,16 @@ test('an action whose apply never settles ends at its deadline and the run still
   assert.deepEqual(r.results.map((x) => x.status), ['failed', 'changed']);
   assert.match(r.results[0].evidence[0].summary, /deadline: stuck install did not finish within/);
   assert.ok(events.some((e) => e.type === 'start' && e.adapterId === 'stuck' && e.operation === 'install'), 'events name the action that started');
+});
+
+// A winget install of the Unity editor runs past the default deadline while it downloads 3.85 GB.
+test('an adapter that names a longer deadline for an action keeps it past the default', { timeout: 15_000 }, async (t) => {
+  const dir = tmp(t, 'own-deadline');
+  const long = { idempotent: {}, deadlineMs: (a) => (a.inputs.name === 'editor' ? 1_000 : undefined), async observe(keys) { return Object.fromEntries(keys.map((k) => [k, null])); }, apply: () => sleep(400).then(() => ({ status: 'changed' })) };
+  const as = (name) => { const e = entry(name, ['pkg:' + name]); return { ...e, action: { ...e.action, adapterId: 'long', operation: 'install' } }; };
+  const r = await execute({ plan: { actions: [as('editor'), as('tool')] }, adapters: { long }, jobs: 2, lockRoot: path.join(dir, 'locks'), actionTimeoutMs: 150 });
+  assert.deepEqual(r.results.map((x) => x.status), ['changed', 'failed']);
+  assert.match(r.results[1].evidence[0].summary, /did not finish within 0\.15 s/);
 });
 
 // Found by adapter_ecosystem's review: the deadline released the locks while the abandoned apply

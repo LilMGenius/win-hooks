@@ -118,11 +118,16 @@ async function liveHeld(ctx, guest, rc, { restoreGuest, guestRun, lab }) {
   const load = async (step, approve) => {
     const out = base + "\\out\\" + step
     const task = "agenv-migrate-" + step
-    await guestRun(ctx, guest, ps("$u = [Security.Principal.WindowsIdentity]::GetCurrent().Name; $arg = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + base + "\\run.ps1\" -Out \"" + out + "\"" + (approve ? " -Approve " + approve : "") + "'; Register-ScheduledTask -TaskName '" + task + "' -Action (New-ScheduledTaskAction -Execute '" + PS + "' -Argument $arg) -Settings (New-ScheduledTaskSettingsSet -Hidden -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)) -Principal (New-ScheduledTaskPrincipal -UserId $u -LogonType Interactive -RunLevel Highest) -Force | Out-Null; Start-ScheduledTask -TaskName '" + task + "'; 'started'"))
-    // Progress is the journal and the load's own run log growing; a load that adds no line for
-    // STALL_MS is stopped and the step it was on (a start with no end in the log) is recorded.
-    const STALL_MS = 12 * 60_000
-    const deadline = Date.now() + 110 * 60_000
+    // The person's profile installs 61 winget packages, the Unity editor among them (measured
+    // 2026-11-06: 36 minutes alone on the guest), so one load step may run for hours.
+    const STEP_MS = 5 * 3_600_000
+    await guestRun(ctx, guest, ps("$u = [Security.Principal.WindowsIdentity]::GetCurrent().Name; $arg = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + base + "\\run.ps1\" -Out \"" + out + "\"" + (approve ? " -Approve " + approve : "") + "'; Register-ScheduledTask -TaskName '" + task + "' -Action (New-ScheduledTaskAction -Execute '" + PS + "' -Argument $arg) -Settings (New-ScheduledTaskSettingsSet -Hidden -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes " + (STEP_MS / 60_000 + 10) + ")) -Principal (New-ScheduledTaskPrincipal -UserId $u -LogonType Interactive -RunLevel Highest) -Force | Out-Null; Start-ScheduledTask -TaskName '" + task + "'; 'started'"))
+    // Progress is the journal and the load's own run log growing. The executor adds a running line
+    // every minute an action runs (heartbeatMs in src/executor.mjs) and ends any action at its own
+    // deadline, and planning before the first line took about a minute, so a load that adds no line
+    // for STALL_MS has stopped itself; it is stopped and the step it was on is recorded.
+    const STALL_MS = 10 * 60_000
+    const deadline = Date.now() + STEP_MS
     const logGlob = base + "\\state\\logs\\load-*.jsonl"
     const journal = base + "\\state\\journal\\operations.jsonl"
     let seen = null
