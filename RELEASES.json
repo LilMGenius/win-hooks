@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.15",
+      "tag": "v0.62.15",
+      "at": "2026-11-06T06:18:38+09:00",
+      "through": "85210ac3ab7005a9cd41dc07d687e08eb0e07661",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "a long winget install wrote no line and read as a stall",
+          "breaking": false,
+          "sha": "85210ac3ab7005a9cd41dc07d687e08eb0e07661"
+        }
+      ]
+    },
+    {
       "version": "0.62.14",
       "tag": "v0.62.14",
       "at": "2026-11-06T03:11:28+09:00",
