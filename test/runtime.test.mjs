@@ -144,14 +144,19 @@ test('a program that exits while a process it started holds its output still fin
 test('the deadline ends a tree that is still growing on a loaded machine before the run reports', { timeout: 60_000 }, async (t) => {
   const dir = tmp(t, 'growing');
   const pids = path.join(dir, 'pids');
-  const busy = Array.from({ length: os.availableParallelism() }, () => spawn(node, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
+  const cores = os.availableParallelism();
+  const busy = Array.from({ length: cores }, () => spawn(node, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
   t.after(() => { for (const b of busy) b.kill('SIGKILL'); });
   const leaf = 'require("fs").appendFileSync(' + JSON.stringify(pids) + ', process.pid + "\\n"); setInterval(() => {}, 1000)';
   const middle = 'require("fs").appendFileSync(' + JSON.stringify(pids) + ', process.pid + "\\n"); require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(leaf) + '], { stdio: "ignore", detached: true }).unref(); setInterval(() => {}, 1000)';
   // The parent keeps starting detached children up to the moment it is killed, so some are being
-  // created while the tree is ended; each child starts its own detached child too.
-  const parent = 'setTimeout(() => setInterval(() => require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(middle) + '], { stdio: "ignore", detached: true }).unref(), 25), 1200); setInterval(() => {}, 1000)';
-  const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 1800 });
+  // created while the tree is ended; each child starts its own detached child too. It starts about
+  // two per core before the deadline, so the tree is sized to the machine and the test files
+  // running beside this one are not starved by hundreds of processes.
+  const deadline = 1800;
+  const every = Math.max(25, Math.floor(deadline / (2 * cores)));
+  const parent = 'setInterval(() => require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(middle) + '], { stdio: "ignore", detached: true }).unref(), ' + every + '); setInterval(() => {}, 1000)';
+  const r = await run({ executable: node, args: ['-e', parent], timeoutMs: deadline });
   assert.equal(r.timedOut, true);
   // An ended process can stay a zombie until init reaps it, which a busy machine delays; it runs
   // nothing, so on Linux its /proc state Z counts as gone.
