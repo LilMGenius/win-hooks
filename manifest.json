@@ -8,7 +8,7 @@
       "taskName": "agenv-cli-proxy-api",
       "taskPath": "\\",
       "launcher": "{HOME}/.local/share/show-me-the-env/cli-proxy-api-service-launcher.vbs",
-      "launcherSource": "configs/cli-proxy-api/cli-proxy-api-service-launcher.vbs",
+      "launcherSource": "launchers/cli-proxy-api-service-launcher.vbs",
       "trigger": "logon",
       "hidden": true,
       "restartCount": 999,

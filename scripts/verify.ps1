@@ -244,8 +244,8 @@ if ($unexpanded.Count -gt 0) { $unexpanded | ForEach-Object { Write-Info $_ } }
 Test-Check ($manifest.cliProxyApi.PSObject.Properties['runPosix'] -and $manifest.cliProxyApi.runPosix -notmatch '\$env:|\\') 'cli-proxy-api run hint has a posix form free of windows syntax'
 $homeRelease = [regex]::Match($manifest.env.CLI_PROXY_API_HOME, 'CLIProxyAPI_(.+)_windows_amd64$').Groups[1].Value
 Test-Check ($manifest.cliProxyApi.release -eq ('CLIProxyAPI_' + $homeRelease)) 'cli-proxy-api release matches canonical home path'
-# The product task runs the launcher the profile carries, copied to the product's own location.
-$cpaLauncherRepo = Join-Path $root $cpaService.launcherSource
+# The product task runs the launcher this package ships, copied to the product's own location.
+$cpaLauncherRepo = Join-Path $app $cpaService.launcherSource
 if (Test-Path $cpaLauncherRepo) {
     $launcherText = Get-Content $cpaLauncherRepo -Raw -Encoding UTF8
     Test-Check ($launcherText -match 'ExpandEnvironmentStrings\("%CLI_PROXY_API_HOME%"\)') 'cli-proxy-api launcher expands CLI_PROXY_API_HOME'

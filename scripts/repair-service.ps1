@@ -7,7 +7,8 @@ $ErrorActionPreference = 'Stop'
 if ($DataRoot) { Set-DataRoot $DataRoot }
 $manifest = Get-ProfileManifest
 $service = (Get-ProductManifest).tasks.cliProxyApi
-$launcherSource = Join-Path (Get-DataRoot) $service.launcherSource
+# The launcher is product code the package ships; the profile only supplies the release path and config.
+$launcherSource = Join-Path (Get-ApplicationRoot) $service.launcherSource
 $installHome = Get-CliProxyHome $manifest
 if (-not $IsWindows) {
     throw 'Scheduled-task repair is Windows-specific. Use the platform service manager for POSIX services.'
