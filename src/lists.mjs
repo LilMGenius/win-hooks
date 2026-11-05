@@ -102,9 +102,11 @@ async function exec(ctx, argv, { fresh = false, timeoutMs = 180_000, env = {} } 
 const lines = (text) => String(text ?? '').split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean);
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 
-// A reader returns { ok: true, have: [...] } or { ok: false, reason }.
+// A reader returns { ok: true, have: [...] } or { ok: false, reason }. It looks its program up the
+// way an install does, so the read after an install finds a program the same load put on PATH
+// after agenv started.
 const fromCommand = (argv, parse, opts = {}) => async (ctx) => {
-  const r = await exec(ctx, argv, { timeoutMs: opts.timeoutMs, env: opts.env?.(ctx) });
+  const r = await exec(ctx, argv, { fresh: true, timeoutMs: opts.timeoutMs, env: opts.env?.(ctx) });
   if (r.missing) return { ok: false, missing: true, reason: argv[0] + ' is not on PATH' };
   if (r.status !== 'satisfied') return { ok: false, reason: r.reason };
   try { return { ok: true, have: parse(r.text) }; } catch (e) { return { ok: false, reason: argv.join(' ') + ' printed something agenv cannot read: ' + e.message }; }
@@ -125,7 +127,7 @@ async function readWinget(ctx) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-winget-'));
   try {
     const out = path.join(dir, 'export.json');
-    const r = await exec(ctx, ['winget', 'export', '--output', out, '--accept-source-agreements', '--disable-interactivity'], { timeoutMs: 300_000 });
+    const r = await exec(ctx, ['winget', 'export', '--output', out, '--accept-source-agreements', '--disable-interactivity'], { fresh: true, timeoutMs: 300_000 });
     if (r.missing) return { ok: false, missing: true, reason: 'winget is not on PATH' };
     if (!existsSync(out)) return { ok: false, reason: r.reason ?? 'winget export wrote no file' };
     return { ok: true, have: (readJson(out).Sources ?? []).flatMap((s) => (s.Packages ?? []).map((p) => (s.SourceDetails?.Name === 'winget' ? p.PackageIdentifier : s.SourceDetails?.Name + ':' + p.PackageIdentifier))) };
@@ -303,7 +305,7 @@ export const LISTS = [
       return out;
     },
     read: async (ctx, p) => {
-      const r = await exec(ctx, ['git', 'config', '--global', '--list']);
+      const r = await exec(ctx, ['git', 'config', '--global', '--list'], { fresh: true });
       if (r.missing) return { ok: false, missing: true, reason: 'git is not on PATH' };
       // git config --list exits 1 when the global file does not exist yet, which is an empty list.
       const values = {};
@@ -458,7 +460,7 @@ function skillArgv(profile, source) {
 function linkSkills(ctx, source, apply) {
   const script = path.join(ctx.applicationRoot, 'scripts', 'link-skills.mjs');
   const targets = [path.join(ctx.home, '.agents', 'skills'), path.join(ctx.home, '.claude', 'skills')];
-  return exec(ctx, ['node', script, '--source', source, ...targets.flatMap((t) => ['--target', t]), '--link-mode', 'junction', '--prune', ...(apply ? ['--apply'] : [])], { fresh: apply, timeoutMs: 300_000 });
+  return exec(ctx, ['node', script, '--source', source, ...targets.flatMap((t) => ['--target', t]), '--link-mode', 'junction', '--prune', ...(apply ? ['--apply'] : [])], { fresh: true, timeoutMs: 300_000 });
 }
 
 // --- load ------------------------------------------------------------------------------------

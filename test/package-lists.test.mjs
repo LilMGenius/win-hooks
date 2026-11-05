@@ -6,7 +6,7 @@
 // they are the evidence behind the support rows that say a list is reinstalled on load.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,6 +114,24 @@ test('save proposes each package list as its program reports it, remote plugins 
 
 // The user environment is a Windows list (a POSIX shell reads variables from its own startup files);
 // ctx.userEnv stands in for the user registry hive the real read and write go through.
+test('a list whose program arrives earlier in the same load is read back through a fresh lookup', async (t) => {
+  // Measured 2026-11-06 on the clean Windows guest: VS Code, Claude Code, Codex and npm installed by
+  // the same load were missing from agenv's own PATH, so every extension and plugin they installed
+  // read back as absent and its action failed.
+  const m = machine(t, {});
+  const later = path.join(m.root, 'later');
+  for (const f of readdirSync(path.join(m.root, 'bin')).filter((f) => /^code(\.|$)/.test(f))) renameSync(path.join(m.root, 'bin', f), path.join(mkdirSync(later, { recursive: true }) ?? later, f));
+  let installed = false;
+  m.ctx.freshWhich = async (c) => (installed && c === 'code' ? path.join(later, process.platform === 'win32' ? 'code.cmd' : 'code') : null);
+  const p = { vscodeExtensions: ['example.theme'] };
+  const lists = await planLists({ profile: p, ctx: m.ctx, installing: new Set(['vscode']) });
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: lists.desired });
+  installed = true;
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status + ' ' + r.evidence[0].summary), ['changed added example.theme to vscodeExtensions']);
+});
+
 test('load sets a missing user environment variable once and a second load has nothing to do', { skip: process.platform !== 'win32' && 'the env list restores only on Windows' }, async (t) => {
   const m = machine(t, {});
   const p = { env: { AGENV_FIXTURE_HOME: '{HOME}/fixture' } };
