@@ -162,6 +162,22 @@ function currentManifest(dataRoot) {
   return JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8'));
 }
 
+// lists are keyed by dotted manifest path (npmGlobals, claudePlugins.enabled, packageLists.uvTools).
+const listAt = (manifest, key) => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), manifest);
+function setListAt(manifest, key, values) {
+  const parts = key.split('.');
+  let o = manifest;
+  for (const k of parts.slice(0, -1)) o = o[k] ??= {};
+  o[parts.at(-1)] = values;
+}
+// A list compares as a set, so the order a person or snapshot.ps1 wrote is no change; a list that
+// changed keeps its remaining entries where they were and adds the new ones sorted at the end.
+function nextList(now, values) {
+  const want = new Set(values);
+  const kept = now.filter((v) => want.has(v));
+  return [...new Set([...kept, ...[...want].filter((v) => !now.includes(v)).sort()])];
+}
+
 // The diff against the data root and its digest; the digest is what a person approves.
 // A held entry is a record the person keeps in the data root itself (an identity or login
 // register), so it is compared with its committed copy: committed holds that blob's sha256, or
@@ -177,9 +193,11 @@ export function preview(prepared) {
   const manifest = currentManifest(prepared.dataRoot);
   const listChanges = [];
   for (const [key, values] of Object.entries(prepared.lists)) {
-    const next = [...new Set(values)].sort();
-    const now = Array.isArray(manifest[key]) ? manifest[key] : [];
-    if (JSON.stringify(now) !== JSON.stringify(next)) listChanges.push({ key, removed: now.filter((v) => !next.includes(v)), added: next.filter((v) => !now.includes(v)) });
+    const now = Array.isArray(listAt(manifest, key)) ? listAt(manifest, key) : [];
+    const next = nextList(now, values);
+    const removed = now.filter((v) => !next.includes(v));
+    const added = next.filter((v) => !now.includes(v));
+    if (removed.length || added.length) listChanges.push({ key, removed, added });
   }
   const blocked = prepared.conflicts.length + prepared.refused.length + prepared.failures.length > 0;
   const body = { changes: changes.sort((a, b) => a.path.localeCompare(b.path)), listChanges, authRequirements: prepared.authRequirements, blocked };
@@ -207,7 +225,7 @@ export function commitSave(prepared, { approval }) {
   if (prepared.preview.listChanges.length) {
     const file = path.join(prepared.dataRoot, 'manifest.json');
     const manifest = currentManifest(prepared.dataRoot);
-    for (const { key } of prepared.preview.listChanges) manifest[key] = [...new Set(prepared.lists[key])].sort();
+    for (const { key } of prepared.preview.listChanges) setListAt(manifest, key, nextList(Array.isArray(listAt(manifest, key)) ? listAt(manifest, key) : [], prepared.lists[key]));
     writeAtomic(file, JSON.stringify(manifest, null, 2) + '\n');
     written.push('manifest.json');
   }

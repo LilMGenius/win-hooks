@@ -6,12 +6,13 @@ import path from 'node:path';
 import { whichAll } from '../adapters.mjs';
 import { sha256 } from '../canonical.mjs';
 import { builtinRegistry, inspect } from '../inventory.mjs';
+import { readLists } from '../lists.mjs';
 import { run } from '../runtime.mjs';
 import { commitSave, prepareSave, preview, SaveError } from '../save.mjs';
 import { EXIT } from '../schema.mjs';
 import { exportSigning } from '../signing.mjs';
 import { ensureSnapshot, publishSnapshot, remoteOf, SnapshotError } from '../snapshot.mjs';
-import { approveCommand, cliProxyApiHome, profileRoot, UsageError } from './context.mjs';
+import { APPLICATION_ROOT, approveCommand, cliProxyApiHome, profileRoot, UsageError } from './context.mjs';
 import { withTools } from './init.mjs';
 
 // With no --data-root and no AGENV_DATA_ROOT, save goes to the snapshot repository S that
@@ -40,12 +41,23 @@ export async function save(values, m) {
   const where = snapshot ? { snapshot: { dataRoot, repository: snapshot.repository, visibility: snapshot.visibility, created: snapshot.created } } : {};
   let prepared = await prepareSave({ dataRoot, profile, home: m.home, platform: m.platform, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform), includeSecrets: Boolean(values['include-secrets']), policy: await readPolicy(m.stateRoot) });
   if (manifestBytes) { prepared.entries.push({ repo: 'manifest.json', bytes: manifestBytes }); prepared = preview({ ...prepared, preview: null }); }
+  // The manifest lists follow this machine: each is read from the program that owns it, or from the
+  // settings file this same save writes, and a change joins the preview (src/lists.mjs).
+  const fileText = (repo) => {
+    const e = prepared.entries.find((x) => x.repo === repo);
+    if (e) return e.bytes === null ? null : e.bytes.toString('utf8');
+    return existsSync(path.join(dataRoot, repo)) ? readFileSync(path.join(dataRoot, repo), 'utf8') : null;
+  };
+  const lists = await readLists({ profile, ctx: { env: m.env, platform: m.platform, arch: m.arch, home: m.home, applicationRoot: APPLICATION_ROOT, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform) }, file: fileText });
+  prepared.lists = lists.values;
+  prepared = preview({ ...prepared, preview: null });
   prepared = await withHeldAndKeys(prepared, { dataRoot, profile, includeSecrets: Boolean(values['include-secrets']), m });
   prepared = await secretsStayPrivate(prepared, dataRoot, m);
   const p = prepared.preview;
-  const lines = [...p.changes.map((c) => (c.after === null ? 'remove ' : c.before === null ? 'add ' : 'update ') + c.path), ...p.listChanges.map((l) => 'list ' + l.key + ': -' + l.removed.length + ' +' + l.added.length), ...p.authRequirements.map((a) => 'not saved, sign in on the target machine: ' + a.repo), ...p.conflicts.map((c) => 'conflict ' + c.repo + ': ' + c.reason), ...p.refused.map((r) => 'refused ' + r.repo + ': ' + r.reason), ...p.failures.map((f) => 'failed ' + f.repo + ': ' + f.reason)];
-  const report = { ...where, preview: { digest: p.digest, changes: p.changes, listChanges: p.listChanges, authRequirements: p.authRequirements, conflicts: p.conflicts, refused: p.refused, failures: p.failures } };
-  if (prepared.status === 'satisfied') return { status: 'satisfied', exitCode: EXIT.ok, ...report, lines: ['nothing to save; the profile matches this machine'] };
+  const listNote = lists.skipped.map((s) => 'list ' + s.key + ' left as it is: ' + s.reason);
+  const lines = [...p.changes.map((c) => (c.after === null ? 'remove ' : c.before === null ? 'add ' : 'update ') + c.path), ...p.listChanges.map((l) => 'list ' + l.key + ': -' + l.removed.length + ' +' + l.added.length + [...l.removed.map((v) => ' -' + v), ...l.added.map((v) => ' +' + v)].join('')), ...listNote, ...p.authRequirements.map((a) => 'not saved, sign in on the target machine: ' + a.repo), ...p.conflicts.map((c) => 'conflict ' + c.repo + ': ' + c.reason), ...p.refused.map((r) => 'refused ' + r.repo + ': ' + r.reason), ...p.failures.map((f) => 'failed ' + f.repo + ': ' + f.reason)];
+  const report = { ...where, preview: { digest: p.digest, changes: p.changes, listChanges: p.listChanges, listsSkipped: lists.skipped, authRequirements: p.authRequirements, conflicts: p.conflicts, refused: p.refused, failures: p.failures } };
+  if (prepared.status === 'satisfied') return { status: 'satisfied', exitCode: EXIT.ok, ...report, lines: [...listNote, 'nothing to save; the profile matches this machine'] };
   if (p.blocked) return { status: prepared.status, exitCode: prepared.status === 'conflict' ? EXIT.conflict : EXIT.failure, ...report, lines };
   const next = approveCommand('save', values, ['data-root', 'state-root', 'select', 'include-secrets'], p.digest);
   if (!values.approve) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, next: next.argv, lines: [...lines, 'to write these changes run: ' + next.line] };

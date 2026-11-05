@@ -62,7 +62,10 @@ function wanted({ dataRoot, profile, home, platform, includeSecrets }) {
 
 // toolPlan is what planTools (src/lifecycle.mjs) found the profile's tools need; without it a
 // tool the inventory does not find becomes a plain install action for its adapter.
-export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, toolPlan = null, support, profileRevision = null, overrides = [], signing = null }) {
+// lists is what planLists (src/lists.mjs) found missing from the profile's manifest lists; each
+// entry runs after every tool action of this load, since a tool it installs may bring the program
+// that owns the list (npm with node, claude with claude-code).
+export function planLoad({ dataRoot, profile, home, platform = process.platform, arch = process.arch, cliProxyApiHome, includeSecrets = false, inventory = null, toolPlan = null, support, profileRevision = null, overrides = [], signing = null, lists = [] }) {
   const os = { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform];
   const expand = (live) => expandTokens(live, { home, cliProxyApiHome, windows: platform === 'win32' });
   const files = new Map();
@@ -125,6 +128,7 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
       if (inventory && !found.has(tool.id)) desired.push({ id: 'tool:' + tool.id, adapterId: tool.id, operation: 'install', inputs: { version: tool.version }, writes: ['package:' + tool.id], permissions: ['network'] });
     }
   }
+  for (const l of lists) desired.push({ ...l, soft: [...softAfterTools, ...(l.soft ?? [])] });
   const compiled = compilePlan({ profileRevision, platform: { os, arch: arch === 'arm64' ? 'arm64' : 'x64' }, desired, observed, support, approvedPermissions: ['write-home'], overrides, home });
   return { ...compiled, files, unchecked };
 }
