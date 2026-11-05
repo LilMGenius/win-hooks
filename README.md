@@ -37,7 +37,7 @@ agenv ui --data-root ~/my-env
 1. `doctor --gaps` lists every tool `agenv` knows and what it finds on this machine. It changes nothing.
 2. `init --data-root <folder>` creates `manifest.json` there. `--select <ids>` records tools from that list together with the settings files `agenv` knows for them; for `codex` that includes `~/.codex/config.toml`.
 3. `save` prints what it would write into the folder and a digest, and exits 3. Run it again with `--approve <digest>` to write exactly that. When nothing differs it says so and exits 0, and there is nothing to approve.
-4. Keep the folder in git yourself. On the other machine, `load` prints the plan for that machine and its digest, and `--approve <digest>` applies it. A digest from an older plan is refused with exit 3 and nothing is written.
+4. Keep a folder you named with `--data-root` in git yourself. Without `--data-root` or `AGENV_DATA_ROOT`, `save` uses the snapshot repository `~/.agenv` (`save --create` makes it, private on GitHub) and commits and pushes each approved save itself, staging only the paths it wrote. On the other machine, `load` prints the plan for that machine and its digest, and `--approve <digest>` applies it. A digest from an older plan is refused with exit 3 and nothing is written.
 5. `ui` opens the same steps in a window served on 127.0.0.1.
 
 Each line is run, with Codex and one Codex settings file in the first home and a second home without the settings file standing in for the other machine, by `node scripts/qa.mjs --case release-docs --variant happy` in an empty home, by the package's own `bin/agenv.mjs` or, with `--param rc=<candidate folder>`, by a release candidate's binary.
