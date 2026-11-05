@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "cells": [
+    {
+      "adapter": "rhwp",
+      "os": "windows",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "No clean-guest receipt yet",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "windows",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "No clean-guest receipt yet",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "windows",
+      "arch": "*",
+      "operation": "configure",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "windows",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "No clean-guest receipt yet",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "windows",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "windows",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "windows",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "windows",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "linux",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "No clean-guest receipt yet",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "linux",
+      "arch": "*",
+      "operation": "install",
+      "status": "unverified",
+      "reason": "No clean-guest receipt yet",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "linux",
+      "arch": "*",
+      "operation": "configure",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "linux",
+      "arch": "*",
+      "operation": "update",
+      "status": "unverified",
+      "reason": "No clean-guest receipt yet",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "linux",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "linux",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "linux",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "linux",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "macos",
+      "arch": "*",
+      "operation": "detect",
+      "status": "unverified",
+      "reason": "No clean-guest receipt yet",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "macos",
+      "arch": "*",
+      "operation": "install",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "macos",
+      "arch": "*",
+      "operation": "configure",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "macos",
+      "arch": "*",
+      "operation": "update",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "macos",
+      "arch": "*",
+      "operation": "repair",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "macos",
+      "arch": "*",
+      "operation": "auth",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "macos",
+      "arch": "*",
+      "operation": "service",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    },
+    {
+      "adapter": "rhwp",
+      "os": "macos",
+      "arch": "*",
+      "operation": "uninstall",
+      "status": "unsupported",
+      "reason": "No adapter route for this operation",
+      "revision": "working-tree"
+    }
+  ]
+}

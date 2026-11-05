@@ -908,6 +908,13 @@
       "captures": []
     },
     {
+      "name": "rhwp",
+      "category": "Tooling",
+      "level": "detect",
+      "what": "installed; version detected and release installation available",
+      "captures": []
+    },
+    {
       "name": "ripgrep",
       "category": "Tooling",
       "level": "detect",

@@ -178,6 +178,7 @@ Every program VibeGhost knows, by category, most widely known first. ✅ Full: s
 | WSL | 🟡 Partial | .wslconfig; host networking stays a manual step |
 | kubectl | 👀 Detected | installed; kubeconfig holds credentials, so it would go under secrets |
 | Terraform | 🗓️ Planned | not installed here |
+| rhwp | 👀 Detected | installed; version detected and release installation available |
 | ripgrep | 👀 Detected | installed; no RIPGREP_CONFIG_PATH here |
 | fzf | 🗓️ Planned | not installed here |
 | Podman | 🗓️ Planned | not installed here |
