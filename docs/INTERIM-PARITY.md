@@ -45,7 +45,7 @@ Status: **equal** S holds or does the same, **better** S does more or does it mo
 | --- | --- | --- | --- |
 | `verify.ps1 -Mode Live` | the same script against S: 250 of 256 checks pass; the six failures are the three unregistered tasks, the CPA launcher row above, the live global memory mid-edit and a Vercel audit outside both | worse until the tasks move | `18-verify-live-agenv.log` |
 | load on this machine | `agenv load --include-secrets` against S: nothing to do | equal | `10-load-dryrun-zero.json` |
-| restore on a clean machine | `personal-migration --live agenv-win11-eval --param secrets=1` with the release candidate of a05f2a3 | see `guest-win11/happy.json` | |
+| restore on a clean machine | the same case without secrets passed on 2026-11-04 (every saved file written, a second load left only planned gaps); with `--param secrets=1` and the release candidate of a05f2a3 the guest planned the load (exit 3, every tool and secret file listed) and the 10-minute case limit stopped the apply, and a rerun with a 2-hour limit stalled when Hyper-V's PowerShell Direct session to the guest broke | worse until the secrets run finishes | `agenv-execution/task-45/live-windows/happy.json`; `guest-win11/happy.json` |
 | retirement of Q | `lab/retire-interim.mjs` refuses without a founder verdict file (exit 3), archives only on a green verdict whose parity digest matches and whose repository id is Q's, and never deletes | not run | `17-retire-interim-dryrun.json` |
 | the global agent memory and its case archive (`configs/claude/CLAUDE.md`, `CASES.md`) | saved and loaded by S; the memory's text still names paths inside Q for identity and machine scripts | worse until repointed | `02-save-create-approve.json` |
 
