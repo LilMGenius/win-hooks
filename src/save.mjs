@@ -111,7 +111,7 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
       const text = bytes.toString('latin1');
       if (redactString(text) !== text) { refused.push({ repo, reason: 'carries a credential or planted canary' }); return; }
     }
-    entries.push({ repo, bytes, attempts: got.attempts, live, rewrite, seen: got.seen });
+    entries.push({ repo, bytes, attempts: got.attempts, live, rewrite, omit, only, seen: got.seen });
   };
   for (const f of profile.files ?? []) {
     if (f.windowsOnly && platform !== 'win32') { skipped.push({ repo: f.repo, reason: 'windows only' }); continue; }
@@ -140,7 +140,7 @@ function capture({ dataRoot, profile, home, includeSecrets = false, lists = {}, 
     if (!moved.length) break;
     for (const e of moved) entries.splice(entries.indexOf(e), 1);
     if (round >= retries) { for (const e of moved) conflicts.push({ repo: e.repo, reason: 'changed while the save was taken' }); break; }
-    for (const e of moved) { try { take(e.repo, e.live, e.rewrite); } catch (err) { failures.push({ repo: e.repo, reason: err.code ?? err.message }); } }
+    for (const e of moved) { try { take(e.repo, e.live, e.rewrite, e.omit, e.only); } catch (err) { failures.push({ repo: e.repo, reason: err.code ?? err.message }); } }
   }
   return { entries, conflicts, refused, failures, authRequirements, skipped, lists, dataRoot, home, records, policy };
 }

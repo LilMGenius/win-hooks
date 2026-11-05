@@ -158,6 +158,20 @@ test('a file changed once during a save is read again and the save is coherent',
   assert.equal(readFileSync(path.join(dataRoot, 'configs/tool/settings.json'), 'utf8'), '{"late":true}');
 });
 
+// A file read again because it moved during the save keeps its omitted fields out, as the first
+// read did; a reread once took the whole file, payment cards included.
+test('a file read again after it moved still leaves out the fields it omits', async (t) => {
+  const { home, dataRoot } = machine(t, { '.app/settings.json': JSON.stringify({ theme: 'dark', paymentUse: { cards: [{ last4: '4242' }] } }), '.app/rules/a.rules': 'x' });
+  const p = { files: [{ repo: 'configs/app/settings.json', live: '{HOME}/.app/settings.json', omit: ['paymentUse.cards'] }], dirs: [{ repo: 'configs/app/rules', live: '{HOME}/.app/rules' }] };
+  writeFileSync(path.join(dataRoot, 'manifest.json'), JSON.stringify(p, null, 2) + '\n');
+  const target = path.join(home, '.app/settings.json');
+  let changed = false;
+  const io = { statSync, readFileSync: (f, ...rest) => { const out = readFileSync(f, ...rest); if (f.endsWith('a.rules') && !changed) { changed = true; writeFileSync(target, JSON.stringify({ theme: 'light', paymentUse: { cards: [{ last4: '4242' }] } })); } return out; } };
+  const prepared = await prepareSave({ dataRoot, profile: p, home, retries: 2, io });
+  commitSave(prepared, { approval: prepared.preview.digest });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dataRoot, 'configs/app/settings.json'), 'utf8')), { theme: 'light', paymentUse: {} });
+});
+
 test('an optional file gone from the machine leaves the saved profile too', async (t) => {
   const { home, dataRoot } = machine(t, { '.tool/settings.json': '{}', '.tool/optional.json': '{"a":1}', '.tool/rules/a.rules': 'x' });
   writeManifest(dataRoot);
