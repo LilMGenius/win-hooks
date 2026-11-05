@@ -9,6 +9,7 @@ import { machine } from '../src/commands/context.mjs';
 import { prepareSave } from '../src/save.mjs';
 import { planLoad } from '../src/load.mjs';
 import { validate } from '../src/schema.mjs';
+import { profileEntries } from '../src/profiles/files.mjs';
 
 // Secrets a person keeps on purpose (an identity register, a signing key's files) reach their
 // profile only when the profile names them, the save includes secrets, and GitHub reports the
@@ -97,6 +98,15 @@ test('a held record joins the save while it differs from its committed copy, and
   const again = await save({ 'data-root': dataRoot, 'include-secrets': true }, mm);
   assert.equal(again.status, 'satisfied', JSON.stringify(again.preview));
   assert.equal(validate('profile-manifest', { held: ['secrets/identity.local.json'] }).ok, false, 'a .local record cannot be held');
+});
+
+// CLIProxyAPI keeps its request logs, request bodies included, beside the account files in its
+// auth directory; a save with secrets once took every log into the profile.
+test('the CLIProxyAPI auth directory saves its account files and none of its logs', async (t) => {
+  const profile = { ...profileEntries(['cli-proxy-api']), tools: [] };
+  const { home, dataRoot } = setup(t, profile, { '.cli-proxy-api/claude-a.json': '{}', '.cli-proxy-api/logs/error-1.log': 'body', '.cli-proxy-api/logs/parts/body-1.tmp': 'body' });
+  const prepared = await prepareSave({ dataRoot, profile, home, includeSecrets: true, cliProxyApiHome: path.join(home, 'cpa') });
+  assert.deepEqual(prepared.preview.changes.map((c) => c.path), ['secrets/cli-proxy-api-auth/claude-a.json']);
 });
 
 test('a load with secrets imports a signing key gpg lacks after its key files are written, and not otherwise', (t) => {

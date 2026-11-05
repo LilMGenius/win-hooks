@@ -136,6 +136,7 @@
           "repo": "secrets/cli-proxy-api-auth",
           "live": "{HOME}/.cli-proxy-api",
           "secret": true,
+          "include": "*.json",
           "optional": true
         }
       ],
