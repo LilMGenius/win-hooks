@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.61.0",
+      "tag": "v0.61.0",
+      "at": "2026-11-05T22:30:09+09:00",
+      "through": "49a35fe79f49a9147bd21a90720c75a7d6ee11b5",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "adapters",
+          "subject": "rhwp had no adapter or support row",
+          "breaking": false,
+          "sha": "49a35fe79f49a9147bd21a90720c75a7d6ee11b5"
+        }
+      ]
+    },
+    {
       "version": "0.60.2",
       "tag": "v0.60.2",
       "at": "2026-11-04T16:21:54+09:00",
