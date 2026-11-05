@@ -122,6 +122,7 @@ test('a load with secrets imports a signing key gpg lacks after its key files ar
   const imp = actions.find((a) => a.action.adapterId === 'signing-keys');
   assert.deepEqual([imp.action.inputs.keys, imp.runsAfter], [fpr, [fileId]]);
   assert.equal(plan({ gpg: 'gpg', held: [fpr] }).some((a) => a.action.adapterId === 'signing-keys'), false, 'a key gpg already holds is not imported');
+  assert.equal(plan({ gpg: null, held: [] }).find((a) => a.action.adapterId === 'signing-keys').blocked?.code, 'missing-manager', 'without gpg the import is planned blocked');
   assert.equal(plan(null, false).length, 0, 'without secrets nothing of the key is loaded');
 });
 
