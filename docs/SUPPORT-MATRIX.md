@@ -184,7 +184,7 @@ Every program VibeGhost knows, by category, most widely known first. ✅ Full: s
 | Podman | 🗓️ Planned | not installed here |
 | bat | 🗓️ Planned | not installed here |
 | lazygit | 🗓️ Planned | not installed here |
-| GnuPG | ✅ Full | gpg-agent.conf |
+| GnuPG | 👀 Detected | gpg-agent.conf is installed here; agenv save refuses it as a path inside the key store, and the signing keys travel with Git |
 | Tailscale | 👀 Detected | installed; nothing saved |
 | zoxide | 🗓️ Planned | not installed here |
 | delta | 🗓️ Planned | git pager; lives in git config |
@@ -193,7 +193,7 @@ Every program VibeGhost knows, by category, most widely known first. ✅ Full: s
 | direnv | 🗓️ Planned | not installed here |
 | Atuin | 🗓️ Planned | shell history sync; history is private |
 | chezmoi | 🗓️ Planned | dotfile manager; an alternative to this repository, not a dependency |
-| omo (LazyCodex) | ✅ Full | omo.jsonc, pinned marketplace ref, hourly shim repair |
+| omo (LazyCodex) | 🟡 Partial | omo.jsonc and the pinned marketplace ref; the hourly shim repair task is registered by scripts/repair-omo-shim-task.ps1, not by agenv load |
 
 ### Cloud CLI
 

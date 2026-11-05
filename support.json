@@ -1,5 +1,5 @@
 {
-  "$comment": "One row per program VibeGhost knows. Categories run in the order a restore needs them: the agents and their model routing first, then where code is written, then the shell and toolchain under it, then cloud and secret tooling, then supporting apps. Within a category, rows run from most to least widely used (developer survey rank where one exists, otherwise judgement). A row names no version and no person, since the registry describes support rather than one machine. level: full = settings and lists are saved, restored and checked live; partial = some state is saved; detect = installed on the reference machine, nothing saved yet; planned = not on the reference machine or not built. captures names manifest entries (files:<repo path>, dirs:<repo path>, list:<dotted key>, key:<dotted key>); scripts/support-table.mjs fails when one does not resolve, when full or partial has none, when detect or planned has any, or when a category's rows are split or out of the categories order.",
+  "$comment": "One row per program VibeGhost knows. Categories run in the order a restore needs them: the agents and their model routing first, then where code is written, then the shell and toolchain under it, then cloud and secret tooling, then supporting apps. Within a category, rows run from most to least widely used (developer survey rank where one exists, otherwise judgement). A row names no version and no person, since the registry describes support rather than one machine. level: full = settings and lists are saved, restored and checked live; partial = some state is saved; detect = installed on the reference machine, nothing saved yet; planned = not on the reference machine or not built. captures names manifest entries (files:<repo path>, dirs:<repo path>, list:<dotted key>, key:<dotted key>); scripts/support-table.mjs fails when one does not resolve, when full or partial has none, when detect or planned has any, or when a category's rows are split or out of the categories order. A full row also names evidence, the tests and QA cases that drive agenv save and load for what it captures, and revision, the commit they passed at; test/claims.test.mjs fails a full row whose evidence is missing, is PowerShell only or predates the Node CLI, or whose captures agenv does not declare.",
   "levels": [
     "full",
     "partial",
@@ -40,7 +40,13 @@
         "files:configs/claude/plugins/installed_plugins.json",
         "list:claudePlugins.enabled",
         "key:skillPackages"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/load.test.mjs",
+        "test/lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Codex CLI",
@@ -55,7 +61,14 @@
         "list:codexPlugins.enabled",
         "list:codexPlugins.remote",
         "key:skillPackages"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/load.test.mjs",
+        "test/lists.test.mjs",
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Gemini CLI",
@@ -200,7 +213,13 @@
       "captures": [
         "files:configs/codex/config.toml",
         "list:codexPlugins.remote"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/load.test.mjs",
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Claude desktop app",
@@ -253,7 +272,14 @@
         "files:configs/opencodex/config.json",
         "files:configs/codex/opencodex.config.toml",
         "key:opencodex"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/load.test.mjs",
+        "test/adapters/opencodex.test.mjs",
+        "test/cases/opencodex.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "CLIProxyAPI",
@@ -264,7 +290,15 @@
         "files:configs/cli-proxy-api/config.yaml",
         "dirs:secrets/cli-proxy-api-auth",
         "key:cliProxyApi"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/save-secrets.test.mjs",
+        "test/adapters/cli-proxy-api.test.mjs",
+        "test/cases/cli-proxy-api.mjs",
+        "test/cpa-launcher.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "LiteLLM",
@@ -350,7 +384,12 @@
       "what": "in the VS Code extension list",
       "captures": [
         "list:vscodeExtensions"
-      ]
+      ],
+      "evidence": [
+        "test/lists.test.mjs",
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Claude Code for VS Code",
@@ -359,7 +398,12 @@
       "what": "in the VS Code extension list",
       "captures": [
         "list:vscodeExtensions"
-      ]
+      ],
+      "evidence": [
+        "test/lists.test.mjs",
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Cline",
@@ -398,7 +442,14 @@
         "files:configs/ide/vscode/settings.json",
         "files:configs/ide/vscode/keybindings.json",
         "list:vscodeExtensions"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/load.test.mjs",
+        "test/lists.test.mjs",
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Visual Studio",
@@ -556,7 +607,12 @@
       "what": "settings.json with profiles",
       "captures": [
         "files:configs/terminal/windows-terminal.json"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/load.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "iTerm2",
@@ -635,7 +691,12 @@
       "what": "profile script",
       "captures": [
         "files:configs/shell/powershell-profile.ps1"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/load.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Bash",
@@ -701,7 +762,12 @@
       "captures": [
         "list:npmGlobals",
         "files:secrets/npm/.npmrc"
-      ]
+      ],
+      "evidence": [
+        "test/lists.test.mjs",
+        "test/save.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Python (Miniconda)",
@@ -740,7 +806,11 @@
       "what": "installed toolchains, reinstalled on load",
       "captures": [
         "list:packageLists.rustupToolchains"
-      ]
+      ],
+      "evidence": [
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "pnpm",
@@ -777,7 +847,11 @@
       "what": "installed tools (uv tool list), reinstalled on load",
       "captures": [
         "list:packageLists.uvTools"
-      ]
+      ],
+      "evidence": [
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Chocolatey",
@@ -786,7 +860,11 @@
       "what": "installed packages, reinstalled on load; none beyond Chocolatey itself here",
       "captures": [
         "list:packageLists.chocoPackages"
-      ]
+      ],
+      "evidence": [
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Scoop",
@@ -858,7 +936,12 @@
       "what": "identity, signing config and key (secret)",
       "captures": [
         "key:git"
-      ]
+      ],
+      "evidence": [
+        "test/lists.test.mjs",
+        "test/save-secrets.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "Docker Desktop",
@@ -875,7 +958,13 @@
       "captures": [
         "files:configs/gh/config.yml",
         "list:ghExtensions"
-      ]
+      ],
+      "evidence": [
+        "test/save.test.mjs",
+        "test/load.test.mjs",
+        "test/package-lists.test.mjs"
+      ],
+      "revision": "360fe8d6448f"
     },
     {
       "name": "SSH",
@@ -952,11 +1041,9 @@
     {
       "name": "GnuPG",
       "category": "Tooling",
-      "level": "full",
-      "what": "gpg-agent.conf",
-      "captures": [
-        "files:configs/gnupg/gpg-agent.conf"
-      ]
+      "level": "detect",
+      "what": "gpg-agent.conf is installed here; agenv save refuses it as a path inside the key store, and the signing keys travel with Git",
+      "captures": []
     },
     {
       "name": "Tailscale",
@@ -1017,8 +1104,8 @@
     {
       "name": "omo (LazyCodex)",
       "category": "Tooling",
-      "level": "full",
-      "what": "omo.jsonc, pinned marketplace ref, hourly shim repair",
+      "level": "partial",
+      "what": "omo.jsonc and the pinned marketplace ref; the hourly shim repair task is registered by scripts/repair-omo-shim-task.ps1, not by agenv load",
       "captures": [
         "files:configs/omo/omo.jsonc",
         "key:tasks.omoShims"
