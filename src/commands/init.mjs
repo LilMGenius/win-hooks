@@ -61,9 +61,9 @@ export async function init(values, m) {
   if (!values['data-root']) return { status: 'satisfied', exitCode: EXIT.ok, recommendations, ...extra, lines: [...(recommendations.length ? recommendations.map((r) => 'install ' + r.id + ': ' + r.reason) : ['every prerequisite is installed']), ...notes] };
   const dataRoot = path.resolve(values['data-root']);
   const manifest = path.join(dataRoot, 'manifest.json');
-  if (existsSync(manifest)) return { status: 'satisfied', exitCode: EXIT.ok, dataRoot, recommendations, ...extra, lines: ['a profile already exists at ' + dataRoot, ...notes] };
+  if (existsSync(manifest)) return { status: 'satisfied', exitCode: EXIT.ok, dataRoot, existing: true, recommendations, ...extra, lines: ['a profile already exists at ' + dataRoot, ...notes] };
   const defaultVersion = (id) => registry.get(id)?.defaultVersion ?? null;
   writeProfile({ dataRoot, select, inventory, env: m.env, home: m.home, defaultVersion });
   const unpinned = select.filter((id) => registry.get(id)?.lifecycle && !inventory.tools.find((t) => t.id === id)?.route?.version && !defaultVersion(id));
-  return { status: 'changed', exitCode: EXIT.ok, dataRoot, recommendations, ...extra, lines: ['created ' + manifest, ...notes, ...unpinned.map((id) => id + ' has no version to pin: it is not installed here and agenv names none; add a "version" for it in manifest.json before a load installs it')] };
+  return { status: 'changed', exitCode: EXIT.ok, dataRoot, existing: false, unpinned, recommendations, ...extra, lines: ['created ' + manifest, ...notes, ...unpinned.map((id) => id + ' has no version to pin: it is not installed here and agenv names none; add a "version" for it in manifest.json before a load installs it')] };
 }
