@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.16",
+      "tag": "v0.62.16",
+      "at": "2026-11-06T08:50:36+09:00",
+      "through": "25847f397d57a7c20c73dddef1e5750dcca2a191",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "a new PC imported no signing key before Git for Windows",
+          "breaking": false,
+          "sha": "25847f397d57a7c20c73dddef1e5750dcca2a191"
+        },
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "a program the same load installed read back as missing",
+          "breaking": false,
+          "sha": "945fe6294fb502abe087e8a399d4d5f5ba2ad47e"
+        },
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "the load log named no cause for a failed action",
+          "breaking": false,
+          "sha": "b5a22258aac9b9380585d07bcf118438a5aff683"
+        }
+      ]
+    },
+    {
       "version": "0.62.15",
       "tag": "v0.62.15",
       "at": "2026-11-06T06:18:38+09:00",
