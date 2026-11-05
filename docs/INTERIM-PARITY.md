@@ -32,18 +32,18 @@ Status: **equal** S holds or does the same, **better** S does more or does it mo
 
 | Q holds or does | S and agenv | Status | Proof |
 | --- | --- | --- | --- |
-| `vg-cli-proxy-api` hidden logon task, 999/PT1M restart | `agenv-cli-proxy-api` from the product manifest, registered by `bootstrap.ps1`; not registered here, since two tasks would fight for the CPA port | missing (on this machine) | `18-verify-live-agenv.log`; `16-bootstrap-dryrun.log` plans it |
-| `vg-omo-shims` hourly shim repair | `agenv-omo-shims`, same runner; not registered here | missing (on this machine) | same |
-| `vg-skill-links` hourly junction pass over the skill checkouts | `agenv-skill-links`, same runner; not registered here | missing (on this machine) | same |
+| `vg-cli-proxy-api` hidden logon task, 999/PT1M restart | `agenv-cli-proxy-api` from the product manifest, registered by `repair-service.ps1`; on 2026-11-06 it took port 8317 over from the `vg-` task, which was then unregistered | equal | `vibeghost-retire/cutover-cpa.log`, `cpa-probe.log` |
+| `vg-omo-shims` hourly shim repair | `agenv-omo-shims`, same runner, hidden under `conhost --headless`; ran once with exit 0 before the `vg-` task was unregistered | equal | `vibeghost-retire/cutover-omo.log` |
+| `vg-skill-links` hourly junction pass over the skill checkouts | `agenv-skill-links`, same runner and sources; ran once with exit 0 (109 skills, 0 repairs) before the `vg-` task was unregistered | equal | `vibeghost-retire/cutover-links.log` |
 | skill packages installed by the skills CLI (`skillPackages`, `skillInstall`) | the same lists in S, installed by `bootstrap.ps1` with the profile's own arguments | equal | `16-bootstrap-dryrun.log` |
-| Desktop `cli-proxy-api-start.cmd` hardlinked from Q | the same launcher in `launchers/`, installed by `copy-desktop-launchers.ps1`; the Desktop copy is still Q's | missing (on this machine) | Desktop listing |
+| Desktop `cli-proxy-api-start.cmd` hardlinked from Q | the same launcher in `launchers/`, starting `agenv-cli-proxy-api`, hardlinked onto the Desktop by `copy-desktop-launchers.ps1` | equal | `vibeghost-retire/desktop-launcher.log` |
 | restore by `bootstrap.ps1` from a checkout with PowerShell 7 | `agenv load`, a native binary with no Node, Git or checkout, a plan digest and rollback copies; `bootstrap.ps1` still covers the lists above | better | README Platforms; `guest-win11/happy.json` |
 
 ## Verification and retirement
 
 | Q holds or does | S and agenv | Status | Proof |
 | --- | --- | --- | --- |
-| `verify.ps1 -Mode Live` | the same script against S: 250 of 256 checks pass; the six failures are the three unregistered tasks, the CPA launcher row above, the live global memory mid-edit and a Vercel audit outside both | worse until the tasks move | `18-verify-live-agenv.log` |
+| `verify.ps1 -Mode Live` | the same script against S: 260 of 262 checks pass; the two failures are the live global memory edited after the last save and a Vercel audit, both outside this product | equal | `vibeghost-retire/verify-live-1.log` |
 | load on this machine | `agenv load --include-secrets` against S: nothing to do | equal | `10-load-dryrun-zero.json` |
 | restore on a clean machine | the same case without secrets passed on 2026-11-04 (every saved file written, a second load left only planned gaps); with `--param secrets=1` and the release candidate of a05f2a3 the guest planned the load (exit 3, every tool and secret file listed) and the 10-minute case limit stopped the apply, and a rerun with a 2-hour limit stalled when Hyper-V's PowerShell Direct session to the guest broke | worse until the secrets run finishes | `agenv-execution/task-45/live-windows/happy.json`; `guest-win11/happy.json` |
 | retirement of Q | `lab/retire-interim.mjs` refuses without a founder verdict file (exit 3), archives only on a green verdict whose parity digest matches and whose repository id is Q's, and never deletes | not run | `17-retire-interim-dryrun.json` |
