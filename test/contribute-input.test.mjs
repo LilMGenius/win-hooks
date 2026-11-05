@@ -38,6 +38,10 @@ test('contribute refuses an unknown --kind and an unreadable --receipt as invali
   const receipt = await cli(w, ['contribute', '--adapter', 'codex', '--os', 'windows', '--operation', 'install', '--receipt', path.join(w.root, 'receipt.json'), '--json']);
   assert.equal(receipt.exit, 2, receipt.out);
   assert.match(receipt.out, /is not a readable JSON receipt/);
+  writeFileSync(path.join(w.root, 'other.json'), '{"model":"x"}');
+  const other = await cli(w, ['contribute', '--adapter', 'opencode', '--os', 'windows', '--operation', 'install', '--kind', 'gap', '--receipt', path.join(w.root, 'other.json'), '--json']);
+  assert.equal(other.exit, 2, other.out);
+  assert.match(other.out, /is not a QA receipt: it has no case, variant, tier, status/);
 });
 
 const cli = (w, args) => w.cli(args);
