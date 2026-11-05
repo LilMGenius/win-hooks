@@ -47,6 +47,20 @@ export function profileRoot(values, env = process.env) {
 }
 
 // The cli-proxy-api home a profile declares, needed to expand {CLI_PROXY_API_HOME} in its paths.
+// The command that approves a preview: the same command with every flag that shaped the preview,
+// then --approve and its digest, as an argument list and as one line a person can paste. A
+// preview made with --data-root or --include-secrets has a different digest without them, so a
+// hint that dropped them would name a run that refuses its own approval.
+export function approveCommand(command, values, flags, digest) {
+  const argv = ['agenv', command];
+  for (const f of flags) {
+    if (values[f] === true) argv.push('--' + f);
+    else if (typeof values[f] === 'string') argv.push('--' + f, f.endsWith('root') ? path.resolve(values[f]) : values[f]);
+  }
+  argv.push('--approve', digest);
+  return { argv, line: argv.map((a) => (/[\s"']/.test(a) ? '"' + a.replaceAll('"', '\\"') + '"' : a)).join(' ') };
+}
+
 export function cliProxyApiHome(profile, home, platform) {
   const env = profile.env ?? {};
   const value = platform !== 'win32' && env.CLI_PROXY_API_HOME_POSIX ? env.CLI_PROXY_API_HOME_POSIX : env.CLI_PROXY_API_HOME;

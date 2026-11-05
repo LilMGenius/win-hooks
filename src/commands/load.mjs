@@ -5,7 +5,7 @@ import { builtinRegistry, inspect, loadSupport } from '../inventory.mjs';
 import { executorAdapter, planTools } from '../lifecycle.mjs';
 import { EXIT } from '../schema.mjs';
 import { heldKeys, signingAdapter } from '../signing.mjs';
-import { cliProxyApiHome, jobs, profileRoot } from './context.mjs';
+import { approveCommand, cliProxyApiHome, jobs, profileRoot } from './context.mjs';
 
 export async function load(values, m) {
   const parallel = jobs(values);
@@ -22,10 +22,11 @@ export async function load(values, m) {
   const report = { plan: { digest: planned.digest, actions } };
   if (!actions.length) return { status: 'satisfied', exitCode: EXIT.ok, ...report, lines: ['nothing to load; this machine already matches the profile'] };
   const lines = actions.map((a) => a.operation + ' ' + a.target + (a.blocked ? ' (blocked, ' + a.blocked.status + ': ' + a.blocked.reason + ')' : a.requires !== 'none' ? ' (' + a.requires + ')' : ''));
-  if (!values.approve) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: [...lines, 'to apply this plan run: agenv load --approve ' + planned.digest] };
+  const next = approveCommand('load', values, ['data-root', 'state-root', 'include-secrets', 'jobs'], planned.digest);
+  if (!values.approve) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, next: next.argv, lines: [...lines, 'to apply this plan run: ' + next.line] };
   // A refused approval is answered before the journal opens, since opening it creates the state
   // root, and a stale or forged request must leave the machine as it was.
-  if (values.approve !== planned.digest) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: ['approval does not name this plan; the current plan is ' + planned.digest] };
+  if (values.approve !== planned.digest) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, next: next.argv, lines: ['approval does not name this plan; to apply the current plan run: ' + next.line] };
   try {
     const adapters = Object.fromEntries(registry.ids().filter((id) => registry.get(id).lifecycle).map((id) => [id, executorAdapter(registry.get(id), ctx)]));
     if (signing) adapters['signing-keys'] = signingAdapter({ dataRoot, gpg: signing.gpg, env: m.env, platform: m.platform });
@@ -33,7 +34,7 @@ export async function load(values, m) {
     const results = run.results.map((r) => ({ actionId: r.actionId, operation: r.operation, status: r.status, summary: r.evidence[0]?.summary, ...(r.evidence.length > 1 ? { steps: r.evidence.slice(1).map((e) => e.summary) } : {}) }));
     return { status: run.exitCode === 0 ? 'changed' : 'failed', exitCode: run.exitCode, ...report, runId: run.runId, results, lines: results.map((r) => r.status + ' ' + r.summary) };
   } catch (e) {
-    if (e instanceof LoadError) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: [e.message + '; the current plan is ' + planned.digest] };
+    if (e instanceof LoadError) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, next: next.argv, lines: [e.message + '; to apply the current plan run: ' + next.line] };
     throw e;
   }
 }

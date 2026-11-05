@@ -11,7 +11,7 @@ import { commitSave, prepareSave, preview, SaveError } from '../save.mjs';
 import { EXIT } from '../schema.mjs';
 import { exportSigning } from '../signing.mjs';
 import { ensureSnapshot, publishSnapshot, remoteOf, SnapshotError } from '../snapshot.mjs';
-import { cliProxyApiHome, profileRoot, UsageError } from './context.mjs';
+import { approveCommand, cliProxyApiHome, profileRoot, UsageError } from './context.mjs';
 import { withTools } from './init.mjs';
 
 // With no --data-root and no AGENV_DATA_ROOT, save goes to the snapshot repository S that
@@ -47,13 +47,14 @@ export async function save(values, m) {
   const report = { ...where, preview: { digest: p.digest, changes: p.changes, listChanges: p.listChanges, authRequirements: p.authRequirements, conflicts: p.conflicts, refused: p.refused, failures: p.failures } };
   if (prepared.status === 'satisfied') return { status: 'satisfied', exitCode: EXIT.ok, ...report, lines: ['nothing to save; the profile matches this machine'] };
   if (p.blocked) return { status: prepared.status, exitCode: prepared.status === 'conflict' ? EXIT.conflict : EXIT.failure, ...report, lines };
-  if (!values.approve) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: [...lines, 'to write these changes run: agenv save --approve ' + p.digest] };
+  const next = approveCommand('save', values, ['data-root', 'state-root', 'select', 'include-secrets'], p.digest);
+  if (!values.approve) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, next: next.argv, lines: [...lines, 'to write these changes run: ' + next.line] };
   try {
     const done = commitSave(prepared, { approval: values.approve });
     const pushed = snapshot && done.written.length ? await publishSnapshot(dataRoot, m, done.written) : null;
     return { status: done.status, exitCode: EXIT.ok, ...report, written: done.written, ...(pushed ? { pushed } : {}), lines: [...done.written.map((w) => 'wrote ' + w), ...(pushed ? ['pushed ' + pushed.commit.slice(0, 12) + ' to ' + snapshot.repository + ' (' + snapshot.visibility + ')'] : [])] };
   } catch (e) {
-    if (e instanceof SaveError) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, lines: [e.message + '; the current preview is ' + p.digest] };
+    if (e instanceof SaveError) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, next: next.argv, lines: [e.message + '; to write the current preview run: ' + next.line] };
     throw e;
   }
 }
