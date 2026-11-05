@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.6",
+      "tag": "v0.62.6",
+      "at": "2026-11-05T23:49:29+09:00",
+      "through": "a6be485565fc5452fc82386f6976e221f22e3107",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "snapshot",
+          "subject": "snapshot.ps1 copied whole files a profile saves in part",
+          "breaking": false,
+          "sha": "a6be485565fc5452fc82386f6976e221f22e3107"
+        }
+      ]
+    },
+    {
       "version": "0.62.5",
       "tag": "v0.62.5",
       "at": "2026-11-05T23:42:51+09:00",
