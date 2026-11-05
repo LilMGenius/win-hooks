@@ -2,6 +2,42 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.8",
+      "tag": "v0.62.8",
+      "at": "2026-11-06T00:22:38+09:00",
+      "through": "b501edb8a767aedbea93d88cd11295b94b9e8764",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "the contribute skill checked the engine with genv --help",
+          "breaking": false,
+          "sha": "b501edb8a767aedbea93d88cd11295b94b9e8764"
+        },
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "the load skill had no undo or blocked-action guidance",
+          "breaking": false,
+          "sha": "b30b59c8d0d34aa9e6e7753837941c81b33c3550"
+        },
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "the save skill said agenv never pushes a save",
+          "breaking": false,
+          "sha": "2b1c448d0891a6367a98518dd92641bba0dcd9a6"
+        },
+        {
+          "type": "fix",
+          "scope": "contribute",
+          "subject": "a JSON file that was not a QA receipt crashed it",
+          "breaking": false,
+          "sha": "c19408ee17177f80bf2512346679eeced26fa927"
+        }
+      ]
+    },
+    {
       "version": "0.62.7",
       "tag": "v0.62.7",
       "at": "2026-11-05T23:57:55+09:00",
