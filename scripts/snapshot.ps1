@@ -115,7 +115,8 @@ foreach ($d in $manifest.dirs) {
 }
 
 Write-Step 'GPG signing key'
-if (-not $IncludeSecrets) { Write-Skip 'signing key (use -IncludeSecrets)' }
+if ($manifest.PSObject.Properties['signingKeys']) { Write-Skip 'signing keys (signingKeys: captured by agenv save --include-secrets)' }
+elseif (-not $IncludeSecrets) { Write-Skip 'signing key (use -IncludeSecrets)' }
 else {
     $gpgExe = if ($IsWindows -and (Test-Path $manifest.git.gpgProgram.windows)) { $manifest.git.gpgProgram.windows } else { 'gpg' }
     $keyDir = Join-Path $root $manifest.git.keyDir

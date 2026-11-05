@@ -154,7 +154,11 @@ if ($IsWindows -and (Test-Path $gpgProgram)) {
 # fails with 'No public key' because gpg re-looks-up the public half.
 $gpgExe = if ($IsWindows -and (Test-Path $gpgProgram)) { $gpgProgram } else { 'gpg' }
 $keyDir = Join-Path $root $manifest.git.keyDir
-if ($DryRun) { Write-Info ('DRYRUN import signing key from ' + $manifest.git.keyDir) }
+# A profile that names signingKeys carries the secret key files themselves, which step 6 copies
+# into the keyring; its public keys and owner trust are imported after that step.
+$signingKeys = $manifest.PSObject.Properties['signingKeys'] ? $manifest.signingKeys : $null
+if ($signingKeys) { Write-Info ('signing keys named by signingKeys are imported after step 6') }
+elseif ($DryRun) { Write-Info ('DRYRUN import signing key from ' + $manifest.git.keyDir) }
 elseif ($SkipSecrets) { Write-Skip 'signing key import (-SkipSecrets)' }
 elseif (-not (Get-Command $gpgExe -ErrorAction SilentlyContinue)) {
     Write-Skip 'gpg not found - commits will fail until it is installed and the key imported'
@@ -209,6 +213,23 @@ foreach ($d in $manifest.dirs) {
     Invoke-Step ($d.repo + ' -> ' + $dest) {
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
         Restore-Tree -SrcRoot $src -DestRoot $dest
+    }
+}
+
+if ($signingKeys -and -not $SkipSecrets) {
+    $skDir = Join-Path $root $signingKeys.repo
+    if ($DryRun) { Write-Info ('DRYRUN import public keys and owner trust from ' + $signingKeys.repo) }
+    elseif (-not (Get-Command $gpgExe -ErrorAction SilentlyContinue)) { Write-Skip 'gpg not found - commits will fail until it is installed and the keys imported' }
+    elseif (-not (Test-Path (Join-Path $skDir 'public-keys.asc'))) { Write-Skip ('signing keys not in repo (' + $signingKeys.repo + ')') }
+    else {
+        Invoke-Step 'import signing keys' {
+            & $gpgExe --batch --import (Join-Path $skDir 'public-keys.asc') 2>&1 | Out-Null
+            & $gpgExe --batch --import-ownertrust (Join-Path $skDir 'ownertrust.txt') 2>&1 | Out-Null
+            foreach ($k in $signingKeys.keys) {
+                & $gpgExe --batch --list-secret-keys $k 2>&1 | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw ('public key imported but gpg lists no secret key for ' + $k) }
+            }
+        }
     }
 }
 

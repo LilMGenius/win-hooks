@@ -202,9 +202,17 @@ if (Test-Path $claudeSettings) {
     }
 } else { Test-Check $false 'claude/settings.json present for integrity check' }
 
-$keyDir = Join-Path $root $manifest.git.keyDir
-foreach ($n in @('public-key.asc', 'signing-key.asc', 'ownertrust.txt')) {
-    Test-Check (Test-Path (Join-Path $keyDir $n)) ('signing key part: ' + $manifest.git.keyDir + '/' + $n)
+# signingKeys carries public keys, owner trust and the secret key files (src/signing.mjs); an older
+# profile carries one armored secret key export.
+if ($manifest.PSObject.Properties['signingKeys']) {
+    $keyDir = Join-Path $root $manifest.signingKeys.repo
+    foreach ($n in @('public-keys.asc', 'ownertrust.txt')) { Test-Check (Test-Path (Join-Path $keyDir $n)) ('signing key part: ' + $manifest.signingKeys.repo + '/' + $n) }
+    Test-Check (@(Get-ChildItem -LiteralPath (Join-Path $keyDir 'private-keys-v1.d') -Filter '*.key' -File -ErrorAction SilentlyContinue).Count -gt 0) ('signing key part: ' + $manifest.signingKeys.repo + '/private-keys-v1.d')
+} else {
+    $keyDir = Join-Path $root $manifest.git.keyDir
+    foreach ($n in @('public-key.asc', 'signing-key.asc', 'ownertrust.txt')) {
+        Test-Check (Test-Path (Join-Path $keyDir $n)) ('signing key part: ' + $manifest.git.keyDir + '/' + $n)
+    }
 }
 
 $cpa = Join-Path $root 'configs/cli-proxy-api/config.yaml'
