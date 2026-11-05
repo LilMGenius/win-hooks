@@ -298,9 +298,13 @@ export const LISTS = [
     items: (p, ctx) => {
       const out = Object.entries(p.git?.config ?? {}).map(([k, v]) => item('git', k + '=' + v, { name: k, value: String(v) }));
       const gpg = ctx.platform === 'win32' ? p.git?.gpgProgram?.windows : null;
-      if (gpg && existsSync(gpg)) {
-        out.push(item('git', 'gpg.program=' + gpg, { name: 'gpg.program', value: gpg }));
-        out.push(item('git', 'PATH ' + path.win32.dirname(gpg.replaceAll('/', '\\')), { dir: path.win32.dirname(gpg.replaceAll('/', '\\')) }));
+      // The gpg is either here already or arrives with Git for Windows from the winget list of the
+      // same load (agenv's own git is MinGit, which ships none); then both entries wait for it.
+      const gitForWindows = (p.packageLists?.wingetPackages ?? []).find((x) => /^(winget:)?Git\.Git$/i.test(x));
+      if (gpg && (existsSync(gpg) || gitForWindows)) {
+        const after = gitForWindows && !existsSync(gpg) ? { after: ['packageLists.wingetPackages:' + gitForWindows] } : {};
+        out.push(item('git', 'gpg.program=' + gpg, { name: 'gpg.program', value: gpg, ...after }));
+        out.push(item('git', 'PATH ' + path.win32.dirname(gpg.replaceAll('/', '\\')), { dir: path.win32.dirname(gpg.replaceAll('/', '\\')), ...after }));
       }
       return out;
     },

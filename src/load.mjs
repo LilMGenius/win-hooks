@@ -106,9 +106,12 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   const sk = profile.signingKeys;
   if (sk && includeSecrets && signing && existsSync(path.join(dataRoot, sk.repo))) {
     const missing = sk.keys.filter((k) => !signing.held.includes(k));
-    const gpgMayInstall = installing.has('gpg') || (platform === 'win32' && installing.has('git') && profile.git?.gpgProgram?.windows);
+    // agenv's own git is MinGit, which ships no gpg; Git for Windows or GnuPG from the winget list of
+    // the same load brings the gpg the profile names, so the import waits for that entry instead.
+    const gpgLists = lists.filter((l) => l.inputs?.list === 'packageLists.wingetPackages' && /^(winget:)?(Git\.Git|GnuPG\.GnuPG|GnuPG\.Gpg4win)$/i.test(l.inputs.item ?? '') && !l.block).map((l) => l.id);
+    const gpgMayInstall = installing.has('gpg') || (platform === 'win32' && (installing.has('git') || gpgLists.length) && profile.git?.gpgProgram?.windows);
     const block = signing.gpg || gpgMayInstall ? {} : { block: { status: 'unsupported', code: 'missing-manager', reason: 'gpg is not on PATH and git names no gpg.program, so the signing keys cannot be imported; install Git for Windows or GnuPG and load again' } };
-    if (missing.length) desired.push({ id: 'signing-keys', adapterId: 'signing-keys', operation: 'auth', inputs: { repo: sk.repo, keys: missing.join(',') }, writes: ['config:gpg/signing-keys'], soft: [...softAfterTools, ...desired.filter((d) => d.id.startsWith('secrets/')).map((d) => d.id)], permissions: ['write-home'], ...block });
+    if (missing.length) desired.push({ id: 'signing-keys', adapterId: 'signing-keys', operation: 'auth', inputs: { repo: sk.repo, keys: missing.join(',') }, writes: ['config:gpg/signing-keys'], soft: [...softAfterTools, ...gpgLists, ...desired.filter((d) => d.id.startsWith('secrets/')).map((d) => d.id)], permissions: ['write-home'], ...block });
   }
   if (toolPlan) {
     for (const t of toolPlan) {

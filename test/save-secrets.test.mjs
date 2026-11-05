@@ -142,6 +142,21 @@ test('signing import waits for Git installed in the same load', (t) => {
   assert.ok(imp.runsAfter.includes(install.action.actionId));
 });
 
+// Measured 2026-11-06 on the clean Windows guest: agenv installs MinGit, which ships no gpg, and the
+// gpg the profile names comes with Git for Windows from the winget list, which ran after the import.
+test('signing import waits for Git for Windows from the winget list of the same load', (t) => {
+  const fpr = '0123456789ABCDEF0123456789ABCDEF01234567';
+  const profile = { ...keyProfile(true), git: { gpgProgram: { windows: 'C:/Program Files/Git/usr/bin/gpg.exe' } }, signingKeys: { repo: 'secrets/gpg', keys: [fpr] } };
+  const { home, dataRoot } = setup(t, profile);
+  mkdirSync(path.join(dataRoot, 'secrets/gpg'), { recursive: true });
+  const lists = [{ id: 'list:packageLists.wingetPackages:Git.Git', adapterId: 'lists', operation: 'configure', inputs: { list: 'packageLists.wingetPackages', item: 'Git.Git' }, writes: ['package:winget/Git.Git'], after: [], permissions: ['network', 'write-home'] }];
+  const actions = planLoad({ dataRoot, profile, home, platform: 'win32', includeSecrets: true, toolPlan: [], signing: { gpg: null, held: [] }, lists }).plan.actions;
+  const git = actions.find((a) => a.action.inputs.item === 'Git.Git');
+  const imp = actions.find((a) => a.action.adapterId === 'signing-keys');
+  assert.equal(imp.blocked, undefined);
+  assert.ok(imp.runsAfter?.includes(git.action.actionId), 'the import runs after Git for Windows installs');
+});
+
 test('a Git install makes gpg available to the same load and the imported secret is listed', async (t) => {
   const fpr = '0123456789ABCDEF0123456789ABCDEF01234567';
   const { home, dataRoot } = setup(t, keyProfile(true));

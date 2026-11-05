@@ -82,6 +82,16 @@ test('load plans only the missing list entries, runs each owner program, and a s
   assert.deepEqual(second.planned.plan.actions, []);
 });
 
+// Measured 2026-11-06 on the clean Windows guest: gpg.exe was not there yet when the load planned, so
+// git never got its gpg.program though Git for Windows arrived from the winget list of that load.
+test('git gets the gpg Git for Windows ships when the winget list of the same load installs it', async (t) => {
+  const m = machine(t, {});
+  const p = { git: { config: {}, gpgProgram: { windows: path.join(m.root, 'Git', 'usr', 'bin', 'gpg.exe') } }, packageLists: { wingetPackages: ['Git.Git'] } };
+  const items = (await planLists({ profile: p, ctx: { ...m.ctx, platform: 'win32' } })).desired.filter((d) => d.inputs.list === 'git');
+  assert.deepEqual(items.map((d) => d.inputs.item.split(/[= ]/)[0]).sort(), ['PATH', 'gpg.program']);
+  assert.ok(items.every((d) => d.after.includes('list:packageLists.wingetPackages:Git.Git') || d.after.length === 0), 'ordered after the Git for Windows entry when it is planned');
+});
+
 test('a list whose program is missing is one blocked action naming it, and nothing runs for it', async (t) => {
   const m = machine(t, {});
   const lists = await planLists({ profile: { vscodeExtensions: ['a.b'], ghExtensions: ['x/y'] }, ctx: { ...m.ctx, env: { ...m.ctx.env, PATH: path.dirname(process.execPath) } } });
