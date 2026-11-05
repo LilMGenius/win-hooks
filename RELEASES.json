@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.1",
+      "tag": "v0.62.1",
+      "at": "2026-11-05T23:06:12+09:00",
+      "through": "624bb60870f0e330f795d097c933416719a30f31",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "rhwp support cells named no recording revision",
+          "breaking": false,
+          "sha": "624bb60870f0e330f795d097c933416719a30f31"
+        }
+      ]
+    },
+    {
       "version": "0.62.0",
       "tag": "v0.62.0",
       "at": "2026-11-05T23:02:32+09:00",
