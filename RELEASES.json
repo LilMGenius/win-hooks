@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.9",
+      "tag": "v0.62.9",
+      "at": "2026-11-06T01:23:22+09:00",
+      "through": "0c011a05c61db477e0f89cd9cf979c847cbd55bc",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "scripts",
+          "subject": "the CPA launcher came from a profile that never saves it",
+          "breaking": false,
+          "sha": "2d46ab8dd074161a021c9a30f0bd2710d8c6144f"
+        }
+      ]
+    },
+    {
       "version": "0.62.8",
       "tag": "v0.62.8",
       "at": "2026-11-06T00:22:38+09:00",
