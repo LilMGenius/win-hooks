@@ -56,8 +56,8 @@ PowerShell 7 is the shared implementation, so a check that passes on one platfor
 
 | Surface | Measured | Where |
 | --- | --- | --- |
-| `verify.ps1 -Mode Repo`, `bootstrap.ps1 -DryRun` against the synthetic profile in `test/fixtures/profile` | yes | CI matrix, windows-latest and macos-latest and ubuntu-latest |
-| `.sh` and `.command` syntax | yes | CI, macos-latest and ubuntu-latest |
+| `verify.ps1 -Mode Repo`, `bootstrap.ps1 -DryRun` against the synthetic profile in `test/fixtures/profile` | yes on Windows and Linux; no macOS run on record | CI matrix: windows-latest and ubuntu-latest on every push; the weekly macos-latest leg has not started in any run on record (since 2026-11-03), hosted minutes being refused for the account's spending limit, and it is skipped while `RUNNER_MODE` is self-hosted |
+| `.sh` and `.command` syntax | yes on Linux | CI, ubuntu-latest; the macos-latest leg as above |
 | `verify.ps1 -Mode Live`, scheduled task, PATH and env writes | yes, Windows only | the capture machine |
 | POSIX side effects of a real restore: rc-file PATH append, env values reaching a new shell, `.command` double-click and its elevation prompt | no | a dry run never executes a step body, and no macOS or Linux machine has run one |
 
