@@ -1,4 +1,4 @@
 interface:
   display_name: "Contribute"
   short_description: "Draft a redacted agenv issue or pull request for approval"
-  default_prompt: "Use $contribute to turn this agenv gap into a draft I can review."
+  default_prompt: "Use $contribute to triage this agenv finding and draft a report I can review before anything is sent."
