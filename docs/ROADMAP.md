@@ -35,7 +35,7 @@ Counted from [`support.json`](../support.json) by `node scripts/support-table.mj
 | --- | --- | --- | --- |
 | 1 | Snapshot and restore of Codex, Claude Code, CLIProxyAPI and OpenCodex settings, with home paths tokenized | ✅ Done | `manifest.json` files and dirs, `scripts/snapshot.ps1`, `scripts/bootstrap.ps1` |
 | 2 | Hidden CLIProxyAPI service task and launchers | ✅ Done | `scripts/repair-service.ps1`, `launchers/` |
-| 3 | Manifest lists follow the machine both ways: npm globals, Codex and Claude plugins, VS Code extensions | ✅ Done | `Set-ManifestList` in `scripts/common.ps1` |
+| 3 | Manifest lists follow the machine both ways: `agenv save` reads npm globals, Claude and Codex plugins, MCP servers, ChatGPT connectors, Chrome, VS Code and gh extensions and every package list from the machine, and `agenv load` adds each missing entry with its owner tool and also restores the user environment, PATH entries, git config, skill packages and skill links; a manifest section neither handles fails `test/lists.test.mjs` unless its exclusion names a reason. Conda environments are read but not created, and derived artifacts are not re-derived | ✅ Done | `src/lists.mjs` |
 | 4 | Hourly omo shim repair task | ✅ Done | `scripts/repair-omo-shim-task.ps1` |
 | 5 | Supported-program registry rendered as the README tables, checked against the manifest | ✅ Done | `support.json`, `docs/SUPPORT-MATRIX.md`, `scripts/support-table.mjs` |
 | 6 | Deterministic save, load and init: one script per skill, ssotize-local link types recorded and restored, empty-home restore test | 🔨 In progress | `skills/save`, `skills/load`, `skills/init`, `scripts/` |
