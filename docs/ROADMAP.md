@@ -1,10 +1,10 @@
-# VibeGhost roadmap
+# show-me-the-env roadmap
 
 North star: a new machine becomes this machine's AI coding environment with one command, and `verify.ps1 -Mode Live` proves it. Every row below is judged again about every two weeks, as the global rule frontierTargets sets; a row that no longer holds leaves with its reason in the commit.
 
 ## Restore levels
 
-Driving automation is graded by SAE J3016 from 0 (no automation) to 5 (anywhere, no driver). VibeGhost uses the same ladder for how much of a machine comes back without a person.
+Driving automation is graded by SAE J3016 from 0 (no automation) to 5 (anywhere, no driver). show-me-the-env uses the same ladder for how much of a machine comes back without a person.
 
 | Level | What comes back | Proof | Position |
 | --- | --- | --- | --- |
