@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.2",
+      "tag": "v0.62.2",
+      "at": "2026-11-05T23:10:56+09:00",
+      "through": "941664d768d95b5db9b8c7af8d223256d9739130",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "snapshot",
+          "subject": "a new snapshot did not ignore local-only records",
+          "breaking": false,
+          "sha": "941664d768d95b5db9b8c7af8d223256d9739130"
+        }
+      ]
+    },
+    {
       "version": "0.62.1",
       "tag": "v0.62.1",
       "at": "2026-11-05T23:06:12+09:00",
