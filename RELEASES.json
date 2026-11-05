@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.3",
+      "tag": "v0.62.3",
+      "at": "2026-11-05T23:15:48+09:00",
+      "through": "74c32a81ed4797f67fad7abe137dd66b0ede793a",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "adapters",
+          "subject": "saving CLIProxyAPI accounts took its request logs too",
+          "breaking": false,
+          "sha": "74c32a81ed4797f67fad7abe137dd66b0ede793a"
+        }
+      ]
+    },
+    {
       "version": "0.62.2",
       "tag": "v0.62.2",
       "at": "2026-11-05T23:10:56+09:00",
