@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.10",
+      "tag": "v0.62.10",
+      "at": "2026-11-06T01:38:17+09:00",
+      "through": "45f774b116f2d5b58553a9a7befa09c514c3dbac",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "agenv load and save left every manifest list to bootstrap",
+          "breaking": false,
+          "sha": "27c312cbd088318cadddf65198189d97efcb4fcb"
+        }
+      ]
+    },
+    {
       "version": "0.62.9",
       "tag": "v0.62.9",
       "at": "2026-11-06T01:23:22+09:00",
