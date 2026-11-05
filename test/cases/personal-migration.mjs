@@ -39,10 +39,10 @@ export async function happy(ctx) {
   const L = await ledger(await ls(ctx, q), sFiles)
   writeFileSync(path.join(ROOT, ".omo", "evidence", "agenv-execution", "task-45", "parity.json"), JSON.stringify(L, null, 2) + "\n")
   ctx.check("every-path-classified", L.unexplained.length === 0 && L.rows.every((r) => r.status !== "missing" || r.gap), { totals: L.totals, unexplained: L.unexplained })
-  ctx.check("secrets-kept-in-q", L.rows.filter((r) => r.path.startsWith("secrets/")).every((r) => r.status === "excluded"), null)
-  ctx.check("s-holds-no-secret", sFiles.length > 0 && sFiles.every((f) => !f.startsWith("secrets/")), { files: sFiles.length })
   const vis = (await ctx.run(GHP(), ["repo", "view", "LilMGenius/.agenv", "--json", "visibility", "--jq", ".visibility"], { env: process.env })).stdout.toString().trim()
   ctx.check("s-private", vis === "PRIVATE", vis)
+  // S carries secrets only as its owner opted in, and only while GitHub reports it private.
+  ctx.check("s-secrets-only-when-private", sFiles.length > 0 && (vis === "PRIVATE" || sFiles.every((f) => !f.startsWith("secrets/"))), { secrets: sFiles.filter((f) => f.startsWith("secrets/")).length, visibility: vis })
 }
 
 export async function failure(ctx) {
@@ -50,10 +50,20 @@ export async function failure(ctx) {
   const row = L.rows.find((r) => r.path === "configs/acme-editor/settings.json")
   ctx.check("unowned-path-reproduced", row?.status === "reproduced", row)
   ctx.check("unowned-path-named", row?.status === "missing" && row.adapter === null && /acme-editor/.test(row.gap), row)
-  const s = snapshotDir()
-  const sFiles = await ls(ctx, s)
-  ctx.check("secrets-saved-without-confirmation", sFiles.some((f) => f.startsWith("secrets/")), null)
-  ctx.check("secrets-left-out", sFiles.length > 0 && !sFiles.some((f) => f.startsWith("secrets/")), { files: sFiles.length })
+  // A save without secret confirmation leaves every secrets/ entry out, an opted-in one included,
+  // read from agenv save itself in a disposable home.
+  const home = ctx.tmp("home")
+  const dataRoot = ctx.tmp("data")
+  mkdirSync(path.join(home, ".gnupg", "private-keys-v1.d"), { recursive: true })
+  writeFileSync(path.join(home, ".gnupg", "private-keys-v1.d", "A.key"), "k")
+  const profile = { files: [], dirs: [{ repo: "secrets/gpg/private-keys-v1.d", live: "{HOME}/.gnupg/private-keys-v1.d", keyMaterial: true }] }
+  writeFileSync(path.join(dataRoot, "manifest.json"), JSON.stringify(profile))
+  const r = await ctx.run(process.execPath, [path.join(ROOT, "bin", "agenv.mjs"), "save", "--data-root", dataRoot, "--state-root", ctx.tmp("state"), "--json"], { env: { ...process.env, HOME: home, USERPROFILE: home } })
+  let saved = null
+  let signIn = []
+  try { const p = JSON.parse(r.stdout.toString()).preview; saved = p.changes.map((c) => c.path); signIn = p.authRequirements.map((a) => a.repo) } catch {}
+  ctx.check("secrets-saved-without-confirmation", Boolean(saved?.some((f) => f.startsWith("secrets/"))), saved)
+  ctx.check("secrets-left-out", Array.isArray(saved) && !saved.some((f) => f.startsWith("secrets/")) && signIn.includes("secrets/gpg/private-keys-v1.d"), { saved, signIn })
   ctx.expectFail(["unowned-path-reproduced", "secrets-saved-without-confirmation"])
 }
 
@@ -77,7 +87,10 @@ export async function live(ctx, target) {
     ctx.check("pushed-" + path.basename(dest), pushed.record.exit === 0 && pushed.json?.dest === dest, pushed.json)
   }
   const PS = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
-  const runner = ["param([string]$Out, [string]$Approve)", "$a = @('load', '--data-root', '" + base + "\\snapshot', '--json', '--state-root', '" + base + "\\state')", "if ($Approve) { $a += @('--approve', $Approve) }", "& '" + base + "\\agenv.exe' @a 1> \"$Out.json\" 2> \"$Out.err\"", "Set-Content -LiteralPath \"$Out.exit\" -Value $LASTEXITCODE"].join("\r\n")
+  // --param secrets=1 loads the snapshot's secrets/ entries too, as a restore of the person's own
+  // machine would; the guest is disposable and restored from its base snapshot before the run.
+  const secrets = ctx.params?.secrets ? ", '--include-secrets'" : ""
+  const runner = ["param([string]$Out, [string]$Approve)", "$a = @('load', '--data-root', '" + base + "\\snapshot', '--json', '--state-root', '" + base + "\\state'" + secrets + ")", "if ($Approve) { $a += @('--approve', $Approve) }", "& '" + base + "\\agenv.exe' @a 1> \"$Out.json\" 2> \"$Out.err\"", "Set-Content -LiteralPath \"$Out.exit\" -Value $LASTEXITCODE"].join("\r\n")
   writeFileSync(path.join(stage, "run.ps1"), runner)
   await lab(ctx, ["push", "--name", guest.name, "--src", path.join(stage, "run.ps1"), "--dest", base + "\\run.ps1"])
   const ps = (t) => [PS, "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(t, "utf16le").toString("base64")]
