@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.5",
+      "tag": "v0.62.5",
+      "at": "2026-11-05T23:42:51+09:00",
+      "through": "7873e9e7c5cadedd7524692428fc53cd457655c2",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "contribute",
+          "subject": "an unknown --kind or unreadable receipt was not refused",
+          "breaking": false,
+          "sha": "ac6a2c02e7da44c293b4810367d080a6928b46f1"
+        },
+        {
+          "type": "fix",
+          "scope": "init",
+          "subject": "an existing profile and unpinned tools showed only in text",
+          "breaking": false,
+          "sha": "bb69ef6768094bb002f620eef5c35d868b8f5c8c"
+        },
+        {
+          "type": "fix",
+          "scope": "cli",
+          "subject": "the approve hint of save and load dropped the preview's flags",
+          "breaking": false,
+          "sha": "e3b81fbed88884dbb7d763d5dd994bcb946239cc"
+        }
+      ]
+    },
+    {
       "version": "0.62.4",
       "tag": "v0.62.4",
       "at": "2026-11-05T23:26:33+09:00",
