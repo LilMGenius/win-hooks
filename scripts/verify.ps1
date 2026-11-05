@@ -300,12 +300,23 @@ if ($Mode -eq 'Live') {
         Test-Check ($undeclaredRemote.Count -eq 0) 'every installed codex remote plugin is declared in codexPlugins.remote'
         $undeclaredRemote | ForEach-Object { Write-Info $_ }
     }
+    $script:loadPlan = $null
     foreach ($f in $manifest.files) {
         $repoPath = Join-Path $root $f.repo
         $livePath = Expand-Token $f.live $manifest
         $optional = ($f.PSObject.Properties.Name -contains 'optional') -and $f.optional
         $winOnly = ($f.PSObject.Properties.Name -contains 'windowsOnly') -and $f.windowsOnly
         if ($winOnly -and -not $IsWindows) { Write-Skip ($f.repo + ' (windows only)'); continue }
+        # A partial entry (omit or only) differs from its live file by design; agenv load compares
+        # it field by field, so it is in sync exactly when a load plans no write for it.
+        if (@('omit', 'only') | Where-Object { $f.PSObject.Properties.Name -contains $_ }) {
+            if ($null -eq $script:loadPlan) {
+                $planJson = & node (Join-Path $app 'bin/agenv.mjs') load --data-root $root --json 2>$null
+                $script:loadPlan = try { @(($planJson | Out-String | ConvertFrom-Json).plan.actions | ForEach-Object target) } catch { @('<agenv load did not answer>') }
+            }
+            Test-Check ($script:loadPlan -notcontains $f.repo -and $script:loadPlan -notcontains '<agenv load did not answer>') ('in sync: ' + $f.repo + ' (fields agenv load compares)')
+            continue
+        }
         if (-not (Test-Path $livePath)) { Test-Check $false ('live missing: ' + $f.live) -Optional:$optional; continue }
         if (-not (Test-Path $repoPath)) { Test-Check $false ('repo missing: ' + $f.repo) -Optional:$optional; continue }
         $liveText = Get-Content $livePath -Raw -Encoding UTF8

@@ -68,6 +68,10 @@ foreach ($f in $manifest.files) {
     $winOnly = ($f.PSObject.Properties.Name -contains 'windowsOnly') -and $f.windowsOnly
     if ($winOnly -and -not $IsWindows) { Write-Skip ($f.repo + ' (windows only)'); continue }
     if ($f.repo -like 'secrets/*' -and -not $IncludeSecrets) { Write-Skip ($f.repo + ' (use -IncludeSecrets)'); continue }
+    # An entry naming omit or only keeps part of a file that also holds account or device state
+    # (~/.claude.json, Aside's settings); a whole-file copy would carry that state into the
+    # profile, so agenv save, which applies both, is the one capture for it.
+    if (@('omit', 'only') | Where-Object { $f.PSObject.Properties.Name -contains $_ }) { Write-Skip ($f.repo + ' (omit/only: captured by agenv save)'); continue }
     if (-not (Test-Path $live)) {
         if ($optional) { Remove-StaleCopy $f.repo } else { Write-Fail ('missing live source: ' + $live + '; restore it or remove its manifest entry') }
         continue
