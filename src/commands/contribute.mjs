@@ -15,6 +15,10 @@ import { EXIT } from '../schema.mjs';
 import { UsageError } from './context.mjs';
 
 // Sends through the person's own gh sign-in: an issue, or a draft pull request from a branch they
+// The findings draftContribution routes (src/contribute.mjs).
+const KINDS = ['gap', 'adapter-change', 'misconfiguration'];
+
+// Sends through the person's own gh sign-in: an issue, or a draft pull request from a branch they
 // pushed. agenv never pushes a branch or stores a token.
 function ghSubmitter(m, head) {
   return async ({ target, kind, title, body }) => {
@@ -37,9 +41,10 @@ export async function contribute(values, m) {
       return { status: r.status, exitCode: code, ...r, lines: [r.status === 'changed' ? 'sent: ' + r.ref : r.reason] };
     }
     if (!values.os || !values.operation || !(values.adapter || values.profile)) throw new UsageError('name --adapter or --profile, --os and --operation');
+    if (values.kind !== undefined && !KINDS.includes(values.kind)) throw new UsageError('--kind is one of ' + KINDS.join(', ') + ', not ' + values.kind);
     const registry = await builtinRegistry();
     const catalogIds = loadCatalog({ registry, support: loadSupport() }).map((e) => e.id);
-    const receipts = (values.receipt ?? []).map((f) => JSON.parse(readFileSync(f, 'utf8')));
+    const receipts = (values.receipt ?? []).map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch (e) { throw new UsageError('--receipt ' + f + ' is not a readable JSON receipt: ' + e.message); } });
     const finding = { kind: values.kind ?? 'gap', adapterId: values.adapter, profileId: values.profile, os: values.os, operation: values.operation, summary: values.summary, revision: values.revision, receipts };
     const draft = draftContribution(finding, { registry, catalogIds, home: m.home, existing: listDrafts(m.stateRoot) });
     if (draft.kind === 'doctor') return { status: 'satisfied', exitCode: EXIT.ok, route: draft, lines: [draft.reason] };
