@@ -254,6 +254,10 @@ const wingetId = (p) => (p.includes(':') ? p.split(/:(.*)/s) : ['winget', p]);
 // an entry export does not show is asked of winget list by its id before it counts as missing.
 async function wingetHas(ctx, p) {
   const [source, id] = wingetId(p);
+  // A list manager's package counts as there when its program already runs here, however it was
+  // installed (see managerEntries), so the source machine never gets a second copy from winget.
+  const exe = Object.values(PACKAGE_LISTS).map((m) => m.exe).find((x) => x !== 'winget' && ownsId(x, id));
+  if (exe && (await locate(ctx, exe, true))) return true;
   const r = await exec(ctx, ['winget', 'list', '--id', id, '--exact', '--source', source, '--accept-source-agreements', '--disable-interactivity'], { fresh: true, timeoutMs: 120_000 });
   return r.status === 'satisfied' && norm(r.text).includes(norm(id));
 }
@@ -654,6 +658,26 @@ export async function readLists({ profile, ctx, file }) {
     if (text === null) { skipped.push({ key: 'mcpServers.' + agent, reason: repo + ' is neither in the data root nor captured by this save' }); continue; }
     try { values['mcpServers.' + agent] = mcpServerLines(text, repo); } catch (e) { skipped.push({ key: 'mcpServers.' + agent, reason: repo + ': ' + e.message }); }
   }
+  if (Array.isArray(values['packageLists.wingetPackages'])) values['packageLists.wingetPackages'] = [...values['packageLists.wingetPackages'], ...(await managerEntries(ctx, profile, values['packageLists.wingetPackages']))];
   return { values, skipped };
+}
+
+// A manager whose package list the profile keeps, installed here some other way than winget (uv's
+// own installer, bun's install script, the .NET SDK with Visual Studio; measured 2026-11-06 on the
+// source machine), is saved as its winget package, so a new PC installs it before its list.
+async function managerEntries(ctx, profile, winget) {
+  const out = [];
+  for (const [sub, m] of Object.entries(PACKAGE_LISTS)) {
+    if (m.exe === 'winget' || !m.install || !(profile.packageLists?.[sub] ?? []).length) continue;
+    if (winget.some((x) => ownsId(m.exe, x.replace(/^winget:/, ''))) || !(await locate(ctx, m.exe, true))) continue;
+    let id = WINGET_OWNERS[m.exe]?.[0];
+    if (id?.endsWith('*')) {
+      const r = await exec(ctx, [m.exe, '--version'], { fresh: true, timeoutMs: 60_000 });
+      const major = r.status === 'satisfied' ? String(r.text).match(/^(\d+)\./m)?.[1] : null;
+      id = major ? id.slice(0, -1) + major : null;
+    }
+    if (id) out.push(id);
+  }
+  return out;
 }
 

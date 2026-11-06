@@ -35,6 +35,7 @@ else if (name === 'rustup' && cmd === 'toolchain list') out(have.map((x, i) => x
 else if (name === 'rustup' && args[1] === 'install') have.push(args[2]);
 else if (name === 'choco' && args[0] === 'list') out(['chocolatey|2.4.0', ...have.map((x) => x + '|1.0.0')].join('\n') + '\n');
 else if (name === 'choco' && args[0] === 'install') have.push(args[2]);
+else if (name === 'dotnet' && cmd === '--version') out('10.0.401\n');
 else if (name === 'dotnet' && cmd === 'tool list -g') out('Package Id      Version      Commands\n-------------------------------------\n' + have.map((x) => x + '      1.0.0      ' + x).join('\n') + '\n');
 else if (name === 'dotnet' && args[1] === 'install') have.push(args[3]);
 else if (name === 'gh' && cmd === 'extension list') out(have.map((x) => 'gh ' + x.split('/')[1] + '\t' + x + '\tv1.0.0').join('\n') + '\n');
@@ -116,6 +117,8 @@ test('save proposes each package list as its program reports it, remote plugins 
     ['packageLists.pnpmGlobals', [], ['vite']],
     ['packageLists.rustupToolchains', ['nightly'], []],
     ['packageLists.uvTools', [], ['httpie']],
+    // Every manager here is a fake outside winget, so save names the winget package of each.
+    ['packageLists.wingetPackages', [], ['Chocolatey.Chocolatey', 'Microsoft.DotNet.SDK.10', 'Oven-sh.Bun', 'Rustlang.Rustup', 'astral-sh.uv', 'pnpm.pnpm']],
   ].sort());
 });
 
@@ -143,6 +146,18 @@ test('a package list whose manager a winget entry of the same load installs is p
   const lists = await planLists({ profile: p, ctx: m.ctx });
   const rust = lists.desired.filter((d) => d.inputs.list === 'packageLists.rustupToolchains');
   assert.deepEqual(rust.map((d) => [d.inputs.item, d.block?.code ?? null, d.after]), [['nightly', null, ['list:packageLists.wingetPackages:Rustlang.Rustup']]]);
+});
+
+// Measured 2026-11-06: uv (its own installer), bun (its install script) and the .NET SDK (with Visual
+// Studio) ran on the source machine outside winget, so the profile named no way to install them and a
+// new PC could not restore uvTools, bunGlobals or dotnetTools.
+test('save adds the winget package of a list manager installed some other way, and load counts it there', async (t) => {
+  const m = machine(t, { winget: ['Example.Tool'], uv: ['ruff'], dotnet: ['dotnet-ef'] });
+  const declared = { packageLists: { wingetPackages: ['Example.Tool'], uvTools: ['ruff'], dotnetTools: ['dotnet-ef'], bunGlobals: [] } };
+  const lists = await readLists({ profile: declared, ctx: m.ctx, file: () => null });
+  assert.deepEqual(lists.values['packageLists.wingetPackages'], ['Example.Tool', 'astral-sh.uv', 'Microsoft.DotNet.SDK.10']);
+  const again = { packageLists: { ...declared.packageLists, wingetPackages: lists.values['packageLists.wingetPackages'] } };
+  assert.deepEqual((await planLists({ profile: again, ctx: m.ctx })).desired, [], 'a manager this machine already runs is not installed a second time');
 });
 
 test('a list waits for the winget entry of the same load that installs its program', async (t) => {
