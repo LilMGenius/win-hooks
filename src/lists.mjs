@@ -386,6 +386,22 @@ export const LISTS = [
     // or off state returns with settings.json.
     items: (p) => (p.claudePlugins?.enabled ?? []).filter((id) => !id.endsWith('@builtin')).map((id) => item('claudePlugins.enabled', id, { after: ['claudePlugins.marketplaces:' + id.split('@')[1]] })),
     skipped: (p) => (p.claudePlugins?.enabled ?? []).filter((id) => id.endsWith('@builtin')).map((id) => id + ' ships with Claude Code'),
+    // A plugin from a marketplace settings.json names on a private GitHub repository installs only
+    // once this machine can clone it, which needs the person's GitHub sign-in (measured 2026-11-06
+    // on the clean guest: openflirt@openflirt failed as not found in its marketplace, whose repository
+    // LilMGenius/openflirt answers 404 without one).
+    async refine(ctx, p, entries) {
+      const settings = ctx.dataRoot ? path.join(ctx.dataRoot, 'configs', 'claude', 'settings.json') : null;
+      if (!settings || !existsSync(settings)) return entries;
+      const known = readJson(settings).extraKnownMarketplaces ?? {};
+      const privateRepo = new Map();
+      for (const [name, m] of Object.entries(known)) {
+        if (p.claudePlugins?.marketplaces?.[name] || m?.source?.source !== 'github' || !m.source.repo) continue;
+        const r = await (ctx.fetch ?? fetch)('https://github.com/' + m.source.repo, { method: 'HEAD', redirect: 'manual' }).catch(() => null);
+        if (r?.status === 404) privateRepo.set(name, m.source.repo);
+      }
+      return entries.map((e) => { const repo = privateRepo.get(e.item.split('@')[1]); return repo ? { ...e, person: 'sign in to GitHub on this machine (gh auth login, then gh auth setup-git) so Claude Code can clone the private marketplace ' + repo + ', then load again to install ' + e.item } : e; });
+    },
     read: fromCommand(['claude', 'plugin', 'list', '--json'], (t) => JSON.parse(t).map((x) => x.id)),
     present: (e, r) => r.have.includes(e.item),
     ...manager('claude-plugin', (e) => ['claude', 'plugin', 'install', e.item], { owner: 'claude-code', resource: (id) => 'config:claude-plugin/' + id }),
@@ -528,7 +544,8 @@ export async function planLists({ profile, ctx, installing = new Set() }) {
   const reads = new Map();
   for (const spec of LISTS) {
     if (get(profile, spec.key) === undefined || !spec.read) continue;
-    const entries = spec.items(profile, ctx).map((e) => ({ ...e, profile }));
+    const listed = spec.items(profile, ctx).map((e) => ({ ...e, profile }));
+    const entries = spec.refine ? await spec.refine(ctx, profile, listed) : listed;
     const row = { key: spec.key, declared: entries.length, present: 0, missing: 0 };
     const note = spec.note?.(ctx);
     if (note) row.note = note;

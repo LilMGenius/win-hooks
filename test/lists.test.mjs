@@ -120,6 +120,17 @@ else if (args[0] === 'install') { const spec = args[args.length - 1]; const name
   assert.deepEqual(refused.results.map((r) => r.status), ['failed'], 'a file no declared package owns is never overwritten');
 });
 
+test('a plugin from a private GitHub marketplace waits for the person to sign in to GitHub', async (t) => {
+  const m = machine(t, { markets: ['official'], claude: [] });
+  const dataRoot = path.join(m.root, 'data');
+  mkdirSync(path.join(dataRoot, 'configs', 'claude'), { recursive: true });
+  writeFileSync(path.join(dataRoot, 'configs', 'claude', 'settings.json'), JSON.stringify({ extraKnownMarketplaces: { mine: { source: { source: 'github', repo: 'me/private' } }, open: { source: { source: 'github', repo: 'me/public' } } } }));
+  const ctx = { ...m.ctx, dataRoot, fetch: async (url) => ({ status: url.endsWith('/private') ? 404 : 200 }) };
+  const p = { claudePlugins: { marketplaces: { official: 'github:example/official' }, enabled: ['a@mine', 'b@open', 'c@official'] } };
+  const lists = await planLists({ profile: p, ctx });
+  assert.deepEqual(lists.desired.filter((d) => d.inputs.list === 'claudePlugins.enabled').map((d) => [d.inputs.item, d.block?.code ?? null]).sort(), [['a@mine', 'person-step'], ['b@open', null], ['c@official', null]]);
+});
+
 test('a list whose program is missing is one blocked action naming it, and nothing runs for it', async (t) => {
   const m = machine(t, {});
   const lists = await planLists({ profile: { vscodeExtensions: ['a.b'], ghExtensions: ['x/y'] }, ctx: { ...m.ctx, env: { ...m.ctx.env, PATH: path.dirname(process.execPath) } } });
@@ -169,4 +180,3 @@ test('coverage gate: a planted unknown section or packageLists manager turns it 
   assert.deepEqual(uncovered({ ...knownSections(), brewCasks: [] }), ['brewCasks (save)', 'brewCasks (load)']);
   assert.deepEqual(uncovered({ packageLists: { cargoCrates: [] } }), ['packageLists.cargoCrates (save) (load)']);
 });
-

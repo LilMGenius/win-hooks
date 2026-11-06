@@ -21,7 +21,7 @@ export async function load(values, m) {
   const cpaHome = cliProxyApiHome(profile, m.home, m.platform);
   // The manifest lists (npm globals, plugins, extensions, PATH and the rest): what each owner
   // program reports is compared with the profile, and only a missing entry is planned.
-  const listCtx = { ...ctx, cliProxyApiHome: cpaHome, applicationRoot: APPLICATION_ROOT, ownedPackages: toolOwnedPackages(profile, registry, ctx) };
+  const listCtx = { ...ctx, dataRoot, cliProxyApiHome: cpaHome, applicationRoot: APPLICATION_ROOT, ownedPackages: toolOwnedPackages(profile, registry, ctx) };
   const installing = new Set(toolPlan.filter((t) => t.operation && t.operation !== 'configure').map((t) => t.id));
   const lists = await planLists({ profile, ctx: listCtx, installing });
   const planned = planLoad({ dataRoot, profile, home: m.home, platform: m.platform, arch: m.arch, cliProxyApiHome: cpaHome, includeSecrets, inventory, toolPlan, support: loadSupport(), signing, lists: lists.desired });
