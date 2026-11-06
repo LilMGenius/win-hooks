@@ -240,8 +240,13 @@ async function onUserPath(ctx, dir) {
 const item = (list, id, extra = {}) => ({ list, item: id, ...extra });
 const npmName = (spec) => spec.slice(0, spec.lastIndexOf('@'));
 const npmVersion = (spec) => spec.slice(spec.lastIndexOf('@') + 1);
-// okExits: exit codes the program uses to say the entry is already there.
-const manager = (key, argvOf, { owner = null, operation = 'configure', resource = (id) => 'package:' + key + '/' + id, env = null, timeoutMs = 900_000, okExits = [] } = {}) => ({ owner, operation, resource, timeoutMs, async apply(ctx, entry) { const r = await exec(ctx, argvOf(entry), { fresh: true, timeoutMs, env: env?.(ctx) }); return okExits.includes(r.exit) ? { ...r, status: 'satisfied' } : r; } });
+// okExits: exit codes the program uses to say the entry is already there. gapExits: exit codes that
+// name a defect outside this machine, reported as that gap with its cause.
+const manager = (key, argvOf, { owner = null, operation = 'configure', resource = (id) => 'package:' + key + '/' + id, env = null, timeoutMs = 900_000, okExits = [], gapExits = {} } = {}) => ({ owner, operation, resource, timeoutMs, async apply(ctx, entry) {
+  const r = await exec(ctx, argvOf(entry), { fresh: true, timeoutMs, env: env?.(ctx) });
+  if (okExits.includes(r.exit)) return { ...r, status: 'satisfied' };
+  return gapExits[r.exit] ? { ...r, gap: gapExits[r.exit](entry) } : r;
+} });
 
 const wingetId = (p) => (p.includes(':') ? p.split(/:(.*)/s) : ['winget', p]);
 // winget export leaves out some installed packages (measured 2026-11-06 on the clean guest:
@@ -281,8 +286,11 @@ const PACKAGE_LISTS = {
   // An editor-sized package outlasts the 15 minutes other managers get: measured 2026-11-06 on the
   // clean Windows guest, winget took 36 minutes for Unity.Unity.6000 (22 to download 3.85 GB, 14 for
   // its silent installer to write 16 GB), all of it progress, so winget gets 90. An install that
-  // finds the package already there and nothing newer exits 0x8A15002B (UPDATE_NOT_APPLICABLE).
-  wingetPackages: { exe: 'winget', read: readWinget, confirm: wingetHas, okExits: [0x8a15002b], timeoutMs: 90 * 60_000, install: (p) => { const [source, id] = wingetId(p); return ['winget', 'install', '--id', id, '--exact', '--source', source, '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity']; } },
+  // finds the package already there and nothing newer exits 0x8A15002B (UPDATE_NOT_APPLICABLE). One
+  // whose download does not match its own manifest's hash exits 0x8A150011 (INSTALLER_HASH_MISMATCH),
+  // a defect of that manifest in winget-pkgs that an admin run may not override (measured 2026-11-06:
+  // Bandisoft.Bandizip on the clean guest).
+  wingetPackages: { exe: 'winget', read: readWinget, confirm: wingetHas, okExits: [0x8a15002b], gapExits: { [0x8a150011]: (e) => 'upstream-manifest: the winget-pkgs manifest of ' + e.item + ' names an installer hash its download does not match; it installs once that manifest is fixed upstream' }, timeoutMs: 90 * 60_000, install: (p) => { const [source, id] = wingetId(p); return ['winget', 'install', '--id', id, '--exact', '--source', source, '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity']; } },
   condaEnvs: { exe: 'conda', read: fromCommand(['conda', 'env', 'list', '--json'], (t) => Object.entries(JSON.parse(t).envs_details ?? {}).filter(([, v]) => !v.base).map(([p, v]) => v.name || path.basename(p))), install: null },
 };
 
@@ -477,7 +485,7 @@ export const LISTS = [
     read: m.read,
     present: (e, r) => r.have.map(norm).includes(norm(e.item)),
     ...(m.confirm ? { confirm: (ctx, e) => m.confirm(ctx, e.item) } : {}),
-    ...manager(m.exe, (e) => m.install(e.item), { resource: (id) => 'package:' + m.exe + '/' + id, env: m.env, okExits: m.okExits ?? [], ...(m.timeoutMs ? { timeoutMs: m.timeoutMs } : {}) }),
+    ...manager(m.exe, (e) => m.install(e.item), { resource: (id) => 'package:' + m.exe + '/' + id, env: m.env, okExits: m.okExits ?? [], gapExits: m.gapExits ?? {}, ...(m.timeoutMs ? { timeoutMs: m.timeoutMs } : {}) }),
     save: (ctx, { have }) => have,
   })),
   {
@@ -599,6 +607,7 @@ export function listAdapter({ profile, ctx }) {
       const entry = spec?.items(profile, ctx).find((e) => e.item === action.inputs.item || e.item === local);
       if (!spec?.apply || !entry) return { status: 'failed', summary: 'no list entry ' + action.inputs.list + ' ' + action.inputs.item + ' in this profile' };
       const out = await spec.apply(ctx, { ...entry, profile });
+      if (out.gap) return { status: 'unsupported', summary: out.gap };
       if (out.status !== 'satisfied') return { status: 'failed', summary: action.inputs.list + ' ' + entry.item + ': ' + out.reason };
       const after = await spec.read(ctx, profile);
       const there = (after.ok && spec.present(entry, after)) || (await spec.confirm?.(ctx, entry));

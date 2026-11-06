@@ -172,7 +172,8 @@ async function liveHeld(ctx, guest, rc, { restoreGuest, guestRun, lab }) {
   const adapterOf = new Map((plan.json?.plan?.actions ?? []).map((a) => [a.actionId, a.adapterId]))
   const files = results.filter((r) => adapterOf.get(r.actionId) === "files")
   ctx.check("guest-files-reproduced", files.length > 0 && files.every((r) => r.status === "changed"), { files: files.length, failed: files.filter((r) => r.status !== "changed").map((r) => r.summary) })
-  const unexplained = results.filter((r) => !["changed", "satisfied"].includes(r.status) && !blockedIds.has(r.actionId) && !/^(blocked-behind|no-install-adapter|version-unavailable|missing-manager|bad-route)/.test(r.summary ?? ""))
+  // upstream-manifest: a package manager's own manifest is broken upstream (src/lists.mjs gapExits).
+  const unexplained = results.filter((r) => !["changed", "satisfied"].includes(r.status) && !blockedIds.has(r.actionId) && !/^(blocked-behind|no-install-adapter|version-unavailable|missing-manager|bad-route|upstream-manifest)/.test(r.summary ?? ""))
   ctx.check("guest-misses-carry-a-gap", unexplained.length === 0, { unexplained: unexplained.map((r) => r.status + ": " + r.summary), blocked: results.filter((r) => blockedIds.has(r.actionId)).map((r) => r.summary) })
   const again = await load("again")
   // The second load re-plans only what is still blocked; every file and every completed tool is done.
