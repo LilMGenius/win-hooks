@@ -485,7 +485,7 @@ export const LISTS = [
     read: m.read,
     present: (e, r) => r.have.map(norm).includes(norm(e.item)),
     ...(m.confirm ? { confirm: (ctx, e) => m.confirm(ctx, e.item) } : {}),
-    ...manager(m.exe, (e) => m.install(e.item), { resource: (id) => 'package:' + m.exe + '/' + id, env: m.env, okExits: m.okExits ?? [], gapExits: m.gapExits ?? {}, ...(m.timeoutMs ? { timeoutMs: m.timeoutMs } : {}) }),
+    ...manager(m.exe, (e) => m.install(e.item), { owner: m.exe === 'winget' ? null : m.exe, resource: (id) => 'package:' + m.exe + '/' + id, env: m.env, okExits: m.okExits ?? [], gapExits: m.gapExits ?? {}, ...(m.timeoutMs ? { timeoutMs: m.timeoutMs } : {}) }),
     save: (ctx, { have }) => have,
   })),
   {
@@ -538,8 +538,11 @@ const actionId = (list, id) => 'list:' + list + ':' + id;
 // same load, since the program reaches a new terminal's PATH only once that installer ran (measured
 // 2026-11-06 on the clean guest: VS Code's bin folder joined the user PATH with the winget entry,
 // after 26 extension installs had already found no code).
-const WINGET_OWNERS = { vscode: ['Microsoft.VisualStudioCode'], gh: ['GitHub.cli'], git: ['Git.Git'], 'claude-code': ['Anthropic.ClaudeCode'], node: ['OpenJS.NodeJS', 'OpenJS.NodeJS.LTS'] };
-const ownerEntries = (profile, owner) => (profile.packageLists?.wingetPackages ?? []).filter((x) => (WINGET_OWNERS[owner] ?? []).some((id) => norm(x.replace(/^winget:/, '')) === norm(id))).map((x) => 'packageLists.wingetPackages:' + x);
+// A package list's owner is its manager's command (rustup, uv, ...); an id ending in * matches any
+// version suffix (the .NET SDK is one winget package per major version).
+const WINGET_OWNERS = { vscode: ['Microsoft.VisualStudioCode'], gh: ['GitHub.cli'], git: ['Git.Git'], 'claude-code': ['Anthropic.ClaudeCode'], node: ['OpenJS.NodeJS', 'OpenJS.NodeJS.LTS'], rustup: ['Rustlang.Rustup'], uv: ['astral-sh.uv'], bun: ['Oven-sh.Bun'], dotnet: ['Microsoft.DotNet.SDK.*'], pnpm: ['pnpm.pnpm'], choco: ['Chocolatey.Chocolatey'], conda: ['Anaconda.Miniconda3', 'Anaconda.Anaconda3'] };
+const ownsId = (owner, id) => (WINGET_OWNERS[owner] ?? []).some((o) => (o.endsWith('*') ? norm(id).startsWith(norm(o.slice(0, -1))) : norm(id) === norm(o)));
+const ownerEntries = (profile, owner) => (profile.packageLists?.wingetPackages ?? []).filter((x) => ownsId(owner, x.replace(/^winget:/, ''))).map((x) => 'packageLists.wingetPackages:' + x);
 
 // The load actions for every list the profile declares, and one report row per list. installing
 // names the tools this same load installs or updates: a list whose program is missing now but
@@ -562,7 +565,7 @@ export async function planLists({ profile, ctx, installing = new Set() }) {
     if (!entries.length) { report.push(row); continue; }
     if (!reads.has(spec.key)) reads.set(spec.key, await spec.read(ctx, profile).catch((e) => ({ ok: false, reason: e.message })));
     const r = reads.get(spec.key);
-    if (!r.ok && !(r.missing && spec.owner && installing.has(spec.owner))) {
+    if (!r.ok && !(r.missing && spec.owner && (installing.has(spec.owner) || ownerEntries(profile, spec.owner).length))) {
       row.missing = entries.length;
       row.note = 'not read: ' + r.reason;
       desired.push({ id: 'list:' + spec.key, adapterId: 'lists', operation: 'configure', inputs: { list: spec.key }, writes: ['config:list/' + spec.key], permissions: [], block: { status: 'unsupported', code: r.missing ? 'missing-manager' : 'list-unreadable', reason: spec.key + ' (' + entries.length + ' listed) cannot be read: ' + r.reason } });

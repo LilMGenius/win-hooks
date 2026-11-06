@@ -134,6 +134,17 @@ test('a remote Codex plugin waits for a person while Codex is not signed in', as
   assert.deepEqual(after.desired.map((d) => [d.inputs.item, d.block]), [['notes@openai-curated-remote', undefined]]);
 });
 
+// Measured 2026-11-06 on the clean Windows guest: rustup came with Rustlang.Rustup from the winget list,
+// but its toolchains were planned blocked as rustup not on PATH, so only a second load added them.
+test('a package list whose manager a winget entry of the same load installs is planned after it', async (t) => {
+  const m = machine(t, {});
+  for (const f of readdirSync(path.join(m.root, 'bin')).filter((f) => /^rustup(\.|$)/.test(f))) rmSync(path.join(m.root, 'bin', f));
+  const p = { packageLists: { wingetPackages: ['Rustlang.Rustup'], rustupToolchains: ['nightly'], uvTools: ['ruff'] } };
+  const lists = await planLists({ profile: p, ctx: m.ctx });
+  const rust = lists.desired.filter((d) => d.inputs.list === 'packageLists.rustupToolchains');
+  assert.deepEqual(rust.map((d) => [d.inputs.item, d.block?.code ?? null, d.after]), [['nightly', null, ['list:packageLists.wingetPackages:Rustlang.Rustup']]]);
+});
+
 test('a list waits for the winget entry of the same load that installs its program', async (t) => {
   const m = machine(t, {});
   const p = { vscodeExtensions: ['example.theme'], ghExtensions: ['example/gh-dash'], packageLists: { wingetPackages: ['Microsoft.VisualStudioCode', 'Example.Other'] } };
