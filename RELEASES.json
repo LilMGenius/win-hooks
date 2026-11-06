@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.18",
+      "tag": "v0.62.18",
+      "at": "2026-11-06T09:55:37+09:00",
+      "through": "a02267cd491c51bc305e946903173f1eba0ddf26",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "a plugin from a private marketplace failed on a new PC",
+          "breaking": false,
+          "sha": "a02267cd491c51bc305e946903173f1eba0ddf26"
+        }
+      ]
+    },
+    {
       "version": "0.62.17",
       "tag": "v0.62.17",
       "at": "2026-11-06T09:46:09+09:00",
