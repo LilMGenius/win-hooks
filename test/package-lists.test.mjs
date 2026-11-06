@@ -6,7 +6,7 @@
 // they are the evidence behind the support rows that say a list is reinstalled on load.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,6 +114,30 @@ test('save proposes each package list as its program reports it, remote plugins 
 
 // The user environment is a Windows list (a POSIX shell reads variables from its own startup files);
 // ctx.userEnv stands in for the user registry hive the real read and write go through.
+test('a manager that starts a program the same load installed finds it on its PATH', async (t) => {
+  // Measured 2026-11-06 on the clean Windows guest: npx skills and claude plugin marketplace add
+  // found no git, which Git arrived with after agenv started.
+  const m = machine(t, {});
+  const later = path.join(m.root, 'later');
+  mkdirSync(later, { recursive: true });
+  if (process.platform === 'win32') writeFileSync(path.join(later, 'helper.cmd'), '@exit /b 0\r\n');
+  else { writeFileSync(path.join(later, 'helper'), '#!/bin/sh\nexit 0\n'); chmodSync(path.join(later, 'helper'), 0o755); }
+  const ghFake = String.raw`
+const r = require('child_process').spawnSync('helper', [], { shell: true, stdio: 'ignore' });
+const fs = require('fs'); const st = JSON.parse(fs.readFileSync(process.env.FAKE_STATE, 'utf8'));
+if (process.argv[2] === 'extension' && process.argv[3] === 'list') process.stdout.write(st.have.gh.map((x) => 'gh ' + x + '\t' + x + '\tv1').join('\n') + '\n');
+else if (r.status !== 0) { console.error('helper: command not found'); process.exit(1); }
+else { st.have.gh.push(process.argv[4]); fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); }
+`;
+  fakeCommand(path.join(m.root, 'bin'), 'gh', ghFake);
+  m.ctx.freshPath = () => later;
+  const p = { ghExtensions: ['example/gh-dash'] };
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: (await planLists({ profile: p, ctx: m.ctx })).desired });
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status + ' ' + r.evidence[0].summary), ['changed added example/gh-dash to ghExtensions']);
+});
+
 test('a list whose program arrives earlier in the same load is read back through a fresh lookup', async (t) => {
   // Measured 2026-11-06 on the clean Windows guest: VS Code, Claude Code, Codex and npm installed by
   // the same load were missing from agenv's own PATH, so every extension and plugin they installed

@@ -17,7 +17,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import os from 'node:os';
 import path from 'node:path';
 import { launchCommand, whichAll } from './adapters.mjs';
-import { freshWhich, runSteps } from './lifecycle.mjs';
+import { freshPath, freshWhich, runSteps } from './lifecycle.mjs';
 import { expandTokens, run } from './runtime.mjs';
 import { codeLauncher } from '../adapters/vscode/adapter.mjs';
 
@@ -94,7 +94,14 @@ async function exec(ctx, argv, { fresh = false, timeoutMs = 180_000, env = {} } 
   const l = (argv[0] === 'code' ? await codeLauncher(at.file, argv.slice(1)) : null) ?? (await launchCommand(at.file, argv.slice(1), ctx));
   if (l.ambiguity) return { status: 'failed', reason: argv[0] + ' resolves to a batch file agenv starts only through a known shim: ' + l.ambiguity.detail };
   const base = { ...(ctx.env ?? process.env), ...(l.env ?? {}), ...env };
-  if (at.fresh) { const k = pathKey(base); base[k] = path.dirname(at.file) + path.delimiter + (base[k] ?? ''); }
+  const k = pathKey(base);
+  if (at.fresh) base[k] = path.dirname(at.file) + path.delimiter + (base[k] ?? '');
+  // A manager starts programs of its own (npx runs git, claude clones with git), so its PATH also
+  // holds every folder a new terminal would, for a program an earlier action of this load installed.
+  if (fresh && (ctx.freshPath || ownHome(ctx.home))) {
+    const more = await freshPath(ctx).catch(() => null);
+    if (more) { const have = new Set(String(base[k] ?? '').split(path.delimiter).map(norm)); base[k] = [base[k], ...more.split(path.delimiter).filter((d) => d && !have.has(norm(d)))].filter(Boolean).join(path.delimiter); }
+  }
   const r = await run({ executable: l.executable, args: l.args, env: base, timeoutMs });
   return { status: r.status, exit: r.exit, text: r.stdout.text, err: r.stderr.text, reason: r.status === 'satisfied' ? null : path.basename(argv[0]) + ' ' + argv.slice(1, 3).join(' ') + ' exited ' + (r.exit ?? r.error) + ': ' + (r.stderr.text || r.stdout.text).trim().slice(-300) };
 }

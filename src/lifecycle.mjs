@@ -217,10 +217,7 @@ export async function freshWhich(command, ctx) {
   if (ctx.freshWhich) return ctx.freshWhich(command);
   const env = ctx.env ?? process.env;
   if (ctx.platform === 'win32') {
-    const { readPath } = await import('./platform/windows-path.mjs');
-    const p = readPath();
-    const expand = (v) => v.replace(/%([^%]+)%/g, (m, k) => env[Object.keys(env).find((x) => x.toUpperCase() === k.toUpperCase())] ?? m);
-    const value = [p.machine.value, p.user.value].filter(Boolean).map(expand).join(';');
+    const value = await freshPath(ctx);
     return (await whichAll(command, { env: { PATH: value, PATHEXT: env.PATHEXT }, platform: 'win32' }))[0] ?? null;
   }
   const { terminalProbe } = await import('./platform/posix-path.mjs');
@@ -229,6 +226,18 @@ export async function freshWhich(command, ctx) {
   const r = await run({ executable: exe, args, env, timeoutMs: 60_000 });
   const found = r.stdout.text.trim().split('\n')[0];
   return r.status === 'satisfied' && path.isAbsolute(found ?? '') ? found : null;
+}
+
+// The PATH a new terminal on Windows starts with: the machine and user values the registry holds,
+// variables expanded. null elsewhere, where a login shell builds it.
+export async function freshPath(ctx) {
+  if (ctx.freshPath) return ctx.freshPath();
+  if (ctx.platform !== 'win32') return null;
+  const env = ctx.env ?? process.env;
+  const { readPath } = await import('./platform/windows-path.mjs');
+  const p = readPath();
+  const expand = (v) => v.replace(/%([^%]+)%/g, (m, k) => env[Object.keys(env).find((x) => x.toUpperCase() === k.toUpperCase())] ?? m);
+  return [p.machine.value, p.user.value].filter(Boolean).map(expand).join(';');
 }
 
 function sameHome(home) {
