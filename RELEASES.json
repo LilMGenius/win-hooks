@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.19",
+      "tag": "v0.62.19",
+      "at": "2026-11-06T10:09:23+09:00",
+      "through": "1df276953cdf6feb9c4fe6ae4252aebaa13af4f5",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "a broken winget manifest upstream read as a failed install",
+          "breaking": false,
+          "sha": "1df276953cdf6feb9c4fe6ae4252aebaa13af4f5"
+        }
+      ]
+    },
+    {
       "version": "0.62.18",
       "tag": "v0.62.18",
       "at": "2026-11-06T09:55:37+09:00",
