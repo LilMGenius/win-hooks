@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.20",
+      "tag": "v0.62.20",
+      "at": "2026-11-06T11:01:57+09:00",
+      "through": "986dbfb90e8c28bb4d27016da65e2ea0a7c833b2",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "a winget package registered after its installer returned",
+          "breaking": false,
+          "sha": "986dbfb90e8c28bb4d27016da65e2ea0a7c833b2"
+        }
+      ]
+    },
+    {
       "version": "0.62.19",
       "tag": "v0.62.19",
       "at": "2026-11-06T10:09:23+09:00",
