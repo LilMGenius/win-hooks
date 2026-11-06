@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "The settings files each adapter owns, which a profile captures with agenv save and writes back with agenv load. A path here is a profile file only for a tool the profile selects. secret: true files are credentials: they are left out unless the person includes secrets and confirms, and are represented as a sign-in to repeat on the target machine. rewritePaths turns the home path into a portable token. omit names, as dotted JSON paths, the fields of a settings file that belong to the machine or the person (a device id, payment cards): save leaves them out, and load keeps the machine's own values there. only is the reverse, for a file that also holds the person's own state (Claude Code's ~/.claude.json): save keeps just those paths and load writes them into the live file. derived lists files an adapter makes again on the target, which a load never copies. Every entry is optional: a tool can run without its settings file, and save then records nothing for it. The Codex LSP runtime keeps only its own scripts; its node_modules are installed again from package.json. No entry may point into the GnuPG key store, which save refuses by rule.",
+  "$comment": "The settings files each adapter owns, which a profile captures with agenv save and writes back with agenv load. A path here is a profile file only for a tool the profile selects. secret: true files are credentials: they are left out unless the person includes secrets and confirms, and are represented as a sign-in to repeat on the target machine. rewritePaths turns the home path into a portable token. omit names, as dotted JSON paths, the fields of a settings file that belong to the machine or the person (a device id, payment cards): save leaves them out, and load keeps the machine's own values there. only is the reverse, for a file that also holds the person's own state (Claude Code's ~/.claude.json): save keeps just those paths and load writes them into the live file. appWrites names what the app writes into its own file on its own (generated: an array of guid-keyed objects where its sources add this machine's entries, each carrying source; unordered: arrays it writes in an order of its own), which load does not read as drift. derived lists files an adapter makes again on the target, which a load never copies. Every entry is optional: a tool can run without its settings file, and save then records nothing for it. The Codex LSP runtime keeps only its own scripts; its node_modules are installed again from package.json. No entry may point into the GnuPG key store, which save refuses by rule.",
   "adapters": {
     "codex": {
       "files": [
@@ -217,7 +217,13 @@
           "live": "{HOME}/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json",
           "windowsOnly": true,
           "rewritePaths": true,
-          "optional": true
+          "optional": true,
+          "appWrites": {
+            "generated": "profiles.list",
+            "unordered": [
+              "keybindings"
+            ]
+          }
         }
       ],
       "dirs": []

@@ -13,7 +13,7 @@ import { sha256 } from './canonical.mjs';
 import { execute } from './executor.mjs';
 import { compilePlan } from './planner.mjs';
 import { fromPortable, TEXT_EXTENSIONS } from './portable.mjs';
-import { keepPaths, putPaths, readProfileFiles, sameAt } from './profiles/files.mjs';
+import { keepPaths, putPaths, readProfileFiles, sameAt, sameWithAppWrites } from './profiles/files.mjs';
 import { fileDigest, ownedWrite } from './rollback.mjs';
 import { expandTokens } from './runtime.mjs';
 
@@ -86,6 +86,8 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   const unchecked = new Set();
   // A file the owning adapter declares derived (adapters/profile-files.json) is made again on the target by
   // that adapter's own operations, so a load never copies it, even from a manifest an older save wrote.
+  // How each adapter's app writes into its own settings file, by repo path (adapters/profile-files.json).
+  const appWrites = new Map(Object.values(table).flatMap((v) => v.files.filter((f) => f.appWrites).map((f) => [f.repo, f.appWrites])));
   const derivedRepos = new Map(Object.entries(table).flatMap(([id, v]) => (v.derived ?? []).map((d) => [d.repo, { owner: id, reason: d.reason }])));
   const derived = [];
   for (const w of wanted({ dataRoot, profile, home, platform, includeSecrets })) {
@@ -98,6 +100,7 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     if ((w.only?.length || w.omit?.length) && existsSync(target) && sameAt(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), { only: w.only ?? [], omit: w.omit ?? [] })) continue;
     if (w.omit?.length && existsSync(target)) w.bytes = Buffer.from(keepPaths(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), w.omit));
     if (w.only?.length && existsSync(target)) w.bytes = Buffer.from(putPaths(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), w.only));
+    if (appWrites.has(w.repo) && existsSync(target) && sameWithAppWrites(w.bytes.toString('utf8'), readFileSync(target, 'utf8'), appWrites.get(w.repo))) continue;
     const want = sha256(w.bytes);
     const have = fileDigest(target);
     if (want === have) continue;

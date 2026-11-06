@@ -143,6 +143,24 @@ test('a file the owning adapter declares derived is never copied, even when an o
   assert.deepEqual(planned.derived.map((d) => d.repo), ['configs/claude/plugins/installed_plugins.json']);
 });
 
+// Measured 2026-11-06 on the clean Windows guest: once Visual Studio was installed, launching Windows Terminal
+// rewrote the restored settings.json, adding the Developer shells it generates for this machine's Visual Studio
+// instance and writing keybindings in its own order, so every second load planned the file again.
+test('Windows Terminal adding its generated profiles and reordering keybindings is not drift, a person edit is', (t) => {
+  const w = world(t);
+  const saved = { keybindings: [{ id: 'a', keys: 'ctrl+c' }, { id: 'b', keys: 'ctrl+v' }], profiles: { list: [{ guid: '{1}', name: 'PowerShell', source: 'Windows.Terminal.PowershellCore' }, { guid: '{2}', name: 'cmd' }] } };
+  put(w.dataRoot, 'configs/terminal/windows-terminal.json', JSON.stringify(saved, null, 2));
+  const live = '{HOME}/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json';
+  const p = { files: [{ repo: 'configs/terminal/windows-terminal.json', live, windowsOnly: true }], dirs: [] };
+  const target = path.join(w.home, 'AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json');
+  const rewritten = { profiles: { list: [...saved.profiles.list, { guid: '{9}', name: 'Developer PowerShell for VS 18', source: 'Windows.Terminal.VisualStudio' }] }, keybindings: [saved.keybindings[1], saved.keybindings[0]] };
+  put(w.home, path.relative(w.home, target), JSON.stringify(rewritten, null, 4));
+  const plan = () => planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, platform: 'win32', support: loadSupport() }).plan.actions.map((a) => a.action.inputs.repo);
+  assert.deepEqual(plan(), [], 'what Windows Terminal writes on its own is not planned');
+  put(w.home, path.relative(w.home, target), JSON.stringify({ ...rewritten, profiles: { list: [{ guid: '{2}', name: 'cmd renamed' }, ...rewritten.profiles.list.slice(0, 1)] } }));
+  assert.deepEqual(plan(), ['configs/terminal/windows-terminal.json'], 'a profile the person changed is drift');
+});
+
 test('a load logs each action start and end with its duration under the state root', async (t) => {
   const w = world(t);
   const planned = plan(w);

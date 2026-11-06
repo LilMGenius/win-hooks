@@ -16,6 +16,7 @@ export function readProfileFiles(file = TABLE) {
     if (!/^(configs|secrets)\/[A-Za-z0-9._/-]+$/.test(e.repo) || e.repo.includes('..')) throw new Error(id + ': not a profile path: ' + e.repo);
     if (!/^\{(HOME|CLI_PROXY_API_HOME)\}\//.test(e.live)) throw new Error(id + ': a live path starts at {HOME} or {CLI_PROXY_API_HOME}: ' + e.live);
     if (e.omit !== undefined && !(Array.isArray(e.omit) && e.omit.every((p) => /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(p)))) throw new Error(id + ': omit lists dotted JSON field paths: ' + e.repo);
+    if (e.appWrites !== undefined && !(e.appWrites && typeof e.appWrites === 'object' && (e.appWrites.generated === undefined || /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(e.appWrites.generated)) && (e.appWrites.unordered ?? []).every((p) => /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(p)))) throw new Error(id + ': appWrites names a generated array path and unordered array paths: ' + e.repo);
     if (e.only !== undefined && !(Array.isArray(e.only) && e.only.length && e.only.every((p) => /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(p)))) throw new Error(id + ': only lists dotted JSON field paths: ' + e.repo);
   }
   return t.adapters;
@@ -88,10 +89,32 @@ export function sameAt(profileText, liveText, { only = [], omit = [] }) {
   return digest(JSON.parse(stripPaths(profileText, omit))) === digest(JSON.parse(stripPaths(liveText, omit)));
 }
 
+// Whether the live file is the profile's file plus what the app writes into it on its own (appWrites in
+// adapters/profile-files.json): generated names an array of objects keyed by guid where the app adds the
+// entries its own sources generate on this machine, each carrying source, and unordered names arrays
+// the app writes in an order of its own (measured 2026-11-06: Windows Terminal adds the Developer shells
+// of each machine's Visual Studio instance and rewrites keybindings in its own order on launch).
+export function sameWithAppWrites(profileText, liveText, { generated, unordered = [] }) {
+  const p = parsed(profileText);
+  const l = parsed(liveText);
+  if (p === undefined || l === undefined) return false;
+  if (generated) {
+    const mine = read(p, at(generated));
+    const theirs = read(l, at(generated));
+    if (Array.isArray(theirs)) {
+      const kept = new Set((Array.isArray(mine) ? mine : []).map((e) => e?.guid));
+      put(l, at(generated), theirs.filter((e) => !(e && typeof e === 'object' && e.source && !kept.has(e.guid))));
+    }
+  }
+  for (const u of unordered) for (const o of [p, l]) { const v = read(o, at(u)); if (Array.isArray(v)) put(o, at(u), [...v].sort((a, b) => digest(a).localeCompare(digest(b)))); }
+  return digest(p) === digest(l);
+}
+
 // The files and dirs a profile selecting these tools captures; the secret flag stays implied by
-// the secrets/ prefix, as the profile manifest carries it.
+// the secrets/ prefix, as the profile manifest carries it, and appWrites stays with the adapter,
+// which load reads by repo path.
 export function profileEntries(ids, table = readProfileFiles()) {
-  const strip = ({ secret, ...e }) => e;
+  const strip = ({ secret, appWrites, ...e }) => e;
   const files = [];
   const dirs = [];
   for (const id of [...new Set(ids)].sort()) for (const k of ['files', 'dirs']) for (const e of table[id]?.[k] ?? []) (k === 'files' ? files : dirs).push(strip(e));
