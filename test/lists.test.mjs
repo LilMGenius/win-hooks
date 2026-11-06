@@ -92,6 +92,34 @@ test('git gets the gpg Git for Windows ships when the winget list of the same lo
   assert.ok(items.every((d) => d.after.includes('list:packageLists.wingetPackages:Git.Git') || d.after.length === 0), 'ordered after the Git for Windows entry when it is planned');
 });
 
+// Measured 2026-11-06: npm install -g pyright after basedpyright (or the other way round) exits with
+// File exists on the pyright shim, so a new PC never held both packages the profile declares.
+test('a declared npm package whose command another declared package already ships still installs', async (t) => {
+  const m = machine(t, {});
+  const prefix = path.join(m.root, 'prefix');
+  const npmFake = String.raw`
+const fs = require('fs'); const path = require('path');
+const st = JSON.parse(fs.readFileSync(process.env.FAKE_STATE, 'utf8')); const args = process.argv.slice(2);
+const prefix = process.env.FAKE_PREFIX; fs.mkdirSync(prefix, { recursive: true });
+if (args[0] === 'ls') process.stdout.write(JSON.stringify({ dependencies: Object.fromEntries(st.npm.map((s) => [s.slice(0, s.lastIndexOf('@')), { version: s.slice(s.lastIndexOf('@') + 1) }])) }));
+else if (args[0] === 'install') { const spec = args[args.length - 1]; const name = spec.slice(0, spec.lastIndexOf('@')); const shim = path.join(prefix, 'pyright.cmd');
+  if (fs.existsSync(shim) && !args.includes('--force')) { process.stderr.write('npm error code EEXIST\nnpm error File exists: ' + shim + '\nnpm error Remove the existing file and try again\n'); process.exit(1); }
+  fs.writeFileSync(shim, '"%dp0%\\node_modules\\' + name + '\\index.js" %*\r\n'); st.npm.push(spec); fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); }
+`;
+  fakeCommand(path.join(m.root, 'bin'), 'npm', npmFake);
+  m.ctx.env.FAKE_PREFIX = prefix;
+  const p = { npmGlobals: ['basedpyright@1.40.2', 'pyright@1.1.414'] };
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: (await planLists({ profile: p, ctx: m.ctx })).desired });
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status), ['changed', 'changed'], JSON.stringify(run.results.map((r) => r.evidence[0].summary)));
+  writeFileSync(path.join(prefix, 'pyright.cmd'), 'a file no declared package wrote');
+  const other = { npmGlobals: ['basedpyright@1.40.2', 'pyright@1.1.414', 'third@1.0.0'] };
+  const third = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: (await planLists({ profile: other, ctx: m.ctx })).desired });
+  const refused = await applyLoad({ planned: third, approval: third.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: other, ctx: m.ctx }) } });
+  assert.deepEqual(refused.results.map((r) => r.status), ['failed'], 'a file no declared package owns is never overwritten');
+});
+
 test('a list whose program is missing is one blocked action naming it, and nothing runs for it', async (t) => {
   const m = machine(t, {});
   const lists = await planLists({ profile: { vscodeExtensions: ['a.b'], ghExtensions: ['x/y'] }, ctx: { ...m.ctx, env: { ...m.ctx.env, PATH: path.dirname(process.execPath) } } });

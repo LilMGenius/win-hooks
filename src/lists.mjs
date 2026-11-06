@@ -354,7 +354,21 @@ export const LISTS = [
     read: fromCommand(['npm', 'ls', '-g', '--depth=0', '--json'], (t) => Object.entries(JSON.parse(t).dependencies ?? {}).map(([n, d]) => n + '@' + d.version)),
     present: (e, r) => r.have.includes(e.item),
     operation: 'install', resource: (id) => 'package:npm/' + npmName(id), permissions: ['network', 'write-home'],
-    apply: (ctx, e) => exec(ctx, ['npm', 'install', '-g', e.item], { fresh: true, timeoutMs: 900_000 }),
+    // Two declared packages can ship one command name (basedpyright and pyright both install a
+    // pyright shim), and npm refuses the second either way round, so the source machine holds both
+    // only through a forced install. The second is forced only when the shim npm names belongs to
+    // another package this profile declares; any other existing file still stops the install.
+    async apply(ctx, e) {
+      const r = await exec(ctx, ['npm', 'install', '-g', e.item], { fresh: true, timeoutMs: 900_000 });
+      const file = r.status === 'satisfied' ? null : (r.err + r.text).match(/File exists: (.+?)\r?\n/)?.[1]?.trim();
+      if (!file || !existsSync(file)) return r;
+      const declared = (e.profile.npmGlobals ?? []).map(npmName).filter((n) => n !== e.name);
+      const shim = readFileSync(file, 'utf8');
+      const owner = declared.find((n) => new RegExp('node_modules[\\\\/]' + n.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '[\\\\/]').test(shim));
+      if (!owner) return r;
+      const forced = await exec(ctx, ['npm', 'install', '-g', '--force', e.item], { fresh: true, timeoutMs: 900_000 });
+      return forced.status === 'satisfied' ? forced : { ...forced, reason: forced.reason + ' (forced past the ' + path.basename(file) + ' shim ' + owner + ' installed)' };
+    },
     save: (ctx, { declared, have }) => declared.map((s) => have.find((h) => npmName(h) === npmName(s))).filter(Boolean),
   },
   {
