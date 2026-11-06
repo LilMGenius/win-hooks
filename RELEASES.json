@@ -2,6 +2,42 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.21",
+      "tag": "v0.62.21",
+      "at": "2026-11-06T14:48:10+09:00",
+      "through": "bdf33ddcfc2cae7d8a8c5950d2c0c696253d0bad",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "Windows Terminal's own rewrite of its settings read as drift",
+          "breaking": false,
+          "sha": "bdf33ddcfc2cae7d8a8c5950d2c0c696253d0bad"
+        },
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "Claude plugin installs rewrote settings the load had written",
+          "breaking": false,
+          "sha": "f90d2b4d0f8ef478db5877783c9c51a7a04a8d7c"
+        },
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "a list manager installed outside winget had no restore route",
+          "breaking": false,
+          "sha": "ca35a4b7e0b977db558497ce66283df1f9d97e75"
+        },
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "toolchains whose manager came from winget needed two loads",
+          "breaking": false,
+          "sha": "a5bc47c3457d69bc425626e2a34759028a72c231"
+        }
+      ]
+    },
+    {
       "version": "0.62.20",
       "tag": "v0.62.20",
       "at": "2026-11-06T11:01:57+09:00",
