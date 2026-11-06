@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.24",
+      "tag": "v0.62.24",
+      "at": "2026-11-07T05:29:04+09:00",
+      "through": "db8adbf368742202ba38221cd89bc8e05f4044d6",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "detect missing remote skill folders",
+          "breaking": false,
+          "sha": "db8adbf368742202ba38221cd89bc8e05f4044d6"
+        }
+      ]
+    },
+    {
       "version": "0.62.23",
       "tag": "v0.62.23",
       "at": "2026-11-06T19:20:39+09:00",
