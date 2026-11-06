@@ -538,7 +538,9 @@ export function listAdapter({ profile, ctx }) {
     },
     async apply(action) {
       const spec = LISTS.find((l) => l.key === action.inputs.list);
-      const entry = spec?.items(profile, ctx).find((e) => e.item === action.inputs.item);
+      // The plan writes a path under the home as {HOME}, so the entry is matched in either form.
+      const local = expandTokens(action.inputs.item, { home: ctx.home, cliProxyApiHome: ctx.cliProxyApiHome, windows: ctx.platform === 'win32' });
+      const entry = spec?.items(profile, ctx).find((e) => e.item === action.inputs.item || e.item === local);
       if (!spec?.apply || !entry) return { status: 'failed', summary: 'no list entry ' + action.inputs.list + ' ' + action.inputs.item + ' in this profile' };
       const out = await spec.apply(ctx, { ...entry, profile });
       if (out.status !== 'satisfied') return { status: 'failed', summary: action.inputs.list + ' ' + entry.item + ': ' + out.reason };

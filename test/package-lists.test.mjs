@@ -114,6 +114,22 @@ test('save proposes each package list as its program reports it, remote plugins 
 
 // The user environment is a Windows list (a POSIX shell reads variables from its own startup files);
 // ctx.userEnv stands in for the user registry hive the real read and write go through.
+test('a PATH entry under the home is found by the action the plan made portable', { skip: process.platform !== 'win32' && 'the registry user PATH is Windows only' }, async (t) => {
+  // Measured 2026-11-06 on the clean Windows guest: every pathEntries action failed as no list
+  // entry {HOME}\.local\bin in this profile, since the plan writes the home as a token.
+  const m = machine(t, {});
+  const added = [];
+  m.ctx.addToPath = async (d) => { added.push(d); return { changed: true }; };
+  m.ctx.userPath = () => added.join(';');
+  const p = { pathEntries: ['{HOME}/.local/bin'] };
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: (await planLists({ profile: p, ctx: m.ctx })).desired });
+  assert.equal(planned.plan.actions[0].action.inputs.item, '{HOME}\\.local\\bin');
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status), ['changed'], run.results[0].evidence[0].summary);
+  assert.deepEqual(added, [path.join(m.home, '.local', 'bin')]);
+});
+
 test('a manager that starts a program the same load installed finds it on its PATH', async (t) => {
   // Measured 2026-11-06 on the clean Windows guest: npx skills and claude plugin marketplace add
   // found no git, which Git arrived with after agenv started.
