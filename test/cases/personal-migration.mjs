@@ -178,6 +178,7 @@ async function liveHeld(ctx, guest, rc, { restoreGuest, guestRun, lab }) {
   // With secrets, every signing key the profile names must be a secret key in the gpg git signs with,
   // read from the guest keyring itself rather than from the load's own report.
   const profile = JSON.parse(readFileSync(path.join(snapshotDir(), "manifest.json"), "utf8"))
+  const profileFiles = profile.files ?? []
   const keys = ctx.params?.secrets ? profile.signingKeys?.keys ?? [] : []
   if (keys.length) {
     const gpg = String(profile.git?.gpgProgram?.windows ?? "gpg").replaceAll("/", "\\")
@@ -189,6 +190,49 @@ async function liveHeld(ctx, guest, rc, { restoreGuest, guestRun, lab }) {
   const again = await load("again")
   // The second load re-plans only what is still blocked; every file and every completed tool is done.
   const left = (again.json?.plan?.actions ?? []).filter((a) => !a.blocked)
-  ctx.check("guest-second-load-only-gaps", left.every((a) => a.adapterId !== "files"), { left: left.map((a) => a.operation + " " + a.target) })
+  // A settings file the second load plans again is compared with the snapshot in the guest, and the receipt
+  // names the JSON paths that differ (never their values), so the next fix starts from the cause.
+  const differs = {}
+  for (const a of left.filter((x) => x.adapterId === "files")) {
+    const entry = profileFiles.find((x) => x.repo === a.target)
+    if (!entry) continue
+    const live = entry.live.replace("{HOME}", "$env:USERPROFILE").replaceAll("/", "\\")
+    const got = await guestRun(ctx, guest, ps("$env:USERPROFILE; if (Test-Path -LiteralPath \"" + live + "\") { [Convert]::ToBase64String([IO.File]::ReadAllBytes(\"" + live + "\")) }"))
+    const [home, b64] = String(got?.stdout ?? "").trim().split(/\r?\n/)
+    const { fromPortable } = await import("../../src/portable.mjs")
+    const saved = fromPortable(readFileSync(path.join(snapshotDir(), entry.repo), "utf8"), home.trim())
+    differs[a.target] = jsonPaths(saved, b64 ? Buffer.from(b64, "base64").toString("utf8") : null)
+  }
+  ctx.check("guest-second-load-only-gaps", left.every((a) => a.adapterId !== "files"), { left: left.map((a) => a.operation + " " + a.target), differs })
 }
 
+// The JSON paths where two settings texts differ, at most 40: arrays of objects are matched by guid, id or
+// name, so an entry an app added reads as added rather than as every later index changing.
+export function jsonPaths(savedText, liveText) {
+  if (liveText === null) return ["(live file missing)"]
+  let a, b
+  try { a = JSON.parse(savedText); b = JSON.parse(liveText) } catch { return ["(not JSON)"] }
+  const out = []
+  const key = (e) => (e && typeof e === "object" ? e.guid ?? e.id ?? e.name ?? null : null)
+  const walk = (x, y, p) => {
+    if (out.length >= 40 || JSON.stringify(x) === JSON.stringify(y)) return
+    if (Array.isArray(x) && Array.isArray(y)) {
+      if (x.every(key) && y.every(key)) {
+        const xm = new Map(x.map((e) => [key(e), e])), ym = new Map(y.map((e) => [key(e), e]))
+        for (const [k, v] of ym) if (!xm.has(k)) out.push(p + "[" + k + "] added")
+        for (const [k, v] of xm) if (!ym.has(k)) out.push(p + "[" + k + "] removed"); else walk(v, ym.get(k), p + "[" + k + "]")
+        if (out.length < 40 && [...xm.keys()].filter((k) => ym.has(k)).join() !== [...ym.keys()].filter((k) => xm.has(k)).join()) out.push(p + " reordered")
+      } else out.push(p + " array changed (" + x.length + " -> " + y.length + ")")
+      return
+    }
+    if (x && y && typeof x === "object" && typeof y === "object") {
+      for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
+        if (!(k in y)) out.push(p + "." + k + " removed"); else if (!(k in x)) out.push(p + "." + k + " added"); else walk(x[k], y[k], p + "." + k)
+      }
+      return
+    }
+    out.push(p + " changed (" + typeof x + " -> " + typeof y + ")")
+  }
+  walk(a, b, "$")
+  return out
+}
