@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.23",
+      "tag": "v0.62.23",
+      "at": "2026-11-06T19:20:39+09:00",
+      "through": "066f15c33023b2424306a581e6f87dd306b43a74",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "an installer of the same load wrote over restored settings",
+          "breaking": false,
+          "sha": "066f15c33023b2424306a581e6f87dd306b43a74"
+        }
+      ]
+    },
+    {
       "version": "0.62.22",
       "tag": "v0.62.22",
       "at": "2026-11-06T16:59:14+09:00",
