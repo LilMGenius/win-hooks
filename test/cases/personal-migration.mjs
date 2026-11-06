@@ -13,7 +13,7 @@
 // and a marker written after the restore tells a guest reset under the case apart from a stalled load.
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { ROOT } from "../helpers/harness.mjs"
@@ -175,6 +175,17 @@ async function liveHeld(ctx, guest, rc, { restoreGuest, guestRun, lab }) {
   // upstream-manifest: a package manager's own manifest is broken upstream (src/lists.mjs gapExits).
   const unexplained = results.filter((r) => !["changed", "satisfied"].includes(r.status) && !blockedIds.has(r.actionId) && !/^(blocked-behind|no-install-adapter|version-unavailable|missing-manager|bad-route|upstream-manifest)/.test(r.summary ?? ""))
   ctx.check("guest-misses-carry-a-gap", unexplained.length === 0, { unexplained: unexplained.map((r) => r.status + ": " + r.summary), blocked: results.filter((r) => blockedIds.has(r.actionId)).map((r) => r.summary) })
+  // With secrets, every signing key the profile names must be a secret key in the gpg git signs with,
+  // read from the guest keyring itself rather than from the load's own report.
+  const profile = JSON.parse(readFileSync(path.join(snapshotDir(), "manifest.json"), "utf8"))
+  const keys = ctx.params?.secrets ? profile.signingKeys?.keys ?? [] : []
+  if (keys.length) {
+    const gpg = String(profile.git?.gpgProgram?.windows ?? "gpg").replaceAll("/", "\\")
+    const listed = await guestRun(ctx, guest, ps("& '" + gpg + "' --batch --with-colons --list-secret-keys " + keys.join(" ") + " 2>$null | Where-Object { $_ -match '^(sec|fpr):' }; 'signingkey=' + (& git config --global user.signingkey)"))
+    const out = String(listed?.stdout ?? "")
+    const fprs = [...out.matchAll(/^fpr:(?:[^:]*:){8}([0-9A-F]{40}):/gm)].map((m) => m[1])
+    ctx.check("guest-signing-keys-listed", keys.every((k) => fprs.includes(k.toUpperCase())), { keys, listed: fprs, signingkey: out.match(/signingkey=(\S*)/)?.[1] ?? null })
+  }
   const again = await load("again")
   // The second load re-plans only what is still blocked; every file and every completed tool is done.
   const left = (again.json?.plan?.actions ?? []).filter((a) => !a.blocked)
