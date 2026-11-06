@@ -240,7 +240,18 @@ async function onUserPath(ctx, dir) {
 const item = (list, id, extra = {}) => ({ list, item: id, ...extra });
 const npmName = (spec) => spec.slice(0, spec.lastIndexOf('@'));
 const npmVersion = (spec) => spec.slice(spec.lastIndexOf('@') + 1);
-const manager = (key, argvOf, { owner = null, operation = 'configure', resource = (id) => 'package:' + key + '/' + id, env = null, timeoutMs = 900_000 } = {}) => ({ owner, operation, resource, timeoutMs, async apply(ctx, entry) { return exec(ctx, argvOf(entry), { fresh: true, timeoutMs, env: env?.(ctx) }); } });
+// okExits: exit codes the program uses to say the entry is already there.
+const manager = (key, argvOf, { owner = null, operation = 'configure', resource = (id) => 'package:' + key + '/' + id, env = null, timeoutMs = 900_000, okExits = [] } = {}) => ({ owner, operation, resource, timeoutMs, async apply(ctx, entry) { const r = await exec(ctx, argvOf(entry), { fresh: true, timeoutMs, env: env?.(ctx) }); return okExits.includes(r.exit) ? { ...r, status: 'satisfied' } : r; } });
+
+const wingetId = (p) => (p.includes(':') ? p.split(/:(.*)/s) : ['winget', p]);
+// winget export leaves out some installed packages (measured 2026-11-06 on the clean guest:
+// Unity.Unity.6000, SlackTechnologies.Slack and Anthropic.Claude installed and absent from it), so
+// an entry export does not show is asked of winget list by its id before it counts as missing.
+async function wingetHas(ctx, p) {
+  const [source, id] = wingetId(p);
+  const r = await exec(ctx, ['winget', 'list', '--id', id, '--exact', '--source', source, '--accept-source-agreements', '--disable-interactivity'], { fresh: true, timeoutMs: 120_000 });
+  return r.status === 'satisfied' && norm(r.text).includes(norm(id));
+}
 const sourceKey = (s) => norm(String(s).replace(/\.git$/i, '').replace(/\/+$/, ''));
 
 // A package another selected tool's adapter installs through npm (opencodex, codex, opencode) is
@@ -269,8 +280,9 @@ const PACKAGE_LISTS = {
   pnpmGlobals: { exe: 'pnpm', env: pnpmEnv, read: fromCommand(['pnpm', 'ls', '-g', '--depth=0', '--json'], (t) => [].concat(JSON.parse(t)).flatMap((x) => Object.keys(x?.dependencies ?? {})), { env: pnpmEnv }), install: (p) => ['pnpm', 'add', '-g', p] },
   // An editor-sized package outlasts the 15 minutes other managers get: measured 2026-11-06 on the
   // clean Windows guest, winget took 36 minutes for Unity.Unity.6000 (22 to download 3.85 GB, 14 for
-  // its silent installer to write 16 GB), all of it progress, so winget gets 90.
-  wingetPackages: { exe: 'winget', read: readWinget, timeoutMs: 90 * 60_000, install: (p) => { const [source, id] = p.includes(':') ? p.split(/:(.*)/s) : ['winget', p]; return ['winget', 'install', '--id', id, '--exact', '--source', source, '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity']; } },
+  // its silent installer to write 16 GB), all of it progress, so winget gets 90. An install that
+  // finds the package already there and nothing newer exits 0x8A15002B (UPDATE_NOT_APPLICABLE).
+  wingetPackages: { exe: 'winget', read: readWinget, confirm: wingetHas, okExits: [0x8a15002b], timeoutMs: 90 * 60_000, install: (p) => { const [source, id] = wingetId(p); return ['winget', 'install', '--id', id, '--exact', '--source', source, '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity']; } },
   condaEnvs: { exe: 'conda', read: fromCommand(['conda', 'env', 'list', '--json'], (t) => Object.entries(JSON.parse(t).envs_details ?? {}).filter(([, v]) => !v.base).map(([p, v]) => v.name || path.basename(p))), install: null },
 };
 
@@ -429,7 +441,8 @@ export const LISTS = [
     items: (p) => (p.packageLists?.[sub] ?? []).map((x) => item('packageLists.' + sub, x, m.install ? {} : { block: { status: 'unsupported', code: 'no-installer', reason: 'a conda environment is created from its exported file, which agenv save does not write yet; run snapshot.ps1 and conda env create --file configs/conda/envs/' + x + '.yml' } })),
     read: m.read,
     present: (e, r) => r.have.map(norm).includes(norm(e.item)),
-    ...manager(m.exe, (e) => m.install(e.item), { resource: (id) => 'package:' + m.exe + '/' + id, env: m.env, ...(m.timeoutMs ? { timeoutMs: m.timeoutMs } : {}) }),
+    ...(m.confirm ? { confirm: (ctx, e) => m.confirm(ctx, e.item) } : {}),
+    ...manager(m.exe, (e) => m.install(e.item), { resource: (id) => 'package:' + m.exe + '/' + id, env: m.env, okExits: m.okExits ?? [], ...(m.timeoutMs ? { timeoutMs: m.timeoutMs } : {}) }),
     save: (ctx, { have }) => have,
   })),
   {
@@ -506,7 +519,7 @@ export async function planLists({ profile, ctx, installing = new Set() }) {
       continue;
     }
     for (const e of entries) {
-      if (r.ok && !e.block && spec.present(e, r)) { row.present++; continue; }
+      if (r.ok && !e.block && (spec.present(e, r) || (await spec.confirm?.(ctx, e)))) { row.present++; continue; }
       row.missing++;
       const key = spec.resource(e.item);
       if (taken.has(key)) continue;
@@ -545,7 +558,8 @@ export function listAdapter({ profile, ctx }) {
       const out = await spec.apply(ctx, { ...entry, profile });
       if (out.status !== 'satisfied') return { status: 'failed', summary: action.inputs.list + ' ' + entry.item + ': ' + out.reason };
       const after = await spec.read(ctx, profile);
-      if (!after.ok || !spec.present(entry, after)) return { status: 'failed', summary: action.inputs.list + ' ' + entry.item + ' ran, but reading the list again does not show it' + (after.ok ? '' : ': ' + after.reason) };
+      const there = (after.ok && spec.present(entry, after)) || (await spec.confirm?.(ctx, entry));
+      if (!there) return { status: 'failed', summary: action.inputs.list + ' ' + entry.item + ' ran, but reading the list again does not show it' + (after.ok ? '' : ': ' + after.reason) };
       return { status: 'changed', summary: 'added ' + entry.item + ' to ' + action.inputs.list, changedResources: action.resourceKeys };
     },
   };

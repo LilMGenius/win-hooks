@@ -46,7 +46,8 @@ else if (name === 'bun' && args[0] === 'add') have.push(args[2]);
 else if (name === 'pnpm' && args[0] === 'ls') out(JSON.stringify([{ dependencies: Object.fromEntries(have.map((x) => [x, { version: '1.0.0' }])) }]));
 else if (name === 'pnpm' && args[0] === 'add') have.push(args[2]);
 else if (name === 'winget' && args[0] === 'export') fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({ Sources: [{ SourceDetails: { Name: 'winget' }, Packages: have.map((x) => ({ PackageIdentifier: x })) }] }));
-else if (name === 'winget' && args[0] === 'install') have.push(args[args.indexOf('--id') + 1]);
+else if (name === 'winget' && args[0] === 'install') { const id = args[args.indexOf('--id') + 1]; const hidden = st.have.wingetHidden ?? []; if (have.includes(id) || hidden.includes(id)) { fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); process.exit(process.platform === 'win32' ? 0x8a15002b : 0); } if (/^Hidden\./.test(id)) { hidden.push(id); st.have.wingetHidden = hidden; } else have.push(id); }
+else if (name === 'winget' && args[0] === 'list') { const id = args[args.indexOf('--id') + 1]; if (![...have, ...(st.have.wingetHidden ?? [])].includes(id)) { out('No installed package found matching input criteria.\n'); fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); process.exit(1); } out('Name Id Version\n' + id + ' ' + id + ' 1.0\n'); }
 else if (name === 'code' && args[0] === '--list-extensions') out(have.join('\n') + '\n');
 else if (name === 'code' && args[0] === '--install-extension') have.push(args[1]);
 fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st));
@@ -91,7 +92,7 @@ test('load installs each missing package through its own program and a second lo
   const stateRoot = path.join(m.root, 'state');
   const run = await applyLoad({ planned: first.planned, approval: first.planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile, ctx: m.ctx }) } });
   assert.deepEqual(run.results.map((r) => r.status), Array(10).fill('changed'), JSON.stringify(run.results.map((r) => r.evidence[0].summary)));
-  const reads = /^(uv tool list|rustup toolchain list|choco list|dotnet tool list|bun pm ls|pnpm ls|winget export|gh extension list|codex plugin list|code --list-extensions)/;
+  const reads = /^(uv tool list|rustup toolchain list|choco list|dotnet tool list|bun pm ls|pnpm ls|winget export|winget list|gh extension list|codex plugin list|code --list-extensions)/;
   assert.deepEqual(m.state().calls.filter((c) => !reads.test(c)).sort(), ['bun add -g cowsay', 'choco install -y git', 'code --install-extension example.theme', 'codex plugin add notes@openai-curated-remote', 'dotnet tool install -g dotnet-ef', 'gh extension install example/gh-dash', 'pnpm add -g serve', 'rustup toolchain install nightly', 'uv tool install black', 'winget install --id Example.Tool --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity']);
   const second = await loadOnce(m);
   assert.deepEqual(second.planned.plan.actions, []);
@@ -114,6 +115,30 @@ test('save proposes each package list as its program reports it, remote plugins 
 
 // The user environment is a Windows list (a POSIX shell reads variables from its own startup files);
 // ctx.userEnv stands in for the user registry hive the real read and write go through.
+// Measured 2026-11-06 on the clean Windows guest: Unity, Slack and Claude installed and were missing
+// from winget export, and three runtimes already there made winget install exit 0x8A15002B.
+test('a winget package export leaves out counts as there when winget list finds it', async (t) => {
+  const m = machine(t, { winget: ['Already.There'], wingetHidden: ['Hidden.Old'] });
+  const p = { packageLists: { wingetPackages: ['Already.There', 'Hidden.Old', 'Hidden.New'] } };
+  const lists = await planLists({ profile: p, ctx: m.ctx });
+  assert.deepEqual(lists.desired.map((d) => d.inputs.item), ['Hidden.New']);
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: lists.desired });
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status + ' ' + r.evidence[0].summary), ['changed added Hidden.New to packageLists.wingetPackages']);
+  assert.deepEqual((await planLists({ profile: p, ctx: m.ctx })).desired, []);
+});
+
+test('a winget install that finds the package already there is no failure', { skip: process.platform !== 'win32' && 'winget exit codes are Windows exit codes' }, async (t) => {
+  const m = machine(t, { wingetHidden: ['Hidden.Runtime'] });
+  const p = { packageLists: { wingetPackages: ['Hidden.Runtime'] } };
+  const entry = { list: 'packageLists.wingetPackages', item: 'Hidden.Runtime' };
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: [{ id: 'list:packageLists.wingetPackages:Hidden.Runtime', adapterId: 'lists', operation: 'configure', inputs: entry, writes: ['package:winget/Hidden.Runtime'], after: [], permissions: ['network', 'write-home'] }] });
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status), ['changed'], run.results[0].evidence[0].summary);
+});
+
 test('a PATH entry under the home is found by the action the plan made portable', { skip: process.platform !== 'win32' && 'the registry user PATH is Windows only' }, async (t) => {
   // Measured 2026-11-06 on the clean Windows guest: every pathEntries action failed as no list
   // entry {HOME}\.local\bin in this profile, since the plan writes the home as a token.
