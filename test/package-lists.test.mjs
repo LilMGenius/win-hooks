@@ -46,8 +46,10 @@ else if (name === 'bun' && args[0] === 'add') have.push(args[2]);
 else if (name === 'pnpm' && args[0] === 'ls') out(JSON.stringify([{ dependencies: Object.fromEntries(have.map((x) => [x, { version: '1.0.0' }])) }]));
 else if (name === 'pnpm' && args[0] === 'add') have.push(args[2]);
 else if (name === 'winget' && args[0] === 'export') fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({ Sources: [{ SourceDetails: { Name: 'winget' }, Packages: have.map((x) => ({ PackageIdentifier: x })) }] }));
+else if (name === 'winget' && args[0] === 'install' && args[args.indexOf('--id') + 1] === 'Slow.Register') { st.have.slow = 3; fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); }
 else if (name === 'winget' && args[0] === 'install' && args[args.indexOf('--id') + 1] === 'Broken.Manifest') { fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); process.exit(0x8a150011); }
 else if (name === 'winget' && args[0] === 'install') { const id = args[args.indexOf('--id') + 1]; const hidden = st.have.wingetHidden ?? []; if (have.includes(id) || hidden.includes(id)) { fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); process.exit(process.platform === 'win32' ? 0x8a15002b : 0); } if (/^Hidden\./.test(id)) { hidden.push(id); st.have.wingetHidden = hidden; } else have.push(id); }
+else if (name === 'winget' && args[0] === 'list' && args[args.indexOf('--id') + 1] === 'Slow.Register') { const n = st.have.slow ?? -1; if (n > 0) st.have.slow = n - 1; fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); if (n !== 0 && n !== 1) { out('No installed package found\n'); process.exit(1); } out('Slow.Register 1.0\n'); }
 else if (name === 'winget' && args[0] === 'list') { const id = args[args.indexOf('--id') + 1]; if (![...have, ...(st.have.wingetHidden ?? [])].includes(id)) { out('No installed package found matching input criteria.\n'); fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); process.exit(1); } out('Name Id Version\n' + id + ' ' + id + ' 1.0\n'); }
 else if (name === 'code' && args[0] === '--list-extensions') out(have.join('\n') + '\n');
 else if (name === 'code' && args[0] === '--install-extension') have.push(args[1]);
@@ -165,6 +167,18 @@ test('a winget package whose manifest hash is wrong upstream is a gap naming tha
   const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
   assert.deepEqual(run.results.map((r) => r.status), ['unsupported']);
   assert.match(run.results[0].evidence[0].summary, /^upstream-manifest: the winget-pkgs manifest of Broken\.Manifest/);
+});
+
+// Measured 2026-11-06 on the clean Windows guest: winget list found Anthropic.Claude minutes after its
+// install returned, so the read right after the install called it missing.
+test('a winget package its installer registers after returning is found by asking again', async (t) => {
+  const m = machine(t, {});
+  m.ctx.settleMs = 10;
+  const p = { packageLists: { wingetPackages: ['Slow.Register'] } };
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: (await planLists({ profile: p, ctx: m.ctx })).desired });
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status + ' ' + r.evidence[0].summary), ['changed added Slow.Register to packageLists.wingetPackages']);
 });
 
 test('a winget install that finds the package already there is no failure', { skip: process.platform !== 'win32' && 'winget exit codes are Windows exit codes' }, async (t) => {

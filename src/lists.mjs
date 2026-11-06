@@ -610,7 +610,14 @@ export function listAdapter({ profile, ctx }) {
       if (out.gap) return { status: 'unsupported', summary: out.gap };
       if (out.status !== 'satisfied') return { status: 'failed', summary: action.inputs.list + ' ' + entry.item + ': ' + out.reason };
       const after = await spec.read(ctx, profile);
-      const there = (after.ok && spec.present(entry, after)) || (await spec.confirm?.(ctx, entry));
+      // An installer that returns before it registers the package (Claude's setup exits while its
+      // updater finishes, measured 2026-11-06 on the clean guest) shows up a little later, so a
+      // confirm is asked again for up to two minutes.
+      let there = after.ok && spec.present(entry, after);
+      for (let i = 0; !there && spec.confirm && i < 9; i++) {
+        if (i) await new Promise((r) => setTimeout(r, ctx.settleMs ?? 15_000));
+        there = await spec.confirm(ctx, entry);
+      }
       if (!there) return { status: 'failed', summary: action.inputs.list + ' ' + entry.item + ' ran, but reading the list again does not show it' + (after.ok ? '' : ': ' + after.reason) };
       return { status: 'changed', summary: 'added ' + entry.item + ' to ' + action.inputs.list, changedResources: action.resourceKeys };
     },
