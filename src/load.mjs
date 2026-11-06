@@ -81,7 +81,10 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   const table = readProfileFiles();
   // A settings file is written after the list actions of the tool that owns it as well (measured
   // 2026-11-06: claude plugin install rewrote ~/.claude/settings.json after the load had written it).
-  const ownLists = (repo) => { const o = ownerOf(repo); return o ? lists.filter((l) => l.owner === o).map((l) => l.id) : []; };
+  // And after every vendor installer the load runs through winget or Chocolatey, since one may write into
+  // another app's settings (measured 2026-11-06: Miniconda3 added its prompts to Windows Terminal's).
+  const installers = lists.filter((l) => ['packageLists.wingetPackages', 'packageLists.chocoPackages'].includes(l.inputs?.list)).map((l) => l.id);
+  const ownLists = (repo) => { const o = ownerOf(repo); return [...installers, ...(o ? lists.filter((l) => l.owner === o).map((l) => l.id) : [])]; };
   const ownerOf = (repo) => Object.entries(table).find(([, v]) => [...v.files, ...v.dirs].some((e) => repo === e.repo || repo.startsWith(e.repo.replace(/\/$/, '') + '/')))?.[0] ?? null;
   const unchecked = new Set();
   // A file the owning adapter declares derived (adapters/profile-files.json) is made again on the target by

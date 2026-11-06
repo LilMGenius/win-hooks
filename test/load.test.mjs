@@ -134,6 +134,20 @@ test('a settings file is written after the list actions of the tool that owns it
 
 // The plugin and marketplace records Claude Code's installer writes name the source machine's versions,
 // commits and update times; the claudePlugins lists reproduce them, so a load never copies them.
+// Measured 2026-11-06 on the clean Windows guest: Miniconda3's installer, a winget entry of the same load, wrote
+// its Anaconda Prompt profiles into the Windows Terminal settings the load had just restored.
+test('settings files are written after the vendor installers of the same load', (t) => {
+  const w = world(t);
+  const p = { files: [{ repo: 'configs/tool/same.json', live: '{HOME}/.tool/other.json' }], dirs: [] };
+  const lists = ['Anaconda.Miniconda3', 'git'].map((item, i) => ({ id: 'list:' + (i ? 'packageLists.chocoPackages' : 'packageLists.wingetPackages') + ':' + item, adapterId: 'lists', operation: 'configure', inputs: { list: i ? 'packageLists.chocoPackages' : 'packageLists.wingetPackages', item }, writes: ['package:x/' + item], after: [], permissions: ['network', 'write-home'] }));
+  lists.push({ id: 'list:npmGlobals:a@1', adapterId: 'lists', operation: 'install', inputs: { list: 'npmGlobals', item: 'a@1', version: '1' }, writes: ['package:npm/a'], after: [], permissions: ['network', 'write-home'] });
+  const actions = planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport(), lists }).plan.actions;
+  const id = (item) => actions.find((a) => a.action.inputs.item === item).action.actionId;
+  const file = actions.find((a) => a.action.adapterId === 'files');
+  assert.deepEqual([id('Anaconda.Miniconda3'), id('git')].every((x) => file.runsAfter?.includes(x)), true, 'after winget and Chocolatey installers');
+  assert.equal(file.runsAfter?.includes(id('a@1')) ?? false, false, 'a file a manager reads (an .npmrc) may still go first');
+});
+
 test('a file the owning adapter declares derived is never copied, even when an older manifest lists it', (t) => {
   const w = world(t);
   put(w.dataRoot, 'configs/claude/plugins/installed_plugins.json', '{"version":2,"plugins":{}}');
