@@ -389,7 +389,12 @@ export const LISTS = [
     key: 'codexPlugins.remote',
     owner: 'codex',
     // Kept per ChatGPT account on OpenAI's side, so the signed-in account gains whichever it lacks.
-    items: (p) => (p.codexPlugins?.remote ?? []).map((id) => item('codexPlugins.remote', id)),
+    // The catalog answers only a Codex signed in with ChatGPT, and a sign-in is a person's step that
+    // agenv never copies between machines, so before it each plugin waits for that person.
+    items: (p, ctx) => {
+      const signedIn = existsSync(path.join((ctx.env ?? process.env).CODEX_HOME ?? path.join(ctx.home, '.codex'), 'auth.json'));
+      return (p.codexPlugins?.remote ?? []).map((id) => item('codexPlugins.remote', id, signedIn ? {} : { person: 'sign in to Codex with ChatGPT (codex login), then load again to add ' + id }));
+    },
     read: fromCommand(['codex', 'plugin', 'list'], (t) => [...t.matchAll(/^(\S+@\S+)\s+installed/gm)].map((m) => m[1])),
     present: (e, r) => r.have.includes(e.item),
     ...manager('codex-plugin', (e) => ['codex', 'plugin', 'add', e.item], { owner: 'codex', resource: (id) => 'config:codex-plugin/' + id }),

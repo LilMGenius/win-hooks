@@ -84,6 +84,9 @@ async function loadOnce(m) {
 
 test('load installs each missing package through its own program and a second load has nothing to do', async (t) => {
   const m = machine(t, { uv: ['ruff'], rustup: ['stable'] });
+  // A signed-in Codex, which the remote plugin catalog needs.
+  mkdirSync(path.join(m.home, '.codex'), { recursive: true });
+  writeFileSync(path.join(m.home, '.codex', 'auth.json'), '{}');
   const first = await loadOnce(m);
   assert.deepEqual(first.planned.plan.actions.map((a) => a.action.inputs.list + ' ' + a.action.inputs.item).sort(), [
     'codexPlugins.remote notes@openai-curated-remote', 'ghExtensions example/gh-dash', 'packageLists.bunGlobals cowsay', 'packageLists.chocoPackages git',
@@ -115,6 +118,19 @@ test('save proposes each package list as its program reports it, remote plugins 
 
 // The user environment is a Windows list (a POSIX shell reads variables from its own startup files);
 // ctx.userEnv stands in for the user registry hive the real read and write go through.
+// Measured 2026-11-06 on the clean Windows guest: every remote plugin failed with chatgpt
+// authentication required, since a new PC has no Codex sign-in until a person makes it.
+test('a remote Codex plugin waits for a person while Codex is not signed in', async (t) => {
+  const m = machine(t, {});
+  const p = { codexPlugins: { remote: ['notes@openai-curated-remote'] } };
+  const before = await planLists({ profile: p, ctx: m.ctx });
+  assert.deepEqual(before.desired.map((d) => [d.inputs.item, d.block?.status, d.block?.code]), [['notes@openai-curated-remote', 'needs-consent', 'person-step']]);
+  mkdirSync(path.join(m.home, '.codex'), { recursive: true });
+  writeFileSync(path.join(m.home, '.codex', 'auth.json'), '{}');
+  const after = await planLists({ profile: p, ctx: m.ctx });
+  assert.deepEqual(after.desired.map((d) => [d.inputs.item, d.block]), [['notes@openai-curated-remote', undefined]]);
+});
+
 test('a list waits for the winget entry of the same load that installs its program', async (t) => {
   const m = machine(t, {});
   const p = { vscodeExtensions: ['example.theme'], ghExtensions: ['example/gh-dash'], packageLists: { wingetPackages: ['Microsoft.VisualStudioCode', 'Example.Other'] } };
