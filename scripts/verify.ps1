@@ -299,6 +299,11 @@ if ($Mode -eq 'Live') {
         try { & (Join-Path $PSScriptRoot 'repair-skill-links-task.ps1') -Check | ForEach-Object { Write-Info $_ } } catch { $linkOk = $false; Write-Info $_.Exception.Message }
         Test-Check $linkOk 'the hidden skill link task junctions checkout skills into every agent home at logon and hourly at minute 0; repair: scripts/repair-skill-links-task.ps1'
     }
+    $skillSources = @($manifest.skillLinks.sources | ForEach-Object { Expand-Token $_ $manifest })
+    if ($skillSources.Count -gt 0) {
+        & node (Join-Path $PSScriptRoot 'verify-skill-sources.mjs') @skillSources 2>&1 | ForEach-Object { Write-Info "$_" }
+        Test-Check ($LASTEXITCODE -eq 0) 'skill sources contain every skill in their fetched default branch'
+    }
 
     Write-Step 'Live parity (repo snapshot vs installed machine)'
     $haveCodex = Get-CodexInstalledPlugins
