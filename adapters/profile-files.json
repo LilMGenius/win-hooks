@@ -93,25 +93,23 @@
           ]
         },
         {
-          "repo": "configs/claude/plugins/installed_plugins.json",
-          "live": "{HOME}/.claude/plugins/installed_plugins.json",
-          "rewritePaths": true,
-          "optional": true
-        },
-        {
-          "repo": "configs/claude/plugins/known_marketplaces.json",
-          "live": "{HOME}/.claude/plugins/known_marketplaces.json",
-          "rewritePaths": true,
-          "optional": true
-        },
-        {
           "repo": "configs/claude/settings.json",
           "live": "{HOME}/.claude/settings.json",
           "rewritePaths": true,
           "optional": true
         }
       ],
-      "dirs": []
+      "dirs": [],
+      "derived": [
+        {
+          "repo": "configs/claude/plugins/installed_plugins.json",
+          "reason": "claude plugin install writes it on the target from claudePlugins.enabled; a copy names the source machine's plugin versions, commits, install paths and times (measured 2026-11-06: the guest's installs rewrote the copied file, so every second load planned it again)"
+        },
+        {
+          "repo": "configs/claude/plugins/known_marketplaces.json",
+          "reason": "claude plugin marketplace add writes it on the target from claudePlugins.marketplaces; a copy names the source machine's clone folders and update times, and marketplaces that machine could clone"
+        }
+      ]
     },
     "lazycodex": {
       "files": [

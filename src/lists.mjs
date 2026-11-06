@@ -584,7 +584,7 @@ export async function planLists({ profile, ctx, installing = new Set() }) {
       taken.add(key);
       const problem = r.ok ? spec.problem?.(e, r) : null;
       const block = e.block ?? (problem ? { status: 'failed', code: 'list-unreadable', reason: problem } : e.person ? { status: 'needs-consent', code: 'person-step', reason: e.person } : null);
-      desired.push({ id: actionId(spec.key, e.item), adapterId: 'lists', operation: spec.operation, inputs: { list: spec.key, item: e.item, ...(e.version ? { version: e.version } : {}) }, writes: [key], afterLists: [...(e.after ?? []), ...(spec.owner ? ownerEntries(profile, spec.owner) : [])], permissions: spec.permissions ?? ['network', 'write-home'], ...(block ? { block } : {}) });
+      desired.push({ id: actionId(spec.key, e.item), adapterId: 'lists', operation: spec.operation, ...(spec.owner ? { owner: spec.owner } : {}), inputs: { list: spec.key, item: e.item, ...(e.version ? { version: e.version } : {}) }, writes: [key], afterLists: [...(e.after ?? []), ...(spec.owner ? ownerEntries(profile, spec.owner) : [])], permissions: spec.permissions ?? ['network', 'write-home'], ...(block ? { block } : {}) });
     }
     report.push(row);
   }

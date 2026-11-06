@@ -26,8 +26,9 @@ export async function load(values, m) {
   const lists = await planLists({ profile, ctx: listCtx, installing });
   const planned = planLoad({ dataRoot, profile, home: m.home, platform: m.platform, arch: m.arch, cliProxyApiHome: cpaHome, includeSecrets, inventory, toolPlan, support: loadSupport(), signing, lists: lists.desired });
   const actions = planned.plan.actions.map((a) => ({ actionId: a.action.actionId, adapterId: a.action.adapterId, operation: a.action.operation, target: a.action.inputs.repo ?? (a.action.inputs.list ? a.action.inputs.list + (a.action.inputs.item ? ' ' + a.action.inputs.item : '') : a.action.adapterId + (a.action.inputs.version ? ' ' + a.action.inputs.version : '')), requires: a.requires, ...(a.blocked ? { blocked: a.blocked } : {}) }));
-  const report = { plan: { digest: planned.digest, actions }, lists: lists.report };
-  const listLines = lists.report.map((l) => 'list ' + l.key + ': ' + l.declared + ' declared, ' + l.present + ' present, ' + l.missing + ' to add' + (l.note ? ' (' + l.note + ')' : '') + (l.skipped?.length ? '; left to its tool: ' + l.skipped.join(', ') : ''));
+  const report = { plan: { digest: planned.digest, actions }, lists: lists.report, ...(planned.derived.length ? { derived: planned.derived } : {}) };
+  const derivedLines = planned.derived.map((d) => 'not copied: ' + d.repo + ', which ' + d.owner + ' makes again on this machine');
+  const listLines = [...derivedLines, ...lists.report.map((l) => 'list ' + l.key + ': ' + l.declared + ' declared, ' + l.present + ' present, ' + l.missing + ' to add' + (l.note ? ' (' + l.note + ')' : '') + (l.skipped?.length ? '; left to its tool: ' + l.skipped.join(', ') : ''))];
   if (!actions.length) return { status: 'satisfied', exitCode: EXIT.ok, ...report, lines: [...listLines, 'nothing to load; this machine already matches the profile'] };
   const lines = [...listLines, ...actions.map((a) => a.operation + ' ' + a.target + (a.blocked ? ' (blocked, ' + a.blocked.status + ': ' + a.blocked.reason + ')' : a.requires !== 'none' ? ' (' + a.requires + ')' : ''))];
   const next = approveCommand('load', values, ['data-root', 'state-root', 'include-secrets', 'jobs'], planned.digest);

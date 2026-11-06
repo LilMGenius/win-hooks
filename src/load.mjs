@@ -79,9 +79,17 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   const softAfterTools = toolActs.map((t) => 'tool:' + t.id);
   const installing = new Set(toolActs.map((t) => t.id));
   const table = readProfileFiles();
+  // A settings file is written after the list actions of the tool that owns it as well (measured
+  // 2026-11-06: claude plugin install rewrote ~/.claude/settings.json after the load had written it).
+  const ownLists = (repo) => { const o = ownerOf(repo); return o ? lists.filter((l) => l.owner === o).map((l) => l.id) : []; };
   const ownerOf = (repo) => Object.entries(table).find(([, v]) => [...v.files, ...v.dirs].some((e) => repo === e.repo || repo.startsWith(e.repo.replace(/\/$/, '') + '/')))?.[0] ?? null;
   const unchecked = new Set();
+  // A file the owning adapter declares derived (adapters/profile-files.json) is made again on the target by
+  // that adapter's own operations, so a load never copies it, even from a manifest an older save wrote.
+  const derivedRepos = new Map(Object.entries(table).flatMap(([id, v]) => (v.derived ?? []).map((d) => [d.repo, { owner: id, reason: d.reason }])));
+  const derived = [];
   for (const w of wanted({ dataRoot, profile, home, platform, includeSecrets })) {
+    if (derivedRepos.has(w.repo)) { derived.push({ repo: w.repo, ...derivedRepos.get(w.repo) }); continue; }
     const target = expand(w.live);
     // A profile writes only under the home, or the CLIProxyAPI home it names; a live path that
     // climbs out or is absolute elsewhere is refused before anything is planned.
@@ -98,7 +106,7 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     if (fresh) unchecked.add(key);
     observed[key] = { digest: fresh ? null : have };
     files.set(key, { target, bytes: w.bytes });
-    desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], soft: softAfterTools, permissions: ['write-home'] });
+    desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], soft: [...softAfterTools, ...ownLists(w.repo)], permissions: ['write-home'] });
   }
   // Signing keys the profile names and gpg here does not list as secret keys are imported once
   // every secrets/ file of this load is written, since their secret key files are among them.
@@ -133,7 +141,7 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
   }
   for (const l of lists) desired.push({ ...l, soft: [...softAfterTools, ...(l.soft ?? [])] });
   const compiled = compilePlan({ profileRevision, platform: { os, arch: arch === 'arm64' ? 'arm64' : 'x64' }, desired, observed, support, approvedPermissions: ['write-home'], overrides, home });
-  return { ...compiled, files, unchecked };
+  return { ...compiled, files, unchecked, derived };
 }
 
 // onProgress receives every executor event (start, running, end) as it happens, for a person

@@ -37,7 +37,6 @@
       "captures": [
         "files:configs/claude/CLAUDE.md",
         "files:configs/claude/settings.json",
-        "files:configs/claude/plugins/installed_plugins.json",
         "list:claudePlugins.enabled",
         "key:skillPackages"
       ],

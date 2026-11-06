@@ -119,6 +119,30 @@ test('settings are written after the software of the same load, and an installer
   assert.deepEqual([...planned.unchecked], ['config:configs/codex/config.toml'], 'only the file the installing tool owns skips the drift check');
 });
 
+// Measured 2026-11-06 on the clean Windows guest: claude plugin install and marketplace add, list actions
+// of the same load, ran after settings.json was written and rewrote it, so a second load planned it again.
+test('a settings file is written after the list actions of the tool that owns it', (t) => {
+  const w = world(t);
+  put(w.dataRoot, 'configs/claude/settings.json', '{"model":"x"}');
+  const p = { files: [{ repo: 'configs/claude/settings.json', live: '{HOME}/.claude/settings.json' }], dirs: [] };
+  const lists = [{ id: 'list:claudePlugins.enabled:a@m', adapterId: 'lists', operation: 'configure', owner: 'claude-code', inputs: { list: 'claudePlugins.enabled', item: 'a@m' }, writes: ['config:claude-plugin/a@m'], after: [], permissions: ['network', 'write-home'] }];
+  const actions = planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport(), lists }).plan.actions;
+  const plugin = actions.find((a) => a.action.adapterId === 'lists');
+  const settings = actions.find((a) => a.action.adapterId === 'files');
+  assert.ok(settings.runsAfter?.includes(plugin.action.actionId), 'settings.json waits for the plugin install');
+});
+
+// The plugin and marketplace records Claude Code's installer writes name the source machine's versions,
+// commits and update times; the claudePlugins lists reproduce them, so a load never copies them.
+test('a file the owning adapter declares derived is never copied, even when an older manifest lists it', (t) => {
+  const w = world(t);
+  put(w.dataRoot, 'configs/claude/plugins/installed_plugins.json', '{"version":2,"plugins":{}}');
+  const p = { files: [{ repo: 'configs/claude/plugins/installed_plugins.json', live: '{HOME}/.claude/plugins/installed_plugins.json', rewritePaths: true }], dirs: [] };
+  const planned = planLoad({ dataRoot: w.dataRoot, profile: p, home: w.home, support: loadSupport() });
+  assert.deepEqual(planned.plan.actions, []);
+  assert.deepEqual(planned.derived.map((d) => d.repo), ['configs/claude/plugins/installed_plugins.json']);
+});
+
 test('a load logs each action start and end with its duration under the state root', async (t) => {
   const w = world(t);
   const planned = plan(w);
