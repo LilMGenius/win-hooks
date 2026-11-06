@@ -2,6 +2,56 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.17",
+      "tag": "v0.62.17",
+      "at": "2026-11-06T09:46:09+09:00",
+      "through": "2d0cbeb4f87e53444ba54b5ec857d66b00002577",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "a new PC never held both npm packages that ship pyright",
+          "breaking": false,
+          "sha": "2d0cbeb4f87e53444ba54b5ec857d66b00002577"
+        },
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "remote Codex plugins failed on a PC not yet signed in",
+          "breaking": false,
+          "sha": "29bc62f1e8d942d0ee7003aa30e733f2bebd071b"
+        },
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "extensions installed before the editor their list needs",
+          "breaking": false,
+          "sha": "42edad32eeb09da99a790488851da5fec02ef844"
+        },
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "winget packages that were there read as failed installs",
+          "breaking": false,
+          "sha": "4e0cd112c45c21fd0e9f0cca8a1f172fb039592e"
+        },
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "a PATH entry under the home was never found to apply",
+          "breaking": false,
+          "sha": "673174d0588fb5b500d9e3983cd29b70bbcf9a1c"
+        },
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "a manager started from a stale PATH found no git",
+          "breaking": false,
+          "sha": "1afbf83ec072af0656f7d16bfa5d8b72a775c499"
+        }
+      ]
+    },
+    {
       "version": "0.62.16",
       "tag": "v0.62.16",
       "at": "2026-11-06T08:50:36+09:00",
