@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.22",
+      "tag": "v0.62.22",
+      "at": "2026-11-06T16:59:14+09:00",
+      "through": "8bea9aaa77891785d9169f56357db64df3f838c8",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "lists",
+          "subject": "a uv tool reinstalled on a Python with no wheel for it",
+          "breaking": false,
+          "sha": "8bea9aaa77891785d9169f56357db64df3f838c8"
+        }
+      ]
+    },
+    {
       "version": "0.62.21",
       "tag": "v0.62.21",
       "at": "2026-11-06T14:48:10+09:00",
