@@ -84,7 +84,7 @@ test('load plans only the missing list entries, runs each owner program, and a s
 
 // Measured 2026-11-06 on the clean Windows guest: gpg.exe was not there yet when the load planned, so
 // git never got its gpg.program though Git for Windows arrived from the winget list of that load.
-test('git gets the gpg Git for Windows ships when the winget list of the same load installs it', async (t) => {
+test('git gets the gpg Git for Windows ships when the winget list of the same load installs it', { skip: process.platform !== 'win32' && 'it plans the list as win32, whose command lookup needs the Windows file extensions the fake git lacks elsewhere' }, async (t) => {
   const m = machine(t, {});
   const p = { git: { config: {}, gpgProgram: { windows: path.join(m.root, 'Git', 'usr', 'bin', 'gpg.exe') } }, packageLists: { wingetPackages: ['Git.Git'] } };
   const items = (await planLists({ profile: p, ctx: { ...m.ctx, platform: 'win32' } })).desired.filter((d) => d.inputs.list === 'git');
