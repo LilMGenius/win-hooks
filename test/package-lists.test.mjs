@@ -115,6 +115,15 @@ test('save proposes each package list as its program reports it, remote plugins 
 
 // The user environment is a Windows list (a POSIX shell reads variables from its own startup files);
 // ctx.userEnv stands in for the user registry hive the real read and write go through.
+test('a list waits for the winget entry of the same load that installs its program', async (t) => {
+  const m = machine(t, {});
+  const p = { vscodeExtensions: ['example.theme'], ghExtensions: ['example/gh-dash'], packageLists: { wingetPackages: ['Microsoft.VisualStudioCode', 'Example.Other'] } };
+  const lists = await planLists({ profile: p, ctx: m.ctx });
+  const after = Object.fromEntries(lists.desired.map((d) => [d.inputs.item, d.after]));
+  assert.deepEqual(after['example.theme'], ['list:packageLists.wingetPackages:Microsoft.VisualStudioCode']);
+  assert.deepEqual(after['example/gh-dash'], []);
+});
+
 // Measured 2026-11-06 on the clean Windows guest: Unity, Slack and Claude installed and were missing
 // from winget export, and three runtimes already there made winget install exit 0x8A15002B.
 test('a winget package export leaves out counts as there when winget list finds it', async (t) => {

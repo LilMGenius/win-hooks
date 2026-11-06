@@ -491,6 +491,13 @@ function linkSkills(ctx, source, apply) {
 
 const actionId = (list, id) => 'list:' + list + ':' + id;
 
+// The winget packages that install a list's owner program. A list waits for such an entry of the
+// same load, since the program reaches a new terminal's PATH only once that installer ran (measured
+// 2026-11-06 on the clean guest: VS Code's bin folder joined the user PATH with the winget entry,
+// after 26 extension installs had already found no code).
+const WINGET_OWNERS = { vscode: ['Microsoft.VisualStudioCode'], gh: ['GitHub.cli'], git: ['Git.Git'], 'claude-code': ['Anthropic.ClaudeCode'], node: ['OpenJS.NodeJS', 'OpenJS.NodeJS.LTS'] };
+const ownerEntries = (profile, owner) => (profile.packageLists?.wingetPackages ?? []).filter((x) => (WINGET_OWNERS[owner] ?? []).some((id) => norm(x.replace(/^winget:/, '')) === norm(id))).map((x) => 'packageLists.wingetPackages:' + x);
+
 // The load actions for every list the profile declares, and one report row per list. installing
 // names the tools this same load installs or updates: a list whose program is missing now but
 // arrives with one of them is planned whole and runs after it; otherwise the list is one blocked
@@ -526,7 +533,7 @@ export async function planLists({ profile, ctx, installing = new Set() }) {
       taken.add(key);
       const problem = r.ok ? spec.problem?.(e, r) : null;
       const block = e.block ?? (problem ? { status: 'failed', code: 'list-unreadable', reason: problem } : e.person ? { status: 'needs-consent', code: 'person-step', reason: e.person } : null);
-      desired.push({ id: actionId(spec.key, e.item), adapterId: 'lists', operation: spec.operation, inputs: { list: spec.key, item: e.item, ...(e.version ? { version: e.version } : {}) }, writes: [key], afterLists: e.after ?? [], permissions: spec.permissions ?? ['network', 'write-home'], ...(block ? { block } : {}) });
+      desired.push({ id: actionId(spec.key, e.item), adapterId: 'lists', operation: spec.operation, inputs: { list: spec.key, item: e.item, ...(e.version ? { version: e.version } : {}) }, writes: [key], afterLists: [...(e.after ?? []), ...(spec.owner ? ownerEntries(profile, spec.owner) : [])], permissions: spec.permissions ?? ['network', 'write-home'], ...(block ? { block } : {}) });
     }
     report.push(row);
   }
