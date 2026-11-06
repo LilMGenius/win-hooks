@@ -281,7 +281,11 @@ export function toolOwnedPackages(profile, registry, ctx) {
 }
 
 const PACKAGE_LISTS = {
-  uvTools: { exe: 'uv', read: fromCommand(['uv', 'tool', 'list'], (t) => lines(t).filter((l) => /^[A-Za-z0-9]/.test(l)).map((l) => l.split(' ')[0])), install: (p) => ['uv', 'tool', 'install', p] },
+  // A uv tool runs in an environment of one Python; it is saved as '<name> python=<major.minor>' from uv tool
+  // list --show-python and installed on that Python, since another one may have no wheel for its native
+  // dependencies (measured 2026-11-06 on the clean guest: graphifyy and rembg failed building tree-sitter and
+  // scikit-image without C++ tools). An entry saved before that, the name alone, is the tool by name.
+  uvTools: { exe: 'uv', name: (x) => x.split(' ')[0], read: fromCommand(['uv', 'tool', 'list', '--show-python'], (t) => lines(t).filter((l) => /^[A-Za-z0-9]/.test(l)).map((l) => { const py = l.match(/\[CPython (\d+\.\d+)/)?.[1]; return l.split(' ')[0] + (py ? ' python=' + py : ''); })), install: (p) => { const [name, ...rest] = p.split(' '); const py = rest.find((x) => x.startsWith('python='))?.slice(7); return ['uv', 'tool', 'install', name, ...(py ? ['--python', py] : [])]; } },
   rustupToolchains: { exe: 'rustup', read: fromCommand(['rustup', 'toolchain', 'list'], (t) => lines(t).map((l) => l.split(' ')[0])), install: (p) => ['rustup', 'toolchain', 'install', p] },
   chocoPackages: { exe: 'choco', read: fromCommand(['choco', 'list', '--limit-output'], (t) => lines(t).map((l) => l.split('|')[0]).filter((n) => n !== 'chocolatey')), install: (p) => ['choco', 'install', '-y', p] },
   dotnetTools: { exe: 'dotnet', read: fromCommand(['dotnet', 'tool', 'list', '-g'], (t) => lines(t).slice(2).map((l) => l.split(/\s+/)[0])), install: (p) => ['dotnet', 'tool', 'install', '-g', p] },
@@ -487,7 +491,7 @@ export const LISTS = [
     key: 'packageLists.' + sub,
     items: (p) => (p.packageLists?.[sub] ?? []).map((x) => item('packageLists.' + sub, x, m.install ? {} : { block: { status: 'unsupported', code: 'no-installer', reason: 'a conda environment is created from its exported file, which agenv save does not write yet; run snapshot.ps1 and conda env create --file configs/conda/envs/' + x + '.yml' } })),
     read: m.read,
-    present: (e, r) => r.have.map(norm).includes(norm(e.item)),
+    present: (e, r) => { const name = m.name ?? ((x) => x); return r.have.map((x) => norm(name(x))).includes(norm(name(e.item))); },
     ...(m.confirm ? { confirm: (ctx, e) => m.confirm(ctx, e.item) } : {}),
     ...manager(m.exe, (e) => m.install(e.item), { owner: m.exe === 'winget' ? null : m.exe, resource: (id) => 'package:' + m.exe + '/' + id, env: m.env, okExits: m.okExits ?? [], gapExits: m.gapExits ?? {}, ...(m.timeoutMs ? { timeoutMs: m.timeoutMs } : {}) }),
     save: (ctx, { have }) => have,

@@ -29,7 +29,7 @@ st.calls.push([name, ...args].join(' '));
 const have = st.have[name];
 const out = (s) => process.stdout.write(s);
 const cmd = args.join(' ');
-if (name === 'uv' && cmd === 'tool list') out(have.map((x) => x + ' v1.0.0\n- ' + x).join('\n') + '\n');
+if (name === 'uv' && args[0] === 'tool' && args[1] === 'list') out(have.map((x) => x + ' v1.0.0' + (args.includes('--show-python') ? ' [CPython 3.12.1]' : '') + '\n- ' + x).join('\n') + '\n');
 else if (name === 'uv' && args[1] === 'install') have.push(args[2]);
 else if (name === 'rustup' && cmd === 'toolchain list') out(have.map((x, i) => x + (i === 0 ? ' (default)' : '')).join('\n') + '\n');
 else if (name === 'rustup' && args[1] === 'install') have.push(args[2]);
@@ -116,7 +116,8 @@ test('save proposes each package list as its program reports it, remote plugins 
     ['codexPlugins.enabled', [], ['local@my-market', 'notes@openai-curated-remote']],
     ['packageLists.pnpmGlobals', [], ['vite']],
     ['packageLists.rustupToolchains', ['nightly'], []],
-    ['packageLists.uvTools', [], ['httpie']],
+    // uv tools are saved with the Python they run on, so the names saved bare are replaced.
+    ['packageLists.uvTools', ['ruff', 'black'], ['black python=3.12', 'httpie python=3.12', 'ruff python=3.12']],
     // Every manager here is a fake outside winget, so save names the winget package of each.
     ['packageLists.wingetPackages', [], ['Chocolatey.Chocolatey', 'Microsoft.DotNet.SDK.10', 'Oven-sh.Bun', 'Rustlang.Rustup', 'astral-sh.uv', 'pnpm.pnpm']],
   ].sort());
@@ -158,6 +159,23 @@ test('save adds the winget package of a list manager installed some other way, a
   assert.deepEqual(lists.values['packageLists.wingetPackages'], ['Example.Tool', 'astral-sh.uv', 'Microsoft.DotNet.SDK.10']);
   const again = { packageLists: { ...declared.packageLists, wingetPackages: lists.values['packageLists.wingetPackages'] } };
   assert.deepEqual((await planLists({ profile: again, ctx: m.ctx })).desired, [], 'a manager this machine already runs is not installed a second time');
+});
+
+// Measured 2026-11-06 on the clean Windows guest: uv tool install graphifyy and rembg picked a Python with no
+// wheel for tree-sitter or scikit-image and failed building them without C++ tools; on the source machine
+// they run on CPython 3.14 and 3.11, which uv tool list --show-python reports.
+test('a uv tool is saved with the Python minor it runs on and installed on it', async (t) => {
+  const m = machine(t, { uv: ['ruff'] });
+  const declared = { packageLists: { uvTools: ['ruff'] } };
+  const lists = await readLists({ profile: declared, ctx: m.ctx, file: () => null });
+  assert.deepEqual(lists.values['packageLists.uvTools'], ['ruff python=3.12']);
+  const p = { packageLists: { uvTools: ['ruff', 'rembg python=3.11'] } };
+  const planned = planLoad({ dataRoot: m.root, profile: { files: [], dirs: [] }, home: m.home, support: loadSupport(), lists: (await planLists({ profile: p, ctx: m.ctx })).desired });
+  assert.deepEqual(planned.plan.actions.map((a) => a.action.inputs.item), ['rembg python=3.11'], 'an entry saved without its Python is still the tool by name');
+  const stateRoot = path.join(m.root, 'state');
+  const run = await applyLoad({ planned, approval: planned.digest, stateRoot, journal: openJournal({ stateRoot, home: m.home }), adapters: { lists: listAdapter({ profile: p, ctx: m.ctx }) } });
+  assert.deepEqual(run.results.map((r) => r.status), ['changed'], run.results[0].evidence[0].summary);
+  assert.ok(m.state().calls.includes('uv tool install rembg --python 3.11'), m.state().calls.join(' | '));
 });
 
 test('a list waits for the winget entry of the same load that installs its program', async (t) => {
