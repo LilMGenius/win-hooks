@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.25",
+      "tag": "v0.62.25",
+      "at": "2026-11-08T04:53:15+09:00",
+      "through": "924051667042c2f65166649696579d136efd1d81",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "runtime",
+          "subject": "detached children opened console windows",
+          "breaking": false,
+          "sha": "924051667042c2f65166649696579d136efd1d81"
+        }
+      ]
+    },
+    {
       "version": "0.62.24",
       "tag": "v0.62.24",
       "at": "2026-11-07T05:29:04+09:00",
