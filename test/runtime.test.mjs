@@ -107,7 +107,7 @@ test('the deadline ends the whole process tree', async (t) => {
   // The grandchild is detached so it leaves Node's own kill-on-close job on Windows and its
   // process group on POSIX: only a tree kill by the runtime can end it.
   const grandchild = 'require("fs").writeFileSync(' + JSON.stringify(started) + ', String(process.pid)); setTimeout(() => require("fs").writeFileSync(' + JSON.stringify(marker) + ', "x"), 30000)';
-  const parent = 'require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "ignore", detached: true }); setInterval(() => {}, 1000)';
+  const parent = 'require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "ignore", detached: true, windowsHide: true }); setInterval(() => {}, 1000)';
   const begun = Date.now();
   const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 2000 });
   assert.equal(r.timedOut, true);
@@ -130,7 +130,7 @@ test('a program that exits while a process it started holds its output still fin
   const pidFile = path.join(dir, 'grandchild.pid');
   t.after(() => { try { process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGKILL'); } catch {} });
   const grandchild = 'require("fs").writeFileSync(' + JSON.stringify(pidFile) + ', String(process.pid)); setTimeout(() => {}, 20000)';
-  const parent = 'const c = require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "inherit", detached: true }); c.unref(); const f = ' + JSON.stringify(pidFile) + '; const wait = () => require("fs").existsSync(f) ? (process.stdout.write("done"), process.exit(0)) : setTimeout(wait, 50); wait()';
+  const parent = 'const c = require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "inherit", detached: true, windowsHide: true }); c.unref(); const f = ' + JSON.stringify(pidFile) + '; const wait = () => require("fs").existsSync(f) ? (process.stdout.write("done"), process.exit(0)) : setTimeout(wait, 50); wait()';
   const begun = Date.now();
   const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 60_000 });
   assert.ok(Date.now() - begun < 15_000, 'the run waited ' + (Date.now() - begun) + ' ms for a pipe the program no longer held');
@@ -148,14 +148,14 @@ test('the deadline ends a tree that is still growing on a loaded machine before 
   const busy = Array.from({ length: cores }, () => spawn(node, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
   t.after(() => { for (const b of busy) b.kill('SIGKILL'); });
   const leaf = 'require("fs").appendFileSync(' + JSON.stringify(pids) + ', process.pid + "\\n"); setInterval(() => {}, 1000)';
-  const middle = 'require("fs").appendFileSync(' + JSON.stringify(pids) + ', process.pid + "\\n"); require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(leaf) + '], { stdio: "ignore", detached: true }).unref(); setInterval(() => {}, 1000)';
+  const middle = 'require("fs").appendFileSync(' + JSON.stringify(pids) + ', process.pid + "\\n"); require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(leaf) + '], { stdio: "ignore", detached: true, windowsHide: true }).unref(); setInterval(() => {}, 1000)';
   // The parent keeps starting detached children up to the moment it is killed, so some are being
   // created while the tree is ended; each child starts its own detached child too. It starts about
   // two per core before the deadline, so the tree is sized to the machine and the test files
   // running beside this one are not starved by hundreds of processes.
   const deadline = 1800;
   const every = Math.max(25, Math.floor(deadline / (2 * cores)));
-  const parent = 'setInterval(() => require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(middle) + '], { stdio: "ignore", detached: true }).unref(), ' + every + '); setInterval(() => {}, 1000)';
+  const parent = 'setInterval(() => require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(middle) + '], { stdio: "ignore", detached: true, windowsHide: true }).unref(), ' + every + '); setInterval(() => {}, 1000)';
   const r = await run({ executable: node, args: ['-e', parent], timeoutMs: deadline });
   assert.equal(r.timedOut, true);
   // An ended process can stay a zombie until init reaps it, which a busy machine delays; it runs

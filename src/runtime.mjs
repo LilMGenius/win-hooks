@@ -167,7 +167,7 @@ function killTreePosix(child) {
   const pause = new Int32Array(new SharedArrayBuffer(4));
   if (existsSync('/proc/self/task')) return killTreeProc(child, kill, pause);
   const table = () => {
-    try { return execFileSync('/bin/ps', ['-A', '-o', 'pid=,ppid=,pgid='], { encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number)); } catch { return []; }
+    try { return execFileSync('/bin/ps', ['-A', '-o', 'pid=,ppid=,pgid='], { windowsHide: true, encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number)); } catch { return []; }
   };
   const tree = new Map([[child.pid, child.pid]]);
   kill(child.pid, 'SIGSTOP');

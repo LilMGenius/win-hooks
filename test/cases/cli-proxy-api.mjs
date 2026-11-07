@@ -50,7 +50,7 @@ const direct = (ctx) => ({
   async register() { registers++; return { status: "satisfied", exit: 0 } },
   async start() {
     const l = m.layoutFor(ctx)
-    const c = win ? spawn(process.env.ComSpec, ["/d", "/c", l.shim], { detached: true, windowsHide: true, stdio: "ignore" }) : spawn("/bin/sh", [l.shim], { detached: true, stdio: "ignore" })
+    const c = win ? spawn(process.env.ComSpec, ["/d", "/c", l.shim], { detached: true, windowsHide: true, stdio: "ignore" }) : spawn("/bin/sh", [l.shim], { detached: true, windowsHide: true, stdio: "ignore" })
     c.unref()
     return { status: "satisfied", exit: 0 }
   },
