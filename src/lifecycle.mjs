@@ -10,12 +10,13 @@
 // Folded from adapter_ecosystem's draft (plan tasks 25-33) with three changes: a batch shim runs
 // its script under Node through launchCommand instead of through cmd.exe, which task 3 refuses;
 // the preflight above; and the fresh-launch postcondition.
-import { copyFileSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { OPERATIONS, defineAdapter, launchCommand, whichAll } from './adapters.mjs';
 import { digest } from './canonical.mjs';
 import { download } from './download.mjs';
+import { isOwnHome, underTemp } from './platform/own-user.mjs';
 import { run } from './runtime.mjs';
 
 export const OS_OF = Object.freeze({ win32: 'windows', darwin: 'macos', linux: 'linux' });
@@ -240,12 +241,6 @@ export async function freshPath(ctx) {
   return [p.machine.value, p.user.value].filter(Boolean).map(expand).join(';');
 }
 
-function sameHome(home) {
-  if (!home) return true;
-  const real = (p) => { try { return realpathSync.native(p).toLowerCase(); } catch { return path.resolve(p).toLowerCase(); } };
-  return real(home) === real(os.homedir());
-}
-
 // The command's file and the PATH its child needs: a command found only by a fresh launch runs
 // with its own folder first on PATH, so a script that starts with #!/usr/bin/env node finds the
 // Node beside it.
@@ -256,7 +251,7 @@ async function resolveCommand(command, ctx) {
   // A fresh launch reads this user's own PATH, so it is asked only for a run acting on this user's
   // home; a run on another home (a test's disposable one) would otherwise start the person's real
   // tool (reported by adapter_ecosystem: a fixture's codex step ran the founder's codex.exe).
-  if (!ctx.freshWhich && !sameHome(ctx.home)) throw new LifecycleError('command-missing', command + ' is not on PATH');
+  if (!ctx.freshWhich && !isOwnHome(ctx.home)) throw new LifecycleError('command-missing', command + ' is not on PATH');
   const fresh = await freshWhich(command, ctx).catch(() => null);
   if (!fresh) throw new LifecycleError('command-missing', command + ' is not on PATH, here or in a fresh launch');
   return { file: fresh, fresh: true };
@@ -282,15 +277,11 @@ async function addToPath(dir, ctx) {
   if (ctx.addToPath) return ctx.addToPath(dir);
   // A folder under the temp directory never belongs on a person's PATH; reaching here with one
   // means a test or a staging run forgot to stub PATH, and writing it would outlive the run.
-  const tmp = (await import('node:fs')).realpathSync.native(os.tmpdir()).toLowerCase();
-  const at = path.resolve(dir).toLowerCase();
-  if (at === tmp || at.startsWith(tmp + path.sep) || at.startsWith(os.tmpdir().toLowerCase() + path.sep)) throw new LifecycleError('temp-path', 'refusing to put ' + dir + ' on PATH: it is inside the temp directory');
+  if (underTemp(dir)) throw new LifecycleError('temp-path', 'refusing to put ' + dir + ' on PATH: it is inside the temp directory');
   if (ctx.platform === 'win32') {
     // The Windows user PATH is one registry value for the user this process runs as, so a run
     // acting on another home (a test's disposable home) never writes it.
-    const { realpathSync } = await import('node:fs');
-    const real = (p) => { try { return realpathSync.native(p).toLowerCase(); } catch { return path.resolve(p).toLowerCase(); } };
-    if (ctx.home && real(ctx.home) !== real(os.homedir())) throw new LifecycleError('foreign-home', 'refusing to change the user PATH for a run acting on another home: ' + ctx.home);
+    if (!isOwnHome(ctx.home)) throw new LifecycleError('foreign-home', 'refusing to change the user PATH for a run acting on another home: ' + ctx.home);
     const { planPath, readPath, writePath } = ctx.windowsPath ?? (await import('./platform/windows-path.mjs'));
     const p = planPath({ current: readPath().user.value, entries: [dir] });
     if (p.changed) writePath('User', p.value);

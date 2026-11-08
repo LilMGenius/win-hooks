@@ -10,12 +10,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COVERAGE, listAdapter, planLists, readLists, uncovered } from '../src/lists.mjs';
+import { COVERAGE, LISTS, listAdapter, planLists, readLists, uncovered } from '../src/lists.mjs';
 import { applyLoad, planLoad } from '../src/load.mjs';
 import { openJournal } from '../src/journal.mjs';
 import { loadSupport } from '../src/inventory.mjs';
 import { commitSave, preview } from '../src/save.mjs';
 import { fakeCommand } from './fixtures/fake-manager.mjs';
+import { sandboxHome } from './helpers/sandbox.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -179,4 +180,12 @@ test('coverage gate: every manifest section is saved and loaded or excluded with
 test('coverage gate: a planted unknown section or packageLists manager turns it red', () => {
   assert.deepEqual(uncovered({ ...knownSections(), brewCasks: [] }), ['brewCasks (save)', 'brewCasks (load)']);
   assert.deepEqual(uncovered({ packageLists: { cargoCrates: [] } }), ['packageLists.cargoCrates (save) (load)']);
+});
+
+// Safe while red: SystemRoot names a folder with no PowerShell in it, so a missing guard fails to
+// start the writer instead of changing this user's registry.
+test('a sandbox whose USERPROFILE names a fake home never sets a user environment variable', async (t) => {
+  sandboxHome(t, { SystemRoot: path.join(os.tmpdir(), 'agenv-no-windows') });
+  const env = LISTS.find((l) => l.key === 'env');
+  await assert.rejects(env.apply({ env: process.env, platform: 'win32', home: os.homedir() }, { item: 'AGENV_SANDBOX_PROBE', value: 'x' }), /refusing to change the user environment/);
 });

@@ -9,11 +9,11 @@
 // cache no longer holds to the newest one it does (Arcadia 3953190), through startup.mjs's
 // reconcileVersion; it rewrites only the version segment of a shim that names a missing target.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { whichAll } from '../../src/adapters.mjs';
 import { reconcileVersion } from '../../src/platform/startup.mjs';
 import { freshWhich, lifecycleAdapter, notApplicable, route, unsupported } from '../../src/lifecycle.mjs';
+import { isOwnHome } from '../../src/platform/own-user.mjs';
 import { readIfPresent } from '../probes.mjs';
 
 export const REPO = 'code-yeongyu/lazycodex';
@@ -92,7 +92,7 @@ const codex = (...args) => ({ run: ['codex', ...args] });
 async function gitPath(ctx) {
   const env = ctx.env ?? process.env;
   if ((await whichAll('git', { env, platform: ctx.platform })).length) return {};
-  const own = !ctx.home || path.resolve(ctx.home).toLowerCase() === os.homedir().toLowerCase();
+  const own = isOwnHome(ctx.home);
   const git = ctx.freshWhich ? await ctx.freshWhich('git') : own ? await freshWhich('git', ctx).catch(() => null) : null;
   if (!git) return {};
   const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
@@ -114,7 +114,7 @@ async function installApply(ctx, { version }, { runSteps }) {
     const missing = 'codex cannot load config.toml: model_catalog_json names ' + catalogFile + ', which does not exist yet';
     if (path.basename(catalogFile) !== 'opencodex-catalog.json') return { status: 'failed', summary: missing + '; restore that file or remove the line, then load again', records };
     const env = ctx.env ?? process.env;
-    const own = !ctx.home || path.resolve(ctx.home).toLowerCase() === os.homedir().toLowerCase();
+    const own = isOwnHome(ctx.home);
     const ocx = (await whichAll('ocx', { env, platform: ctx.platform }))[0] ?? (ctx.freshWhich ? await ctx.freshWhich('ocx') : own ? await freshWhich('ocx', ctx).catch(() => null) : null);
     if (!ocx) return { status: 'failed', summary: missing + '; opencodex writes it, and opencodex is not installed: load opencodex first (or remove that line), then load again', records };
     records.push(...(await runSteps([{ run: [ocx, 'sync', '--local-only'] }], ctx)));

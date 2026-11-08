@@ -11,6 +11,7 @@ import { compilePlan } from '../src/planner.mjs';
 import { execute } from '../src/executor.mjs';
 import { planLoad } from '../src/load.mjs';
 import { fakeAdapter, fakeCommand, world as fakeWorld } from './fixtures/fake-manager.mjs';
+import { sandboxHome } from './helpers/sandbox.mjs';
 import { parseVersion as gitVersion } from '../adapters/git/adapter.mjs';
 import { wingetVersion } from '../adapters/pwsh/adapter.mjs';
 
@@ -224,6 +225,28 @@ test('a Windows run acting on another home never writes the user PATH', async (t
   const windowsPath = { readPath: () => ({ user: { value: '' } }), writePath: (...a) => writes.push(a), planPath: ({ current, entries }) => ({ changed: true, value: [...entries, current].join(';') }) };
   const dir = path.join(path.parse(os.homedir()).root, 'agenv-never-on-path', 'bin');
   await assert.rejects(runSteps([{ pathAdd: dir }], { env: process.env, platform: 'win32', home, windowsPath }), (e) => e.code === 'foreign-home');
+  assert.deepEqual(writes, []);
+});
+
+// Both guards above once read the environment, which a sandbox moves with the home it fakes; the
+// registry they protect stays this user's, so they read the identity that owns it.
+test('a sandbox whose HOME and TEMP name a fake home in the real temp folder never writes the user PATH', { skip: process.platform !== 'win32' && 'the profile temp folder is a Windows notion' }, async (t) => {
+  const { runSteps } = await import('../src/lifecycle.mjs');
+  const home = sandboxHome(t);
+  assert.equal(os.homedir(), home);
+  const writes = [];
+  const windowsPath = { readPath: () => ({ user: { value: '' } }), writePath: (...a) => writes.push(a), planPath: ({ current, entries }) => ({ changed: true, value: [...entries, current].join(';') }) };
+  await assert.rejects(runSteps([{ pathAdd: path.join(home, '.local', 'bin') }], { env: process.env, platform: 'win32', home: os.homedir(), windowsPath }), (e) => e.code === 'temp-path');
+  assert.deepEqual(writes, []);
+});
+
+test('a sandbox whose USERPROFILE names a fake home is a run on another home, outside the temp folder too', async (t) => {
+  const { runSteps } = await import('../src/lifecycle.mjs');
+  const home = sandboxHome(t);
+  const writes = [];
+  const windowsPath = { readPath: () => ({ user: { value: '' } }), writePath: (...a) => writes.push(a), planPath: ({ current, entries }) => ({ changed: true, value: [...entries, current].join(';') }) };
+  const dir = path.join(path.parse(home).root, 'agenv-never-on-path', 'bin');
+  await assert.rejects(runSteps([{ pathAdd: dir }], { env: process.env, platform: 'win32', home: os.homedir(), windowsPath }), (e) => e.code === 'foreign-home');
   assert.deepEqual(writes, []);
 });
 

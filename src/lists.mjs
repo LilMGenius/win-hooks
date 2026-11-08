@@ -13,11 +13,12 @@
 // the machine and proposes the change in its preview. COVERAGE names, for every top-level
 // section a manifest may carry, what save and load do with it or why they do nothing, and
 // uncovered() reports a section neither names, so a new section can no longer go unnoticed.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launchCommand, whichAll } from './adapters.mjs';
 import { freshPath, freshWhich, runSteps } from './lifecycle.mjs';
+import { isOwnHome } from './platform/own-user.mjs';
 import { expandTokens, run } from './runtime.mjs';
 import { codeLauncher } from '../adapters/vscode/adapter.mjs';
 
@@ -71,10 +72,7 @@ export function uncovered(profile) {
 
 // --- starting the programs that own each list -----------------------------------------------
 
-const ownHome = (home) => {
-  const real = (p) => { try { return realpathSync.native(p).toLowerCase(); } catch { return path.resolve(p).toLowerCase(); } };
-  return !home || real(home) === real(os.homedir());
-};
+const ownHome = isOwnHome;
 const pathKey = (env) => Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
 
 // fresh: a command not on this process's PATH is looked up the way a new terminal would, which
