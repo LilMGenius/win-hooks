@@ -360,6 +360,24 @@ if ($Mode -eq 'Live') {
     }
 
     Write-Step 'Live tooling'
+    if ($IsWindows) {
+        # A folder in the temp directory on the user PATH is a test or sandbox run that wrote the
+        # real registry; it outlives the folder and can shadow a real install (measured 2026-11-09:
+        # nine such entries, one putting an old claude.exe ahead of the upgraded one). The temp
+        # folder is the profile's and the registry's, which an overridden TEMP or USERPROFILE cannot move.
+        $profileDir = [Environment]::GetFolderPath('UserProfile')
+        $envKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+        $raw = { param($n) [string]$envKey.GetValue($n, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ireplace '%USERPROFILE%', $profileDir }
+        $tempRoots = @((Join-Path $profileDir 'AppData\Local\Temp')) + @('TEMP', 'TMP' | ForEach-Object { & $raw $_ } | Where-Object { $_ }) |
+            ForEach-Object { [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($_)).TrimEnd('\') + '\' } | Select-Object -Unique
+        $tempEntries = @((& $raw 'Path') -split ';' | Where-Object { $_.Trim() } | Where-Object {
+            $entry = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($_.Trim())).TrimEnd('\') + '\'
+            @($tempRoots | Where-Object { $entry.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+        })
+        $envKey.Close()
+        Test-Check ($tempEntries.Count -eq 0) ('user PATH holds no temp folder (' + ($tempRoots -join ', ') + '); repair: remove each entry named below from HKCU\Environment Path')
+        $tempEntries | ForEach-Object { Write-Info $_ }
+    }
     foreach ($t in @('codex', 'claude', 'ocx', 'node', 'git')) {
         Test-Check ([bool](Get-Command $t -ErrorAction SilentlyContinue)) ('on PATH: ' + $t)
     }
