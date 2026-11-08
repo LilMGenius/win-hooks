@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.26",
+      "tag": "v0.62.26",
+      "at": "2026-11-09T07:10:39+09:00",
+      "through": "9dcf5524a732021d46308ccd34b255c8b2c79933",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "verify",
+          "subject": "Live mode missed temp folders on the user PATH",
+          "breaking": false,
+          "sha": "9dcf5524a732021d46308ccd34b255c8b2c79933"
+        },
+        {
+          "type": "fix",
+          "scope": "install",
+          "subject": "install.ps1 put temp-folder targets on the user PATH",
+          "breaking": false,
+          "sha": "984abf6cae9963cab0394c3ad49e4a2c522c3eb8"
+        },
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "a sandboxed run wrote the real user PATH and environment",
+          "breaking": false,
+          "sha": "2d96107a4f32740ef459b4dc4719498b16f17547"
+        }
+      ]
+    },
+    {
       "version": "0.62.25",
       "tag": "v0.62.25",
       "at": "2026-11-08T04:53:15+09:00",
