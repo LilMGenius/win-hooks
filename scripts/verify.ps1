@@ -368,8 +368,7 @@ if ($Mode -eq 'Live') {
         $profileDir = [Environment]::GetFolderPath('UserProfile')
         $envKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
         $raw = { param($n) [string]$envKey.GetValue($n, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) -ireplace '%USERPROFILE%', $profileDir }
-        $tempRoots = @((Join-Path $profileDir 'AppData\Local\Temp')) + @('TEMP', 'TMP' | ForEach-Object { & $raw $_ } | Where-Object { $_ }) |
-            ForEach-Object { [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($_)).TrimEnd('\') + '\' } | Select-Object -Unique
+        $tempRoots = @(Get-UserTempRoots)
         $tempEntries = @((& $raw 'Path') -split ';' | Where-Object { $_.Trim() } | Where-Object {
             $entry = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($_.Trim())).TrimEnd('\') + '\'
             @($tempRoots | Where-Object { $entry.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0

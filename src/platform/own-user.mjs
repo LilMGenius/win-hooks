@@ -35,7 +35,7 @@ function registryTemp(home) {
 export function tempRoots() {
   if (process.platform !== 'win32') return [os.tmpdir()];
   const home = realHome();
-  return [os.tmpdir(), path.join(home, 'AppData', 'Local', 'Temp'), ...registryTemp(home)];
+  return [os.tmpdir(), path.join(home, 'AppData', 'Local', 'Temp'), path.join(process.env.SystemRoot ?? 'C:\\Windows', 'Temp'), ...registryTemp(home)];
 }
 
 export const underTemp = (dir) => tempRoots().some((root) => within(dir, root));
