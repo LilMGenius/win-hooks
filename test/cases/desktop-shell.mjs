@@ -68,6 +68,9 @@ export async function happy(ctx) {
     const want = process.platform === "win32" ? ["agenv-desktop.exe", "agenv.exe"] : ["agenv", "agenv-desktop"]
     const left = existsSync(target) ? readdirSync(target).sort() : []
     ctx.check("installer-placed-shell", r.record.exit === 0 && want.every((f) => left.includes(f)), { exit: r.record.exit, left })
+    // The target is in this host's temp folder, which install.ps1 keeps off the user PATH; a run
+    // that wrote it left one dead entry per run on the operator's real PATH (measured 2026-11-09).
+    if (process.platform === "win32") ctx.check("installer-left-path-alone", /left your PATH unchanged: .+ is inside the temp folder/.test(r.stdout.toString()) && !/to your PATH/.test(r.stdout.toString()), { stdout: r.stdout.toString().trim().split(/\r?\n/) })
   } else ctx.notRun("installer-placed-shell", "this candidate's installers cover Windows and Linux only")
 }
 

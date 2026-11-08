@@ -32,7 +32,18 @@ foreach ($name in 'agenv.exe', 'agenv-desktop.exe') {
 # A new process finds agenv by name: the target joins the user's PATH once, written back in the
 # registry's own form (REG_EXPAND_SZ) so variables already in it stay unexpanded, and running
 # programs are told the environment changed so the next launch sees it.
+# A target in the temp folder (a test's or a staging run's) never joins it, since the entry would
+# outlive the folder. The temp folder is read from the profile and the registry: a sandbox sets
+# USERPROFILE, TEMP and TMP to a fake home inside the real temp folder, where $env:TEMP misses it.
+$profileDir = [Environment]::GetFolderPath('UserProfile')
 $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$temps = @((Join-Path $profileDir 'AppData\Local\Temp'), [IO.Path]::GetTempPath()) + @('TEMP', 'TMP' | ForEach-Object { [string]$key.GetValue($_, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } | Where-Object { $_ } | ForEach-Object { $_ -ireplace '%USERPROFILE%', $profileDir })
+$full = [IO.Path]::GetFullPath($Target).TrimEnd('\') + '\'
+if ($temps | Where-Object { $full.StartsWith([IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($_)).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }) {
+  $key.Close()
+  'left your PATH unchanged: ' + $Target + ' is inside the temp folder'
+  exit 0
+}
 $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
 $parts = @($raw -split ';' | Where-Object { $_ })
 $present = $parts | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ieq $Target.TrimEnd('\') }
