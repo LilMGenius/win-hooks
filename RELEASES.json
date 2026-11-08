@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.27",
+      "tag": "v0.62.27",
+      "at": "2026-11-09T07:43:55+09:00",
+      "through": "8fcff9ddfa3bd77e6ac8a96160bbd01ed47dd6a0",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "restore",
+          "subject": "protect the user environment from sandbox paths",
+          "breaking": false,
+          "sha": "8fcff9ddfa3bd77e6ac8a96160bbd01ed47dd6a0"
+        }
+      ]
+    },
+    {
       "version": "0.62.26",
       "tag": "v0.62.26",
       "at": "2026-11-09T07:10:39+09:00",
