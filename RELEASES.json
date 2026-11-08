@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.28",
+      "tag": "v0.62.28",
+      "at": "2026-11-09T08:19:34+09:00",
+      "through": "ada60695d71a902a18758764c5bdca51c7738c2e",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "restore",
+          "subject": "keep sandbox tests away from the user environment",
+          "breaking": false,
+          "sha": "ada60695d71a902a18758764c5bdca51c7738c2e"
+        }
+      ]
+    },
+    {
       "version": "0.62.27",
       "tag": "v0.62.27",
       "at": "2026-11-09T07:43:55+09:00",
