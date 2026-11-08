@@ -143,7 +143,7 @@ if ($IsWindows -and (Test-Path $gpgProgram)) {
     $gitUsrBin = Split-Path -Parent $gpgProgram
     Invoke-Step 'add gpg dir to user PATH' {
         $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-        if ($userPath -notlike ('*' + $gitUsrBin + '*')) {
+        if ($userPath -notlike ('*' + $gitUsrBin + '*') -and (Test-UserEnvWrite -Path $gitUsrBin)) {
             [Environment]::SetEnvironmentVariable('Path', ($userPath + ';' + $gitUsrBin), 'User')
         }
         $env:Path = $env:Path + ';' + $gitUsrBin

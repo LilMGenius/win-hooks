@@ -87,6 +87,32 @@ function Get-ManifestEnvNames {
     return @($Manifest.env.PSObject.Properties.Name | Where-Object { $_ -notmatch '_POSIX\z' })
 }
 
+function Test-UserEnvWrite {
+    param([string]$Path)
+    if (-not $IsWindows) { return $true }
+    $profile = [Environment]::GetFolderPath('UserProfile')
+    if (-not $profile -or -not $env:USERPROFILE -or [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\', '/') -ine [IO.Path]::GetFullPath($profile).TrimEnd('\', '/')) {
+        Write-Host 'left user environment unchanged: USERPROFILE differs from the running user profile'
+        return $false
+    }
+    if ($Path) {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+        try {
+            $temps = @((Join-Path $profile 'AppData\Local\Temp'), (Join-Path ([Environment]::GetFolderPath('Windows')) 'Temp'), [IO.Path]::GetTempPath())
+            if ($key) { $temps += @('TEMP', 'TMP' | ForEach-Object { [string]$key.GetValue($_, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } | Where-Object { $_ } | ForEach-Object { $_ -ireplace '%USERPROFILE%', $profile }) }
+        } finally { if ($key) { $key.Close() } }
+        $full = [IO.Path]::GetFullPath($Path).TrimEnd('\', '/') + '\'
+        foreach ($temp in $temps) {
+            $root = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($temp)).TrimEnd('\', '/') + '\'
+            if ($full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+                Write-Host ('left user PATH unchanged: ' + $Path + ' is inside the temp folder')
+                return $false
+            }
+        }
+    }
+    return $true
+}
+
 # PATH persistence is the one restore step with no mechanism shared by the three
 # platforms: Windows keeps a User environment scope, POSIX keeps it in a shell rc
 # file. Both shapes live here so bootstrap makes one call and manifest.pathEntries
@@ -94,17 +120,17 @@ function Get-ManifestEnvNames {
 function Add-PathEntries {
     param([object]$Manifest)
     $entries = @($Manifest.pathEntries | ForEach-Object { Expand-Token $_ $Manifest })
-    if ($IsWindows) {
+    if ($IsWindows -and (Test-UserEnvWrite)) {
         $current = @(([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') | Where-Object { $_ })
         # Only retire release directories belonging to this installer, never unrelated PATH entries.
         $retired = @($current | Where-Object { $_.TrimEnd('\', '/') -match '[\\/]CLIProxyAPI_[0-9.]+_windows_(amd64|aarch64)$' -and $_.TrimEnd('\', '/') -ne (Get-CliProxyHome $Manifest).TrimEnd('\', '/') })
         $current = @($current | Where-Object { $retired -notcontains $_ })
         $normalized = @($current | ForEach-Object { $_.TrimEnd('\', '/') })
-        $add = @($entries | Where-Object { $normalized -notcontains $_.TrimEnd('\', '/') })
+        $add = @($entries | Where-Object { $normalized -notcontains $_.TrimEnd('\', '/') -and (Test-UserEnvWrite -Path $_) })
         if ($add.Count -gt 0 -or $retired.Count -gt 0) {
             [Environment]::SetEnvironmentVariable('Path', (($add + $current) -join ';'), 'User')
         }
-    } else {
+    } elseif (-not $IsWindows) {
         # One marker line makes the append idempotent without parsing the rc file.
         $marker = '# ' + (Get-ProductManifest).name + ' path entries'
         $block = @('', $marker) + @($entries | ForEach-Object { 'export PATH="' + $_ + ':$PATH"' })
@@ -214,7 +240,7 @@ function Copy-FileIfChanged {
 # and takes seconds, so it runs only when the stored value differs.
 function Set-UserEnv {
     param([string]$Name, [string]$Value)
-    if ($IsWindows -and [Environment]::GetEnvironmentVariable($Name, 'User') -ne $Value) { [Environment]::SetEnvironmentVariable($Name, $Value, 'User') }
+    if ($IsWindows -and (Test-UserEnvWrite) -and [Environment]::GetEnvironmentVariable($Name, 'User') -ne $Value) { [Environment]::SetEnvironmentVariable($Name, $Value, 'User') }
     Set-Item -Path ('Env:' + $Name) -Value $Value
 }
 
