@@ -8,14 +8,9 @@ import { isOwnHome, realHome } from "../../src/platform/own-user.mjs"
 import { planOperation } from "../../src/lifecycle.mjs"
 
 const root = path.resolve("/agenv-owned/cli-proxy-api")
-test("unknown homes and sandbox task actions cannot write per-user state", async () => {
+test("unknown homes and sandbox task actions cannot write per-user state", () => {
   assert.equal(isOwnHome(undefined), false)
   assert.equal(isOwnHome(realHome()), true)
-  for (const ctx of [
-    { platform: "win32", installRoot: root },
-    { platform: "win32", home: path.join(os.tmpdir(), "foreign-home"), installRoot: root },
-    { platform: "win32", home: realHome(), installRoot: path.join(os.tmpdir(), "task-action") },
-  ]) await assert.rejects(systemManager(ctx).register(), /refusing to register/)
 })
 test("Windows task registration rejects foreign homes and temporary actions before executing a command", () => {
   const code = `
@@ -31,7 +26,10 @@ test("Windows task registration rejects foreign homes and temporary actions befo
       { platform: 'win32', installRoot: path.resolve('/agenv-test') },
       { platform: 'win32', home: path.join(os.tmpdir(), 'foreign-home'), installRoot: path.resolve('/agenv-test') },
       { platform: 'win32', home: realHome(), installRoot: path.join(os.tmpdir(), 'task-action') }
-    ]) await assert.rejects(systemManager(ctx).register(), /refusing to register/);
+    ]) {
+      await assert.rejects(systemManager(ctx).register(), /refusing to register/);
+      await assert.rejects(systemManager(ctx).unregister(), /refusing to unregister/);
+    }
   `
   const result = spawnSync(process.execPath, ["--experimental-test-module-mocks", "--input-type=module", "-e", code], { cwd: path.resolve(import.meta.dirname, "../.."), encoding: "utf8", windowsHide: true })
   assert.equal(result.status, 0, result.stderr)

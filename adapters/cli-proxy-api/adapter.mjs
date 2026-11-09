@@ -161,14 +161,22 @@ function installSteps(ctx, inputs) {
 export function systemManager(ctx) {
   const l = layoutFor(ctx);
   const c = commands(ctx.platform, { name: NAME, file: l.definitionFile });
+  // Per-user task writes and removals only for the person's own home and never a temp folder.
+  const ownTaskTarget = () => {
+    if (ctx.platform === 'win32' && (!isOwnHome(ctx.home) || underTemp(l.root))) return false;
+    return true;
+  };
   return {
     async register() {
-      if (ctx.platform === 'win32' && (!isOwnHome(ctx.home) || underTemp(l.root))) throw new Error('refusing to register a user task for another home or a temporary action');
+      if (!ownTaskTarget()) throw new Error('refusing to register a user task for another home or a temporary action');
       return runArgv(c.register, ctx);
     },
     async start() { return runArgv(c.start, ctx); },
     async query() { return runArgv(c.query, ctx); },
-    async unregister() { return runArgv(c.unregister, ctx); },
+    async unregister() {
+      if (!ownTaskTarget()) throw new Error('refusing to unregister a user task for another home or a temporary action');
+      return runArgv(c.unregister, ctx);
+    },
   };
 }
 
