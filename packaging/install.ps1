@@ -36,11 +36,7 @@ foreach ($name in 'agenv.exe', 'agenv-desktop.exe') {
 # outlive the folder. The temp folder is read from the profile and the registry: a sandbox sets
 # USERPROFILE, TEMP and TMP to a fake home inside the real temp folder, where $env:TEMP misses it.
 $profileDir = [Environment]::GetFolderPath('UserProfile')
-if (-not $profileDir -or -not $env:USERPROFILE -or [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\', '/') -ine [IO.Path]::GetFullPath($profileDir).TrimEnd('\', '/')) {
-  'left your PATH unchanged: USERPROFILE differs from the running user profile'
-  exit 0
-}
-$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
 $temps = @((Join-Path $profileDir 'AppData\Local\Temp'), (Join-Path ([Environment]::GetFolderPath('Windows')) 'Temp'), [IO.Path]::GetTempPath()) + @('TEMP', 'TMP' | ForEach-Object { [string]$key.GetValue($_, '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } | Where-Object { $_ } | ForEach-Object { $_ -ireplace '%USERPROFILE%', $profileDir })
 $full = [IO.Path]::GetFullPath($Target).TrimEnd('\') + '\'
 if ($temps | Where-Object { $full.StartsWith([IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($_)).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }) {
@@ -48,6 +44,12 @@ if ($temps | Where-Object { $full.StartsWith([IO.Path]::GetFullPath([Environment
   'left your PATH unchanged: ' + $Target + ' is inside the temp folder'
   exit 0
 }
+$key.Close()
+if (-not $profileDir -or -not $env:USERPROFILE -or [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\', '/') -ine [IO.Path]::GetFullPath($profileDir).TrimEnd('\', '/')) {
+  'left your PATH unchanged: USERPROFILE differs from the running user profile'
+  exit 0
+}
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
 $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
 $parts = @($raw -split ';' | Where-Object { $_ })
 $present = $parts | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ieq $Target.TrimEnd('\') }
