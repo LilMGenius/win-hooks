@@ -92,6 +92,8 @@ test('doctor changes nothing and reports in the shared shape', async (t) => {
   assert.ok([0, 5].includes(r.exit));
   assert.equal(r.json.command, 'doctor');
   assert.ok(['satisfied', 'failed'].includes(r.json.status));
+  assert.ok(Array.isArray(r.json.problems));
+  assert.equal(r.json.status === 'failed', r.json.problems.length > 0);
   assert.equal(digestTree(home), before);
   assert.equal(existsSync(path.join(home, 'state')), false);
 });

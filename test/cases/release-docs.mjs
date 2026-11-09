@@ -135,7 +135,7 @@ async function followQuickstart(ctx, steps, { run, ui, home, otherMachine }) {
     }
     const r = await run(args)
     const digest = r.json?.plan?.digest ?? r.json?.preview?.digest
-    ctx.check(id, r.exit === 0 || (r.exit === 3 && typeof digest === "string"), { exit: r.exit, status: r.json?.status, actions: r.json?.plan?.actions?.map((a) => (a.action?.operation ?? a.operation) + " " + (a.action?.adapterId ?? a.adapterId ?? a.action?.id ?? "")) })
+    ctx.check(id, r.exit === 0 || (r.exit === 3 && typeof digest === "string"), { exit: r.exit, status: r.json?.status, problems: r.json?.problems, actions: r.json?.plan?.actions?.map((a) => (a.action?.operation ?? a.operation) + " " + (a.action?.adapterId ?? a.adapterId ?? a.action?.id ?? "")) })
     previous = r
   }
 }

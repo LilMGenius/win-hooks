@@ -39,5 +39,5 @@ export async function doctor(values, m) {
     ...readiness.flatMap((r) => [r.id + ' sign-in: ' + (r.auth.status === 'satisfied' ? 'signed in (' + r.auth.provider + ')' : r.auth.status + (r.auth.recovery ? ', ' + r.auth.recovery : r.auth.reason ? ', ' + r.auth.reason : '')), ...(r.sandbox ? [r.id + ' sandbox: ' + r.sandbox.status + (r.sandbox.reason ? ', ' + r.sandbox.reason : '')] : []), r.id + ' inference: not checked; agenv makes no model request']),
   ];
   const exitCode = problems.length ? EXIT.failure : EXIT.ok;
-  return { status: problems.length ? 'failed' : 'satisfied', exitCode, inventory, orphans, signing, pending, readiness, lines };
+  return { status: problems.length ? 'failed' : 'satisfied', exitCode, inventory, orphans, signing, pending, readiness, problems, lines };
 }
