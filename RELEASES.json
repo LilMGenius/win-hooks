@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.30",
+      "tag": "v0.62.30",
+      "at": "2026-11-09T11:33:29+09:00",
+      "through": "09f8bbb24d0eb4dbb9629986ce97fe394528549e",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "restore",
+          "subject": "refuse unsafe user task registration",
+          "breaking": false,
+          "sha": "09f8bbb24d0eb4dbb9629986ce97fe394528549e"
+        }
+      ]
+    },
+    {
       "version": "0.62.29",
       "tag": "v0.62.29",
       "at": "2026-11-09T09:33:21+09:00",
