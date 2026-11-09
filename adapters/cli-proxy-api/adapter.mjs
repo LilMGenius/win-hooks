@@ -163,7 +163,7 @@ export function systemManager(ctx) {
   const c = commands(ctx.platform, { name: NAME, file: l.definitionFile });
   return {
     async register() {
-      if (ctx.platform === 'win32' && (!isOwnHome(ctx.home) || underTemp(l.shim))) throw new Error('refusing to register a user task for another home or a temporary action');
+      if (ctx.platform === 'win32' && (!isOwnHome(ctx.home) || underTemp(l.root))) throw new Error('refusing to register a user task for another home or a temporary action');
       return runArgv(c.register, ctx);
     },
     async start() { return runArgv(c.start, ctx); },
