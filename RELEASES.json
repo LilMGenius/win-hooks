@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.32",
+      "tag": "v0.62.32",
+      "at": "2026-11-09T13:26:56+09:00",
+      "through": "5a2f2513334c1cd1a35b8b92bc5292c6da473818",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "restore",
+          "subject": "guard task removal to the own home",
+          "breaking": false,
+          "sha": "5a2f2513334c1cd1a35b8b92bc5292c6da473818"
+        }
+      ]
+    },
+    {
       "version": "0.62.31",
       "tag": "v0.62.31",
       "at": "2026-11-09T11:54:30+09:00",
