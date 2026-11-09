@@ -11,6 +11,7 @@ import { whichAll } from '../../src/adapters.mjs';
 import { probe, run } from '../../src/runtime.mjs';
 import { classifyStop, commands, definition, killCommand, layout, ownedName, ownedProcesses, parseProcessList, processListCommand, reconcileVersion, shimText } from '../../src/platform/startup.mjs';
 import { lifecycleAdapter, notApplicable, osOf, route, runArgv, userAuth } from '../../src/lifecycle.mjs';
+import { isOwnHome, underTemp } from '../../src/platform/own-user.mjs';
 import { powershellProbe, readIfPresent } from '../probes.mjs';
 
 export const ID = 'cli-proxy-api';
@@ -161,7 +162,10 @@ export function systemManager(ctx) {
   const l = layoutFor(ctx);
   const c = commands(ctx.platform, { name: NAME, file: l.definitionFile });
   return {
-    async register() { return runArgv(c.register, ctx); },
+    async register() {
+      if (ctx.platform === 'win32' && (!isOwnHome(ctx.home) || underTemp(l.shim))) throw new Error('refusing to register a user task for another home or a temporary action');
+      return runArgv(c.register, ctx);
+    },
     async start() { return runArgv(c.start, ctx); },
     async query() { return runArgv(c.query, ctx); },
     async unregister() { return runArgv(c.unregister, ctx); },

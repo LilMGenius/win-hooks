@@ -1,10 +1,41 @@
 import assert from "node:assert/strict"
 import path from "node:path"
+import os from "node:os"
+import { spawnSync } from "node:child_process"
 import { test } from "node:test"
-import { adapter, assetName, classifyPort, configPort, launcherText, parseChecksums, parseListener, resolveInputs } from "../../adapters/cli-proxy-api/adapter.mjs"
+import { adapter, assetName, classifyPort, configPort, launcherText, parseChecksums, parseListener, resolveInputs, systemManager } from "../../adapters/cli-proxy-api/adapter.mjs"
+import { isOwnHome, realHome } from "../../src/platform/own-user.mjs"
 import { planOperation } from "../../src/lifecycle.mjs"
 
 const root = path.resolve("/agenv-owned/cli-proxy-api")
+test("unknown homes and sandbox task actions cannot write per-user state", async () => {
+  assert.equal(isOwnHome(undefined), false)
+  assert.equal(isOwnHome(realHome()), true)
+  for (const ctx of [
+    { platform: "win32", installRoot: root },
+    { platform: "win32", home: path.join(os.tmpdir(), "foreign-home"), installRoot: root },
+    { platform: "win32", home: realHome(), installRoot: path.join(os.tmpdir(), "task-action") },
+  ]) await assert.rejects(systemManager(ctx).register(), /refusing to register/)
+})
+test("Windows task registration rejects foreign homes and temporary actions before executing a command", () => {
+  const code = `
+    import { mock } from 'node:test';
+    import assert from 'node:assert/strict';
+    import path from 'node:path';
+    import os from 'node:os';
+    const life = await import('./src/lifecycle.mjs');
+    mock.module('./src/lifecycle.mjs', { namedExports: { ...life, runArgv: async () => { throw new Error('registration command invoked'); } } });
+    const { systemManager } = await import('./adapters/cli-proxy-api/adapter.mjs');
+    const { realHome } = await import('./src/platform/own-user.mjs');
+    for (const ctx of [
+      { platform: 'win32', installRoot: path.resolve('/agenv-test') },
+      { platform: 'win32', home: path.join(os.tmpdir(), 'foreign-home'), installRoot: path.resolve('/agenv-test') },
+      { platform: 'win32', home: realHome(), installRoot: path.join(os.tmpdir(), 'task-action') }
+    ]) await assert.rejects(systemManager(ctx).register(), /refusing to register/);
+  `
+  const result = spawnSync(process.execPath, ["--experimental-test-module-mocks", "--input-type=module", "-e", code], { cwd: path.resolve(import.meta.dirname, "../.."), encoding: "utf8", windowsHide: true })
+  assert.equal(result.status, 0, result.stderr)
+})
 const release = { version: "8.0.53", download: { url: "https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.0.53/CLIProxyAPI_8.0.53_linux_amd64.tar.gz", sha256: "96bdc1ec195adc23baae6eb0413a9dce2fdccf03c0d3fd290e91aa8812e2a70d", file: "CLIProxyAPI_8.0.53_linux_amd64.tar.gz" }, config: path.resolve("/srv/agenv-test/.cli-proxy-api/config.yaml") }
 
 test("release asset names follow the published checksums.txt names on every OS and arch", () => {

@@ -20,6 +20,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $installHome 'cli-proxy-api.exe'))) 
 if (-not (Test-Path -LiteralPath (Join-Path $installHome 'config.yaml'))) { throw 'Live config is missing; restore or supply it before service repair' }
 $task = Get-ScheduledTask -TaskName $service.taskName -TaskPath $service.taskPath -ErrorAction SilentlyContinue
 if (-not $Check) {
+    if (-not (Test-UserEnvWrite $launcher) -or -not (Test-UserEnvWrite $installHome)) { throw 'refusing to register a user task for another home or a temporary action' }
     New-Item -ItemType Directory -Path (Split-Path -Parent $launcher) -Force | Out-Null
     $null = Copy-FileIfChanged -Source $launcherSource -Destination $launcher
     # Microsoft ScheduledTasks API: https://learn.microsoft.com/powershell/module/scheduledtasks/set-scheduledtask

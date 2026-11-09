@@ -35,6 +35,7 @@ function Test-OmoShimTask($Task) {
 
 $task = Get-ScheduledTask -TaskName $spec.taskName -TaskPath $spec.taskPath -ErrorAction SilentlyContinue
 if (-not $Check) {
+    if (-not (Test-UserEnvWrite $runner)) { throw 'refusing to register a user task for another home or a temporary action' }
     New-Item -ItemType Directory -Path (Split-Path -Parent $runner) -Force | Out-Null
     $null = Copy-FileIfChanged -Source $source -Destination $runner
     if (-not $task -or -not (Test-OmoShimTask $task)) {

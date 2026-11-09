@@ -18,7 +18,7 @@ const within = (dir, root) => forms(root).some((r) => forms(dir).some((d) => d =
 
 export const realHome = () => os.userInfo().homedir;
 
-export const isOwnHome = (home) => !home || forms(home).some((h) => forms(realHome()).includes(h));
+export const isOwnHome = (home) => Boolean(home) && forms(home).some((h) => forms(realHome()).includes(h));
 
 // TEMP and TMP as HKCU\Environment stores them, expanded against the token's profile; reg.exe
 // prints each value as "    NAME    REG_TYPE    value".
