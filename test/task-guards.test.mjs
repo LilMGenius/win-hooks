@@ -30,3 +30,11 @@ function Set-ScheduledTask { throw 'REGISTRATION WAS REACHED' }
   }
   assert.deepEqual(failures, []);
 });
+
+test('fresh Windows launch refuses a foreign home before creating a probe task', { skip: process.platform !== 'win32' }, () => {
+  const script = path.resolve(import.meta.dirname, '../src/platform/windows-path.ps1').replaceAll("'", "''");
+  const command = `function global:New-Item { throw 'WRITE WAS REACHED' }; & '${script}' -Mode launch -Command node`;
+  const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', command], { env: { ...process.env, USERPROFILE: path.join(os.tmpdir(), 'foreign-home') }, encoding: 'utf8', windowsHide: true });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /refusing to register a user task/);
+});

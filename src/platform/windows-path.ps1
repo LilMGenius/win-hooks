@@ -39,6 +39,8 @@ function Send-SettingChange {
 }
 
 function Invoke-Launch([string]$name) {
+  $profile = [Environment]::GetFolderPath('UserProfile')
+  if (-not $profile -or -not $env:USERPROFILE -or [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\', '/') -ine [IO.Path]::GetFullPath($profile).TrimEnd('\', '/')) { throw 'refusing to register a user task for another home' }
   if ($name -notmatch '^[A-Za-z0-9._-]+$') { throw "command name '$name' is not a plain file name" }
   $id = [guid]::NewGuid().ToString('N').Substring(0, 12)
   $task = "agenv-launch-probe-$id"
