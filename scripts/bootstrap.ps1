@@ -286,7 +286,7 @@ else {
             Invoke-Tool -Exe 'codex' -ToolArgs @('plugin', 'add', $id) -Label ('codex plugin add ' + $id)
         }
     }
-    Write-Info 'omo@sisyphuslabs is fetched by Codex on next launch; force with: codex plugin install omo@sisyphuslabs'
+    Write-Info 'omo@sisyphuslabs is fetched by Codex on next launch; pull it now with: codex plugin marketplace upgrade sisyphuslabs, then codex plugin add omo@sisyphuslabs'
 }
 
 # ------------------------------------------------------------------- 8. skills

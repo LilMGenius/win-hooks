@@ -164,8 +164,9 @@ if (Test-Path $codexToml) {
     Test-Check ($undeclared.Count -eq 0) 'every codex plugin in the snapshot is declared'
     if ($undeclared.Count -gt 0) { $undeclared | ForEach-Object { Write-Info $_ } }
     # Codex re-syncs a Git marketplace at every session start and follows its default
-    # branch unless the block carries a ref; a new version replaces the cache under live
-    # sessions and changes the content hash every hook approval was recorded against.
+    # branch unless the block carries a ref. Following latest upstream is the profile's
+    # choice, so each follower is declared with its reason: a new version replaces the
+    # cache under live sessions and its hooks need approving again at the next start.
     $unpinned = @([regex]::Matches($text, '(?ms)^\[marketplaces\.([^\]]+)\]\r?\n((?:(?!^\[).)*)') |
         Where-Object { $_.Groups[2].Value -match '(?m)^source_type = "git"' -and $_.Groups[2].Value -notmatch '(?m)^ref = ' } |
         ForEach-Object { $_.Groups[1].Value } |
