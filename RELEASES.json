@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.35",
+      "tag": "v0.62.35",
+      "at": "2026-11-12T19:25:57+09:00",
+      "through": "ff4a331c6cc2c6342460eb522dc5d3394347c0f7",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "verify",
+          "subject": "Live mode let Windows Update restart a signed-in machine",
+          "breaking": false,
+          "sha": "ff4a331c6cc2c6342460eb522dc5d3394347c0f7"
+        }
+      ]
+    },
+    {
       "version": "0.62.34",
       "tag": "v0.62.34",
       "at": "2026-11-11T08:16:47+09:00",
