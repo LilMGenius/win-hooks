@@ -121,6 +121,8 @@ Test-Check ($LASTEXITCODE -eq 0) 'source-link identity, skill twins, the support
 Test-Check ($LASTEXITCODE -eq 0) 'omo shim repair, cache relinking, and idempotence regressions'
 & (Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })) -NoProfile -File (Join-Path $PSScriptRoot 'manifest-list.test.ps1')
 Test-Check ($LASTEXITCODE -eq 0) 'snapshot rewrites a manifest list to match the machine, removals included, without touching other lines'
+& (Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })) -NoProfile -File (Join-Path $PSScriptRoot 'restart-guard.test.ps1')
+Test-Check ($LASTEXITCODE -eq 0) 'the Windows Update restart guard fails every planted unguarded state and passes the guarded one'
 & node (Join-Path $PSScriptRoot 'support-table.mjs') | ForEach-Object { Write-Info $_ }
 Test-Check ($LASTEXITCODE -eq 0) 'every supported program names a profile layout entry and the generated tables match support.json'
 
@@ -349,6 +351,17 @@ if ($Mode -eq 'Live') {
     Write-Step 'Live skill twins (one entry per skill)'
     & node (Join-Path $PSScriptRoot 'skill-twins.mjs') | ForEach-Object { Write-Info $_ }
     Test-Check ($LASTEXITCODE -eq 0) 'no global skill folder shares a name with a skill an installed plugin ships; repair: delete the global copy'
+
+    if ($IsWindows) {
+        Write-Step 'Live Windows Update restart guard (no unattended restart while signed in)'
+        . (Join-Path $PSScriptRoot 'restart-guard.ps1')
+        $restartState = Get-RestartGuardState
+        $restartFindings = @(Get-RestartGuardFindings -State $restartState)
+        Test-Check ($restartFindings.Count -eq 0) ('Windows Update cannot restart this machine while a user is signed in; repair: ' + $script:RestartGuardRepair)
+        $restartFindings | ForEach-Object { Write-Info $_ }
+        $restartPending = @(Get-RestartGuardPending -State $restartState)
+        Test-Check ($restartPending.Count -eq 0) ('no reboot is pending; one that is waits for a restart the person times: ' + ($restartPending -join ', ')) -Optional
+    }
 
     $wslConfig = Join-Path (Get-LocalHome) '.wslconfig'
     if ($IsWindows -and (Test-Path -LiteralPath $wslConfig) -and (Select-String -LiteralPath $wslConfig -Pattern '^\s*networkingMode\s*=\s*mirrored' -Quiet)) {
