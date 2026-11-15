@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.36",
+      "tag": "v0.62.36",
+      "at": "2026-11-16T00:52:47+09:00",
+      "through": "270ec7f63095130f3039c2d97e5ff11bd2de33cd",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "bootstrap",
+          "subject": "stop deriving ~/.re0, which paperthin no longer ships",
+          "breaking": false,
+          "sha": "270ec7f63095130f3039c2d97e5ff11bd2de33cd"
+        }
+      ]
+    },
+    {
       "version": "0.62.35",
       "tag": "v0.62.35",
       "at": "2026-11-12T19:25:57+09:00",
