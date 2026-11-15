@@ -309,24 +309,10 @@ else {
 }
 
 # Derived artifacts: reproduced from their real source instead of snapshotted.
-# ~/.re0 is a deploy copy of the npm package's runtime scripts and nothing else
-# recreates it, so bootstrap does.
 Write-Step '8b/9 Derived artifacts'
 if ($SkipInstall) { Write-Skip 'derived artifacts (-SkipInstall)' }
 elseif ($DryRun) { $manifest.derived.artifacts | ForEach-Object { Write-Info ('DRYRUN derive ' + $_.live + ' <- ' + $_.from) } }
 else {
-    $npmRoot = (& npm root -g 2>$null | Out-String).Trim()
-    $ptSrc = Join-Path $npmRoot 'paperthin/scripts/runtime'
-    if (-not (Test-Path $ptSrc)) { $ptSrc = Join-Path $npmRoot 'paperthin/scripts' }
-    $ptDest = Join-Path $localHome '.re0'
-    if (Test-Path $ptSrc) {
-        Invoke-Step ('derive ' + $ptDest) {
-            New-Item -ItemType Directory -Force -Path $ptDest | Out-Null
-            foreach ($n in @('catalog.cjs', 'session-check.cjs', 'opencode-discovery.js')) {
-                $null = Copy-FileIfChanged -Source (Join-Path $ptSrc $n) -Destination (Join-Path $ptDest $n)
-            }
-        }
-    } else { Write-Skip 'paperthin runtime (npm paperthin not installed)' }
     Invoke-Tool -Exe 'slides-grab' -ToolArgs @('install-runtime') -Label 'slides-grab install-runtime (claude/codex agents)'
     $manifest.derived.artifacts | ForEach-Object { Write-Info ($_.live + '  <- ' + $_.how) }
 }
