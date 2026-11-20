@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.62.37",
+      "tag": "v0.62.37",
+      "at": "2026-11-20T10:15:14+09:00",
+      "through": "8088c2f962887b9443e7f9c098dd2cf85d7a164f",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "skill-twins",
+          "subject": "by-area and project-linked skills were missed",
+          "breaking": false,
+          "sha": "8088c2f962887b9443e7f9c098dd2cf85d7a164f"
+        }
+      ]
+    },
+    {
       "version": "0.62.36",
       "tag": "v0.62.36",
       "at": "2026-11-16T00:52:47+09:00",
