@@ -76,3 +76,43 @@ test('the CLI exits 1 with one line naming both locations, 0 on a clean home', (
   assert.ok(lines[0].includes(path.join(home, '.agents', 'skills', 'dev-visualizer')));
   assert.ok(lines[0].includes(path.join('0.2.43+codex.1', 'skills', 'dev-visualizer')));
 });
+
+// openflirt (2026-11-20): a plugin that files its skills one level deep by area (skills/<area>/<skill>) was read as
+// skills named after the areas, so a global junction to the checkout's skill never matched its installed copy.
+function areaPlugin(home) {
+  const base = path.join(home, '.codex', 'plugins', 'cache', 'mkt', 'areaplug', '0.1.0', 'skills');
+  skill(path.join(base, 'intake', 'kakao-reader'));
+  return base;
+}
+
+test('a plugin that files skills by area is read by skill name, so a global copy of one is a twin', () => {
+  const { home } = fakeHome();
+  const base = areaPlugin(home);
+  assert.deepEqual(skillTwins(home), []);
+  const elsewhere = skill(path.join(home, 'repo', 'skills', 'intake', 'kakao-reader'));
+  mkdirSync(path.join(home, '.agents', 'skills'), { recursive: true });
+  symlinkSync(elsewhere, path.join(home, '.agents', 'skills', 'kakao-reader'), 'junction');
+  const found = skillTwins(home);
+  assert.deepEqual(found.map((f) => f.name), ['kakao-reader']);
+  assert.equal(found[0].plugin, path.join(base, 'intake', 'kakao-reader'));
+});
+
+function trustProject(home, project) {
+  mkdirSync(path.join(home, '.codex'), { recursive: true });
+  writeFileSync(path.join(home, '.codex', 'config.toml'), '[projects."' + project.replaceAll('\\', '\\\\') + '"]\ntrust_level = "trusted"\n');
+}
+
+test('a trusted project whose own skill links duplicate an installed plugin skill is a twin, and a link into the plugin copy is not', () => {
+  const { home } = fakeHome();
+  areaPlugin(home);
+  const project = path.join(home, 'work', 'app');
+  const real = skill(path.join(project, 'skills', 'intake', 'kakao-reader'));
+  mkdirSync(path.join(project, '.agents', 'skills'), { recursive: true });
+  symlinkSync(real, path.join(project, '.agents', 'skills', 'kakao-reader'), 'junction');
+  assert.deepEqual(skillTwins(home), [], 'a project nobody trusted is not read');
+  trustProject(home, project);
+  const found = skillTwins(home);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].scope, 'project');
+  assert.equal(found[0].global, path.join(project, '.agents', 'skills', 'kakao-reader'));
+});

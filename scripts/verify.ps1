@@ -350,7 +350,7 @@ if ($Mode -eq 'Live') {
 
     Write-Step 'Live skill twins (one entry per skill)'
     & node (Join-Path $PSScriptRoot 'skill-twins.mjs') | ForEach-Object { Write-Info $_ }
-    Test-Check ($LASTEXITCODE -eq 0) 'no global skill folder shares a name with a skill an installed plugin ships; repair: delete the global copy'
+    Test-Check ($LASTEXITCODE -eq 0) 'no global skill folder or trusted project link shares a name with a skill an installed plugin ships; repair: delete the global copy, or for a checkout developed here uninstall the plugin and list the checkout in skillLinks.sources'
 
     if ($IsWindows) {
         Write-Step 'Live Windows Update restart guard (no unattended restart while signed in)'
