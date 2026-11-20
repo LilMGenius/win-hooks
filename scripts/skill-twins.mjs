@@ -6,6 +6,9 @@
 // beside its installed plugin). Matches by folder name only. An entry that resolves to the plugin's own skill
 // folder (junction or symlink) is one skill, not a twin. Only the newest version directory of each plugin
 // counts, and a plugin that files its skills one level deep by area (skills/<area>/<skill>) is read by skill.
+// Known gap: Codex scans .agents/skills in every folder from the working directory up to the repository root
+// and /etc/codex/skills (developers.openai.com/codex/skills), and this reads only a trusted project's root, so a
+// nested folder's links and the admin root are unchecked until one of them duplicates a plugin skill here.
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
