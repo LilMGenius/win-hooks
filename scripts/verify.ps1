@@ -123,6 +123,8 @@ Test-Check ($LASTEXITCODE -eq 0) 'omo shim repair, cache relinking, and idempote
 Test-Check ($LASTEXITCODE -eq 0) 'snapshot rewrites a manifest list to match the machine, removals included, without touching other lines'
 & (Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })) -NoProfile -File (Join-Path $PSScriptRoot 'restart-guard.test.ps1')
 Test-Check ($LASTEXITCODE -eq 0) 'the Windows Update restart guard fails every planted unguarded state and passes the guarded one'
+& (Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })) -NoProfile -File (Join-Path $PSScriptRoot 'browser-priority.test.ps1')
+Test-Check ($LASTEXITCODE -eq 0) 'the automation browser priority fails every planted unset or raised state and passes the set one'
 & node (Join-Path $PSScriptRoot 'support-table.mjs') | ForEach-Object { Write-Info $_ }
 Test-Check ($LASTEXITCODE -eq 0) 'every supported program names a profile layout entry and the generated tables match support.json'
 
@@ -361,6 +363,14 @@ if ($Mode -eq 'Live') {
         $restartFindings | ForEach-Object { Write-Info $_ }
         $restartPending = @(Get-RestartGuardPending -State $restartState)
         Test-Check ($restartPending.Count -eq 0) ('no reboot is pending; one that is waits for a restart the person times: ' + ($restartPending -join ', ')) -Optional
+    }
+
+    if ($IsWindows) {
+        Write-Step 'Live automation browser priority (headless shells start below normal)'
+        . (Join-Path $PSScriptRoot 'browser-priority.ps1')
+        $priorityFindings = @(Get-BrowserPriorityFindings -State (Get-BrowserPriorityState))
+        Test-Check ($priorityFindings.Count -eq 0) ('chrome-headless-shell.exe starts at below-normal CPU and low I/O priority; repair: ' + $script:BrowserPriorityRepair)
+        $priorityFindings | ForEach-Object { Write-Info $_ }
     }
 
     $wslConfig = Join-Path (Get-LocalHome) '.wslconfig'
