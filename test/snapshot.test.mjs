@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { save } from '../src/commands/save.mjs';
 import { neverSaved } from '../src/save.mjs';
+import { publishSnapshot } from '../src/snapshot.mjs';
 import { profileEntries, readProfileFiles } from '../src/profiles/files.mjs';
 import { fakeCommand } from './fixtures/fake-manager.mjs';
 
@@ -90,5 +91,11 @@ test('an empty repository an interrupted --create left is reused, and one with h
   const full = machine(t, { FAKE_EXISTING: 'someone/.agenv', FAKE_EXISTING_EMPTY: 'false' });
   const refused = await save({ create: true }, full.m);
   assert.equal(refused.error, 'exists');
+});
+
+test('a git that dies without printing anything is reported by its exit code', { timeout: 60_000 }, async (t) => {
+  const w = machine(t);
+  fakeCommand(path.join(w.home, 'bin'), 'git', 'process.exit(7)');
+  await assert.rejects(publishSnapshot(w.home, w.m, ['configs/codex/config.toml']), { code: 'git-failed', message: 'git add failed: no output, exit 7' });
 });
 

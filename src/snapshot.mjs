@@ -34,7 +34,7 @@ async function call(exe, args, m, cwd) {
   const l = await launchCommand(exe, args, { env: m.env, platform: m.platform });
   if (l.ambiguity) throw new SnapshotError('batch-shim', l.ambiguity.detail);
   const r = await run({ executable: l.executable, args: l.args, env: m.env, cwd, timeoutMs: 300_000 });
-  return { ok: r.status === 'satisfied', out: r.stdout.text.trim(), err: r.stderr.text.trim(), exit: r.exit };
+  return { ok: r.status === 'satisfied', out: r.stdout.text.trim(), err: r.stderr.text.trim(), exit: r.exit, error: r.error };
 }
 
 // The existing S, or a new one: profile manifest, git repository and private remote.
@@ -98,7 +98,8 @@ export async function publishSnapshot(dir, m, written) {
   const steps = [['add', '-A', '--', ...new Set([...own, ...written])], ['commit', '-q', '-m', 'chore(snapshot): save this machine', '-m', '- ' + written.length + ' path(s) saved by agenv save after preview approval'], ['push', '-q', '-u', 'origin', 'main']];
   for (const args of steps) {
     const r = await call(git, args, m, dir);
-    if (!r.ok && !(args[0] === 'commit' && /nothing to commit/.test(r.out + r.err))) throw new SnapshotError('git-failed', 'git ' + args[0] + ' failed: ' + (r.err || r.out).slice(-300));
+    // A git that crashes or is ended at the deadline prints nothing, so the reason falls back to how it ended.
+    if (!r.ok && !(args[0] === 'commit' && /nothing to commit/.test(r.out + r.err))) throw new SnapshotError('git-failed', 'git ' + args[0] + ' failed: ' + ((r.err || r.out).slice(-300) || 'no output, ' + (r.error ?? 'exit ' + r.exit)));
   }
   const head = await call(git, ['rev-parse', 'HEAD'], m, dir);
   return { commit: head.out };
