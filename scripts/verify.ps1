@@ -350,6 +350,10 @@ if ($Mode -eq 'Live') {
     & pwsh -NoProfile -File (Join-Path (Get-LocalHome) '.agents/skills/aside-updater-reap/scripts/reap.ps1') | ForEach-Object { Write-Info $_ }
     Test-Check ($LASTEXITCODE -eq 0) 'no Aside UpdaterSetup.exe outlives its launcher (an orphan holds a Windows Installer transaction and every .msi returns 1603); repair: the aside-updater-reap skill, reap.ps1 -Apply, elevated'
 
+    Write-Step 'Live global agent contract (router budget, one record under two names, a file per principle)'
+    & node (Join-Path (Get-LocalHome) '.agents/skills/repokit/scripts/global-contract.mjs') | ForEach-Object { Write-Info $_ }
+    Test-Check ($LASTEXITCODE -eq 0) 'the global agent contract fits 12,288 bytes, ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md are one file, and every principle the router names has its file (repokit skill); repair: move the lesson into ~/.claude/principles/<name>.md and keep one rule line in the router'
+
     Write-Step 'Live skill twins (one entry per skill)'
     & node (Join-Path $PSScriptRoot 'skill-twins.mjs') | ForEach-Object { Write-Info $_ }
     Test-Check ($LASTEXITCODE -eq 0) 'no global skill folder or trusted project link shares a name with a skill an installed plugin ships; repair: delete the global copy, or for a checkout developed here uninstall the plugin and list the checkout in skillLinks.sources'
