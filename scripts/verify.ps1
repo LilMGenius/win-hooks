@@ -435,6 +435,18 @@ if ($Mode -eq 'Live') {
         $retired = @(Get-ChildItem -LiteralPath $modules -Directory -Force -Filter '.*-*') + @(Get-ChildItem -LiteralPath $modules -Directory -Filter '@*' | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory -Force -Filter '.*-*' })
         Test-Check ($retired.Count -eq 0) 'no retired npm folder holding a stopped update; repair: maintain.ps1 -Scope Npm -Mode Apply'
         $retired | ForEach-Object { Write-Info ('retired: ' + $_.FullName) }
+        # Two packages can publish one command name; uninstalling either deletes the shared shim
+        # (2026-11-22: removing pyright deleted pyright-langserver, which basedpyright also ships).
+        $binDir = if ($IsWindows) { & npm prefix -g } else { Join-Path (& npm prefix -g) 'bin' }
+        $missingBins = @(foreach ($name in $installed.Keys) {
+            $pkgJson = Join-Path $modules (Join-Path $name 'package.json')
+            if (-not (Test-Path -LiteralPath $pkgJson)) { continue }
+            $bin = (Get-Content -LiteralPath $pkgJson -Raw | ConvertFrom-Json).bin
+            $cmds = if ($bin -is [string]) { @(($name -split '/')[-1]) } elseif ($bin) { @($bin.PSObject.Properties.Name) } else { @() }
+            foreach ($cmd in $cmds) { if (-not (Test-Path -LiteralPath (Join-Path $binDir $cmd))) { "$name -> $cmd" } }
+        })
+        Test-Check ($missingBins.Count -eq 0) 'every command a global npm package declares has its shim; repair: npm install -g <package> again'
+        $missingBins | ForEach-Object { Write-Info ('missing: ' + $_) }
     }
 
     Write-Step 'Live VS Code extensions'
