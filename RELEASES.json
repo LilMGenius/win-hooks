@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.66.1",
+      "tag": "v0.66.1",
+      "at": "2026-11-22T16:43:57+09:00",
+      "through": "5991c74ca9ae21c7bf2afcf0d7a84611704693e2",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "snapshot",
+          "subject": "a git that died without output left the reason empty",
+          "breaking": false,
+          "sha": "5991c74ca9ae21c7bf2afcf0d7a84611704693e2"
+        }
+      ]
+    },
+    {
       "version": "0.66.0",
       "tag": "v0.66.0",
       "at": "2026-11-22T13:07:45+09:00",
