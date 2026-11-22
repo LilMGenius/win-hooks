@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.64.0",
+      "tag": "v0.64.0",
+      "at": "2026-11-22T10:04:27+09:00",
+      "through": "173d4b6baf20fe05d6bc4a3d6d44c0392c8d59e1",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "verify",
+          "subject": "fail Live when a global npm command lost its shim",
+          "breaking": false,
+          "sha": "173d4b6baf20fe05d6bc4a3d6d44c0392c8d59e1"
+        }
+      ]
+    },
+    {
       "version": "0.63.1",
       "tag": "v0.63.1",
       "at": "2026-11-22T09:58:01+09:00",
