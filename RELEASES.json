@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.66.0",
+      "tag": "v0.66.0",
+      "at": "2026-11-22T13:07:45+09:00",
+      "through": "1138477b33171fb46fab0ede10f46ab9709ce428",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "verify",
+          "subject": "the live check never looked at the global agent contract",
+          "breaking": false,
+          "sha": "1138477b33171fb46fab0ede10f46ab9709ce428"
+        }
+      ]
+    },
+    {
       "version": "0.65.0",
       "tag": "v0.65.0",
       "at": "2026-11-22T10:23:06+09:00",
