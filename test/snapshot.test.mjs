@@ -33,7 +33,11 @@ function machine(t, extra = {}) {
   writeFileSync(path.join(home, '.codex', 'config.toml'), 'model = "x"\ncache = "' + path.join(home, 'cache').replaceAll('\\', '/') + '"\n');
   writeFileSync(path.join(home, '.npmrc'), '//registry.npmjs.org/:_authToken=npm_' + 'a'.repeat(36) + '\n');
   const gitDir = path.dirname(execFileSync(process.platform === 'win32' ? 'where.exe' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/)[0]);
-  const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(PATH|AGENV_DATA_ROOT)$/i.test(k)));
+  // MSYSTEM goes with the PATH it described: Git for Windows adds its own mingw64\bin and usr\bin to
+  // PATH only while MSYSTEM is unset, so a run started from Git Bash kept MSYSTEM beside a PATH with
+  // no sh.exe, and git.exe died (0xC0000005, no output) starting git-receive-pack for the push
+  // (measured 2026-11-22 with git 2.55.0.windows.5).
+  const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(PATH|AGENV_DATA_ROOT|MSYSTEM)$/i.test(k)));
   const env = { ...base, PATH: [bin, path.dirname(process.execPath), gitDir].join(path.delimiter), HOME: home, USERPROFILE: home, FAKE_LOG: path.join(home, 'gh.log'), FAKE_REMOTE: 'file://' + remote.replaceAll('\\', '/'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig'), ...extra };
   writeFileSync(env.GIT_CONFIG_GLOBAL, '[commit]\n\tgpgsign = false\n[core]\n\thooksPath = hooks\n');
   const m = { home, env, platform: process.platform, arch: process.arch, stateRoot: path.join(home, 'state') };
