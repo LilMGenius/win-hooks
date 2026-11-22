@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.63.1",
+      "tag": "v0.63.1",
+      "at": "2026-11-22T09:58:01+09:00",
+      "through": "3af51eaf504576b9ca5ec37b3860d37f19de70fb",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "maintain",
+          "subject": "a held binary stopped every global npm update",
+          "breaking": false,
+          "sha": "3af51eaf504576b9ca5ec37b3860d37f19de70fb"
+        }
+      ]
+    },
+    {
       "version": "0.63.0",
       "tag": "v0.63.0",
       "at": "2026-11-21T13:05:07+09:00",
