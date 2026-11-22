@@ -422,6 +422,20 @@ if ($Mode -eq 'Live') {
         $want = $pkg.Substring($pkg.LastIndexOf('@') + 1)
         Test-Check ($installed.ContainsKey($name) -and $installed[$name] -eq $want) ('npm -g version: ' + $name + '@' + $want)
     }
+    # A second install of one tool drifts unseen: the command resolves to one copy while updates land in the other.
+    if ($installed.Count) {
+        $npmRuns = (& npm -v).Trim()
+        Test-Check (-not $installed.ContainsKey('npm') -or $installed['npm'] -eq $npmRuns) ('the npm on PATH (' + $npmRuns + ') is the npm installed globally; a prefix copy the node shim never runs is removed or the bundled npm is updated')
+        $desktopOcx = if ($IsWindows) { Join-Path $env:ProgramFiles 'OpenCodex\ocx.exe' }
+        if ($manifest.opencodex.desktopOwnsRuntime -and $installed.ContainsKey($manifest.opencodex.package) -and $desktopOcx -and (Test-Path -LiteralPath $desktopOcx)) {
+            $desktopVersion = ((& $desktopOcx --version) -split ' ')[-1]
+            Test-Check ($installed[$manifest.opencodex.package] -eq $desktopVersion) ('opencodex npm copy matches the desktop runtime ' + $desktopVersion + '; repair: maintain.ps1 -Scope Npm -Mode Apply')
+        }
+        $modules = Join-Path (& npm prefix -g) 'node_modules'
+        $retired = @(Get-ChildItem -LiteralPath $modules -Directory -Force -Filter '.*-*') + @(Get-ChildItem -LiteralPath $modules -Directory -Filter '@*' | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory -Force -Filter '.*-*' })
+        Test-Check ($retired.Count -eq 0) 'no retired npm folder holding a stopped update; repair: maintain.ps1 -Scope Npm -Mode Apply'
+        $retired | ForEach-Object { Write-Info ('retired: ' + $_.FullName) }
+    }
 
     Write-Step 'Live VS Code extensions'
     if (Get-Command code -ErrorAction SilentlyContinue) {

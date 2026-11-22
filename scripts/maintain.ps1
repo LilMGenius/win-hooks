@@ -37,30 +37,73 @@ if ($Scope -in 'All', 'Npm') {
     $installedJson = & npm ls -g --depth=0 --json 2>$null | Out-String
     if ($LASTEXITCODE -ne 0) { throw 'npm inventory failed' }
     $installed = ($installedJson | ConvertFrom-Json).dependencies
-    foreach ($spec in @($manifest.npmGlobals)) {
-        $name = $spec.Substring(0, $spec.LastIndexOf('@'))
+    $modules = Join-Path (& npm prefix -g) 'node_modules'
+    # npm 12 blocks dependency install scripts outside an allowScripts policy, and a global install has no
+    # package.json to hold one (npm docs, npm-install-scripts), so every update here runs them.
+    $allowScripts = '--dangerously-allow-all-scripts'
+    # Windows cannot replace an executable a process holds: one held binary failed a whole `npm update -g`
+    # with EBUSY (2026-11-22, a language server's daemon). Holders are stopped, except a CLI hosting live
+    # agent sessions, whose update waits for the person to close them.
+    $sessionHosts = @('@openai/codex', 'opencode-ai')
+    $processes = if ($IsWindows) { @(Get-CimInstance Win32_Process | Where-Object ExecutablePath) } else { @() }
+    function Get-Holders([string]$Dir) { @($processes | Where-Object { $_.ExecutablePath.StartsWith("$Dir\", 'OrdinalIgnoreCase') }) }
+    # When the desktop app owns the OpenCodex runtime, its npm copy follows the desktop version, not npm latest;
+    # an `ocx update` on a desktop install only prints advice, so the copy drifted (2.100.6 against 2.100.8).
+    $desktopVersion = $null
+    $desktopOcx = if ($IsWindows) { Join-Path $env:ProgramFiles 'OpenCodex\ocx.exe' }
+    if ($manifest.opencodex.desktopOwnsRuntime -and $desktopOcx -and (Test-Path -LiteralPath $desktopOcx)) {
+        $desktopVersion = (& $desktopOcx update --desktop --check --json | ConvertFrom-Json).installedVersion
+    }
+    # Every global install is kept current; only the manifest's own entries are pinned.
+    $listed = @($manifest.npmGlobals | ForEach-Object { $_.Substring(0, $_.LastIndexOf('@')) })
+    $names = @($listed) + @($installed.PSObject.Properties.Name | Where-Object { $listed -notcontains $_ -and $_ -ne 'npm' })
+    $failed = @()
+    foreach ($name in $names) {
+        $spec = $manifest.npmGlobals | Where-Object { $_.StartsWith("$name@") -and $_.LastIndexOf('@') -eq $name.Length } | Select-Object -First 1
         $entry = $installed.PSObject.Properties[$name]
         if (-not $entry) { Write-Output "$name missing; use bootstrap to install"; continue }
         $dependency = $entry.Value
         $latest = (& npm view $name dist-tags.latest --json --fetch-retries=0 --fetch-timeout=15000 | ConvertFrom-Json)
         if ($LASTEXITCODE -ne 0 -or $latest -notmatch '^\d+\.\d+\.\d+([+-].+)?$') { throw "Cannot resolve publisher version: $name" }
+        $target = if ($name -eq $manifest.opencodex.package -and $desktopVersion) { $desktopVersion } else { $latest }
         $linked = $dependency.PSObject.Properties['resolved'] -and $dependency.resolved -like 'file:*'
-        Write-Output "$name installed=$($dependency.version) latest=$latest sourceLinked=$([bool]$linked)"
-        if ($Mode -eq 'Apply' -and $linked -and $dependency.version -eq $latest) {
+        Write-Output "$name installed=$($dependency.version) latest=$latest target=$target sourceLinked=$([bool]$linked) listed=$([bool]$spec)"
+        if ($Mode -eq 'Apply' -and $spec -and $linked -and $dependency.version -eq $latest) {
             $manifest.npmGlobals = @($manifest.npmGlobals | ForEach-Object { if ($_ -eq $spec) { "$name@$latest" } else { $_ } })
             Save-Manifest
         }
         if ($Mode -eq 'Apply' -and -not $linked) {
-            if ($dependency.version -ne $latest) {
-                & npm install -g "$name@$latest" --fetch-retries=0 --fetch-timeout=30000
-                if ($LASTEXITCODE -ne 0) { throw "npm update failed: $name" }
+            if ($dependency.version -ne $target) {
+                $holders = @(Get-Holders (Join-Path $modules $name))
+                if ($holders.Count -and $sessionHosts -contains $name) { Write-Output "$name held by session PID $($holders.ProcessId -join ', '); close them and rerun"; $failed += $name; continue }
+                $holders | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+                & npm install -g "$name@$target" $allowScripts --fetch-retries=0 --fetch-timeout=30000
+                if ($LASTEXITCODE -ne 0) { $failed += $name; continue }
                 $actual = (& npm ls -g $name --depth=0 --json | ConvertFrom-Json).dependencies.$name.version
-                if ($LASTEXITCODE -ne 0 -or $actual -ne $latest) { throw "Installed version mismatch: $name" }
+                if ($LASTEXITCODE -ne 0 -or $actual -ne $target) { Write-Output "Installed version mismatch: $name"; $failed += $name; continue }
             }
-            $manifest.npmGlobals = @($manifest.npmGlobals | ForEach-Object { if ($_ -eq $spec) { "$name@$latest" } else { $_ } })
-            Save-Manifest
+            if ($spec) {
+                $manifest.npmGlobals = @($manifest.npmGlobals | ForEach-Object { if ($_ -eq $spec) { "$name@$target" } else { $_ } })
+                Save-Manifest
+            }
         }
     }
+    # npm moves a package folder it cannot delete to .<name>-<random> and leaves it, with the held binary inside.
+    # Windows keeps reporting a moved executable under the path it started from, so the holders are found
+    # by the package folder the retired one came from.
+    $retired = @(Get-ChildItem -LiteralPath $modules -Directory -Force -Filter '.*-*') + @(Get-ChildItem -LiteralPath $modules -Directory -Filter '@*' | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory -Force -Filter '.*-*' })
+    if ($Mode -eq 'Apply' -and $IsWindows) { $processes = @(Get-CimInstance Win32_Process | Where-Object ExecutablePath) }
+    foreach ($folder in $retired) {
+        Write-Output "retired npm folder: $($folder.FullName)"
+        if ($Mode -ne 'Apply') { continue }
+        $origin = Join-Path $folder.Parent.FullName ($folder.Name -replace '^\.(.+)-[^-]+$', '$1')
+        $holders = @(Get-Holders $origin) + @(Get-Holders $folder.FullName)
+        if ($holders | Where-Object { $_.Name -match '^(codex|opencode)' }) { Write-Output "  kept: held by session PID $($holders.ProcessId -join ', ')"; continue }
+        $holders | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Remove-Item -LiteralPath $folder.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $folder.FullName) { $failed += $folder.Name }
+    }
+    if ($failed) { throw "npm update failed: $($failed -join ', ')" }
 }
 
 if ($Scope -in 'All', 'OmoShims') {
