@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.65.0",
+      "tag": "v0.65.0",
+      "at": "2026-11-22T10:23:06+09:00",
+      "through": "19050643936946d50296bd80b86f2c37d5bed680",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "maintain",
+          "subject": "a profile can hold a global npm package on one major",
+          "breaking": false,
+          "sha": "19050643936946d50296bd80b86f2c37d5bed680"
+        }
+      ]
+    },
+    {
       "version": "0.64.0",
       "tag": "v0.64.0",
       "at": "2026-11-22T10:04:27+09:00",
