@@ -65,7 +65,11 @@ if ($Scope -in 'All', 'Npm') {
         $dependency = $entry.Value
         $latest = (& npm view $name dist-tags.latest --json --fetch-retries=0 --fetch-timeout=15000 | ConvertFrom-Json)
         if ($LASTEXITCODE -ne 0 -or $latest -notmatch '^\d+\.\d+\.\d+([+-].+)?$') { throw "Cannot resolve publisher version: $name" }
-        $target = if ($name -eq $manifest.opencodex.package -and $desktopVersion) { $desktopVersion } else { $latest }
+        # A profile can hold a package on one major when a consumer needs it there; the hold names its reason.
+        $hold = if ($manifest.PSObject.Properties['npmHolds']) { $manifest.npmHolds.PSObject.Properties[$name] } else { $null }
+        $target = if ($name -eq $manifest.opencodex.package -and $desktopVersion) { $desktopVersion }
+            elseif ($hold) { @(& npm view "$name@$($hold.Value.major)" version --json --fetch-retries=0 --fetch-timeout=15000 | ConvertFrom-Json)[-1] }
+            else { $latest }
         $linked = $dependency.PSObject.Properties['resolved'] -and $dependency.resolved -like 'file:*'
         Write-Output "$name installed=$($dependency.version) latest=$latest target=$target sourceLinked=$([bool]$linked) listed=$([bool]$spec)"
         if ($Mode -eq 'Apply' -and $spec -and $linked -and $dependency.version -eq $latest) {
