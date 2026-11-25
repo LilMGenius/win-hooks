@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.66.2",
+      "tag": "v0.66.2",
+      "at": "2026-11-25T14:25:05+09:00",
+      "through": "d7fe79a6d60be28d71bb529d19d00e9a713ca497",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "a shell started before an update could pull a pin back",
+          "breaking": false,
+          "sha": "e1feb55bf450b8e4887b0cc56cf627370ebe6cd7"
+        },
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "a tool updated outside agenv kept its old pin",
+          "breaking": false,
+          "sha": "8a5532e06f4a09a06ff8d86f7e504c6a06b28d71"
+        }
+      ]
+    },
+    {
       "version": "0.66.1",
       "tag": "v0.66.1",
       "at": "2026-11-22T16:43:57+09:00",
