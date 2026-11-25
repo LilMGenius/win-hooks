@@ -383,7 +383,8 @@ export const LISTS = [
       const forced = await exec(ctx, ['npm', 'install', '-g', '--force', e.item], { fresh: true, timeoutMs: 900_000 });
       return forced.status === 'satisfied' ? forced : { ...forced, reason: forced.reason + ' (forced past the ' + path.basename(file) + ' shim ' + owner + ' installed)' };
     },
-    save: (ctx, { declared, have }) => declared.map((s) => have.find((h) => npmName(h) === npmName(s))).filter(Boolean),
+    // A package a pinned tool installs keeps its version in that pin alone, so save drops it here.
+    save: (ctx, { declared, have }) => declared.filter((s) => !ctx.ownedPackages?.has(npmName(s))).map((s) => have.find((h) => npmName(h) === npmName(s))).filter(Boolean),
   },
   {
     key: 'claudePlugins.marketplaces',

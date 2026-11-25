@@ -189,3 +189,13 @@ test('a sandbox whose USERPROFILE names a fake home never sets a user environmen
   const env = LISTS.find((l) => l.key === 'env');
   await assert.rejects(env.apply({ env: process.env, platform: 'win32', home: os.homedir() }, { item: 'AGENV_SANDBOX_PROBE', value: 'x' }), /refusing to change the user environment/);
 });
+
+// A tool's version has one record, its pin: a package a pinned tool installs leaves npmGlobals on the
+// next save instead of being written beside the pin (codex, opencode and opencodex were in both).
+test('save drops a package a pinned tool installs from npmGlobals', () => {
+  const spec = LISTS.find((l) => l.key === 'npmGlobals');
+  const ctx = { ownedPackages: new Map([['@openai/codex', 'codex']]) };
+  const next = spec.save(ctx, { declared: ['@openai/codex@0.166.0', 'sharp@0.35.5'], have: ['@openai/codex@0.171.0', 'sharp@0.35.5'] });
+  assert.deepEqual(next, ['sharp@0.35.5']);
+  assert.deepEqual(spec.save({}, { declared: ['@openai/codex@0.166.0'], have: ['@openai/codex@0.171.0'] }), ['@openai/codex@0.171.0']);
+});

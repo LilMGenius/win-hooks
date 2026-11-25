@@ -32,7 +32,7 @@ const DRIVER = [
   "  out.first = { id: entries[0].id, label: entries[0].label, creator: entries[0].creator, leaks: scanPublic(entries[0].profile).length }",
   "  out.unreachable = []",
   "  for (const platform of ['win32', 'linux']) { const ctx = { env: { PATH: work }, platform, arch: 'x64', home: work, addToPath: async () => ({ changed: false }), freshWhich: async () => null }; const inv = await inspect({ registry, select: registry.ids(), ctx }); for (const id of registry.ids()) { const e = await planTools({ registry, profile: { tools: [{ id, version: registry.get(id).defaultVersion ?? '1.0.0' }] }, inventory: inv, ctx }); if (!e.some((x) => x.id === id)) out.unreachable.push(platform + ':' + id) } }",
-  "  const manifest = { npmGlobals: ['@openai/codex@0.166.0'], cliProxyApi: { release: 'CLIProxyAPI_8.0.29', listen: '127.0.0.1:8317' }, env: { KEY: 'sk-' + 'c'.repeat(40) }, capturedFrom: { home: 'D:\\\\Profiles\\\\pat' }, description: 'pat@example.com' }",
+  "  const manifest = { npmGlobals: ['@openai/codex@0.166.0'], tools: [{ id: 'cli-proxy-api', version: '8.0.29' }], cliProxyApi: { listen: '127.0.0.1:8317' }, env: { KEY: 'sk-' + 'c'.repeat(40) }, capturedFrom: { home: 'D:\\\\Profiles\\\\pat' }, description: 'pat@example.com' }",
   "  const { profile } = exportProfile({ manifest, registry, id: 'sample', creator: 'sample', intendedWorkflow: 'Codex work.' })",
   "  out.exported = { tools: profile.tools.map((t) => t.id), leaks: scanPublic(profile).length, text: JSON.stringify(profile) }",
   "  let browserReads = 0",

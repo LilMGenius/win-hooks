@@ -101,7 +101,7 @@ test('export reads only allowlisted facts, so paths, endpoints, accounts and sec
   const registry = await builtinRegistry();
   const manifest = {
     name: 'private-save', description: 'mail me at someone@example.com', capturedFrom: { os: 'windows', home: 'D:\\Profiles\\pat' },
-    npmGlobals: ['@openai/codex@0.166.0', 'some-private-tool@1.0.0'], cliProxyApi: { release: 'CLIProxyAPI_8.0.29', listen: '127.0.0.1:8317', authDir: '{HOME}/.cli-proxy-api' },
+    npmGlobals: ['@openai/codex@0.166.0', 'some-private-tool@1.0.0'], tools: [{ id: 'cli-proxy-api', version: '8.0.29' }], cliProxyApi: { listen: '127.0.0.1:8317', authDir: '{HOME}/.cli-proxy-api' },
     env: { OPENAI_API_KEY: 'sk-' + 'b'.repeat(40) }, files: [{ repo: 'secrets/identity.json', live: '{HOME}/x' }], git: { config: 'configs/git/.gitconfig' },
     codexPlugins: { marketplaces: { 'win-hooks': 'https://github.com/LilMGenius/win-hooks.git' } }, chatgptConnectors: { list: ['acct-123e4567-e89b-12d3-a456-426614174000'] },
   };

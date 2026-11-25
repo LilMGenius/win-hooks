@@ -10,8 +10,13 @@
   "pathEntries": [
     "{CLI_PROXY_API_HOME}"
   ],
+  "tools": [
+    {
+      "id": "cli-proxy-api",
+      "version": "1.0.0"
+    }
+  ],
   "cliProxyApi": {
-    "release": "CLIProxyAPI_1.0.0",
     "repo": "https://github.com/router-for-me/CLIProxyAPI",
     "listen": "127.0.0.1:8317",
     "run": "cli-proxy-api -config \"$env:CLI_PROXY_API_HOME\\config.yaml\"",

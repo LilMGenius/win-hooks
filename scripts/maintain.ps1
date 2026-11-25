@@ -9,36 +9,9 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
 if ($DataRoot) { Set-DataRoot $DataRoot }
-# Shim repair reads no profile; npm and cli-proxy-api reconcile the profile's pins.
-if ($Scope -ne 'OmoShims') {
-    $manifest = Get-ProfileManifest
-    $manifestPath = Join-Path (Get-DataRoot) 'manifest.json'
-}
-function Save-Manifest {
-    # In-place write preserves installed file hardlinks; the caller reviews this diff.
-    $text = [IO.File]::ReadAllText($manifestPath)
-    $previous = $text | ConvertFrom-Json
-    $pairs = @()
-    for ($i = 0; $i -lt $previous.npmGlobals.Count; $i++) { $pairs += ,@($previous.npmGlobals[$i], $manifest.npmGlobals[$i]) }
-    $pairs += ,@($previous.cliProxyApi.release, $manifest.cliProxyApi.release)
-    foreach ($key in @('CLI_PROXY_API_HOME', 'CLI_PROXY_API_HOME_POSIX')) { $pairs += ,@($previous.env.$key, $manifest.env.$key) }
-    foreach ($pair in $pairs) {
-        if ($pair[0] -eq $pair[1]) { continue }
-        $before = ConvertTo-Json -InputObject $pair[0] -Compress
-        $after = ConvertTo-Json -InputObject $pair[1] -Compress
-        if ([regex]::Matches($text, [regex]::Escape($before)).Count -ne 1) { throw 'Manifest value is not unique; review before updating' }
-        $text = $text.Replace($before, $after)
-    }
-    # A tool pin is what agenv load installs, so it moves with the release this script activates.
-    foreach ($tool in @($manifest.tools)) {
-        $was = @($previous.tools | Where-Object id -eq $tool.id)
-        if ($was.Count -ne 1 -or $was[0].version -eq $tool.version) { continue }
-        $pattern = '("id":\s*' + [regex]::Escape((ConvertTo-Json $tool.id)) + ',\s*"version":\s*)' + [regex]::Escape((ConvertTo-Json $was[0].version))
-        if ([regex]::Matches($text, $pattern).Count -ne 1) { throw 'Tool pin is not unique; review before updating' }
-        $text = [regex]::Replace($text, $pattern, '${1}' + (ConvertTo-Json $tool.version))
-    }
-    if ($text -ne [IO.File]::ReadAllText($manifestPath)) { [IO.File]::WriteAllText($manifestPath, $text) }
-}
+# Shim repair reads no profile. npm and cli-proxy-api read the profile's holds and settings, and
+# never write it: this script installs, and agenv save records the versions that now run.
+if ($Scope -ne 'OmoShims') { $manifest = Get-ProfileManifest }
 
 if ($Scope -in 'All', 'Npm') {
     # npm owns discovery and installation: https://docs.npmjs.com/cli/commands/npm-view
@@ -80,10 +53,6 @@ if ($Scope -in 'All', 'Npm') {
             else { $latest }
         $linked = $dependency.PSObject.Properties['resolved'] -and $dependency.resolved -like 'file:*'
         Write-Output "$name installed=$($dependency.version) latest=$latest target=$target sourceLinked=$([bool]$linked) listed=$([bool]$spec)"
-        if ($Mode -eq 'Apply' -and $spec -and $linked -and $dependency.version -eq $latest) {
-            $manifest.npmGlobals = @($manifest.npmGlobals | ForEach-Object { if ($_ -eq $spec) { "$name@$latest" } else { $_ } })
-            Save-Manifest
-        }
         if ($Mode -eq 'Apply' -and -not $linked) {
             if ($dependency.version -ne $target) {
                 $holders = @(Get-Holders (Join-Path $modules $name))
@@ -93,10 +62,6 @@ if ($Scope -in 'All', 'Npm') {
                 if ($LASTEXITCODE -ne 0) { $failed += $name; continue }
                 $actual = (& npm ls -g $name --depth=0 --json | ConvertFrom-Json).dependencies.$name.version
                 if ($LASTEXITCODE -ne 0 -or $actual -ne $target) { Write-Output "Installed version mismatch: $name"; $failed += $name; continue }
-            }
-            if ($spec) {
-                $manifest.npmGlobals = @($manifest.npmGlobals | ForEach-Object { if ($_ -eq $spec) { "$name@$target" } else { $_ } })
-                Save-Manifest
             }
         }
     }
@@ -138,7 +103,7 @@ if ($Scope -in 'All', 'CliProxyApi') {
     if ($asset.Count -ne 1 -or $asset[0].digest -notmatch '^sha256:[a-fA-F0-9]{64}$') { throw 'Require one platform asset with publisher SHA256 digest' }
     $activeHome = if ($IsWindows) { [Environment]::GetEnvironmentVariable('CLI_PROXY_API_HOME', 'User') } else { $env:CLI_PROXY_API_HOME }
     $binaryName = if ($IsWindows) { 'cli-proxy-api.exe' } else { 'cli-proxy-api' }
-    Write-Output "cli-proxy-api latest=$version activeHome=$activeHome manifest=$($manifest.cliProxyApi.release)"
+    Write-Output "cli-proxy-api latest=$version activeHome=$activeHome pin=$(@($manifest.tools | Where-Object id -eq 'cli-proxy-api')[0].version)"
     if ($Mode -eq 'Audit') {
         $service = (Get-ProductManifest).tasks.cliProxyApi
         if ($IsWindows) { Get-ScheduledTask -TaskName $service.taskName -TaskPath $service.taskPath | ForEach-Object { $_.Actions | Select-Object Execute, Arguments } }
@@ -174,14 +139,21 @@ if ($Scope -in 'All', 'CliProxyApi') {
         Copy-Item -LiteralPath (Join-Path $activeHome 'config.yaml') -Destination $config
     }
     # Keep the active process until the user can release requests; replacing a path is not a restart.
-    $manifest.cliProxyApi.release = 'CLIProxyAPI_' + $version
-    foreach ($tool in @($manifest.tools | Where-Object id -eq 'cli-proxy-api')) { $tool.version = $version }
-    if ($IsWindows) { $manifest.env.CLI_PROXY_API_HOME = '{HOME}/' + (Split-Path -Leaf $destination) }
-    else {
-        $manifest.env.CLI_PROXY_API_HOME_POSIX = '{HOME}/' + (Split-Path -Leaf $destination)
-        $manifest.env.CLI_PROXY_API_HOME = $manifest.env.CLI_PROXY_API_HOME -replace 'CLIProxyAPI_[0-9.]+_', ('CLIProxyAPI_' + $version + '_')
-    }
-    Save-Manifest
+    # repair-service.ps1 starts the task from the profile's CLI_PROXY_API_HOME, which names the release
+    # folder, so this scope still moves that home and the pin together; both writes leave once the
+    # release folder gives way to the adapter's version pointer.
+    $manifestPath = Join-Path (Get-DataRoot) 'manifest.json'
+    $text = [IO.File]::ReadAllText($manifestPath)
+    $was = [regex]::Match($text, '("id":\s*"cli-proxy-api",\s*"version":\s*)"([^"]+)"')
+    $homeKey = if ($IsWindows) { 'CLI_PROXY_API_HOME' } else { 'CLI_PROXY_API_HOME_POSIX' }
+    $homeWas = [regex]::Match($text, '("' + $homeKey + '":\s*)"([^"]+)"')
+    if (-not $was.Success -or -not $homeWas.Success) { throw 'The profile has no cli-proxy-api pin or home to move' }
+    $text = $text.Remove($was.Index, $was.Length).Insert($was.Index, $was.Groups[1].Value + (ConvertTo-Json $version))
+    $homeWas = [regex]::Match($text, '("' + $homeKey + '":\s*)"([^"]+)"')
+    $text = $text.Remove($homeWas.Index, $homeWas.Length).Insert($homeWas.Index, $homeWas.Groups[1].Value + (ConvertTo-Json ('{HOME}/' + (Split-Path -Leaf $destination))))
+    if (-not $IsWindows) { $text = [regex]::Replace($text, '("CLI_PROXY_API_HOME":\s*"[^"]*CLIProxyAPI_)[0-9.]+(_)', '${1}' + $version + '${2}') }
+    # In-place write keeps a hardlinked manifest linked.
+    if ($text -ne [IO.File]::ReadAllText($manifestPath)) { [IO.File]::WriteAllText($manifestPath, $text) }
     if ($IsWindows) { & (Join-Path $PSScriptRoot 'repair-service.ps1') }
     else {
         $env:CLI_PROXY_API_HOME = $destination

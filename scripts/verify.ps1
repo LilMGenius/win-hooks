@@ -248,7 +248,8 @@ if ($unexpanded.Count -gt 0) { $unexpanded | ForEach-Object { Write-Info $_ } }
 # posix form must not carry PowerShell's $env: prefix or a backslash separator.
 Test-Check ($manifest.cliProxyApi.PSObject.Properties['runPosix'] -and $manifest.cliProxyApi.runPosix -notmatch '\$env:|\\') 'cli-proxy-api run hint has a posix form free of windows syntax'
 $homeRelease = [regex]::Match($manifest.env.CLI_PROXY_API_HOME, 'CLIProxyAPI_(.+)_windows_amd64$').Groups[1].Value
-Test-Check ($manifest.cliProxyApi.release -eq ('CLIProxyAPI_' + $homeRelease)) 'cli-proxy-api release matches canonical home path'
+$cpaPin = @($manifest.tools | Where-Object id -eq 'cli-proxy-api')[0].version
+Test-Check ($cpaPin -and $cpaPin -eq $homeRelease) 'cli-proxy-api pin matches the release folder CLI_PROXY_API_HOME names'
 # The product task runs the launcher this package ships, copied to the product's own location.
 $cpaLauncherRepo = Join-Path $app $cpaService.launcherSource
 if (Test-Path $cpaLauncherRepo) {

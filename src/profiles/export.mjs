@@ -28,8 +28,8 @@ export function exportProfile({ manifest, versions = {}, registry, id, creator, 
     const [name, version] = splitPackage(spec);
     if (NPM_TOOLS[name]) add(NPM_TOOLS[name], version, 'npmGlobals');
   }
-  const release = manifest.cliProxyApi?.release?.match(/^CLIProxyAPI_(\d+\.\d+\.\d+)$/)?.[1];
-  if (manifest.cliProxyApi) add('cli-proxy-api', release, 'cliProxyApi.release');
+  // A tool pin is the one record of its version; a pin wins over a version the lists above carry.
+  for (const t of manifest.tools ?? []) add(t.id, t.version, 'tools');
   if (manifest.git) add('git', versions.git, 'git');
   for (const app of manifest.desktopApps ?? []) for (const tool of APP_TOOLS[app.id] ?? []) if (!tools.has(tool)) add(tool, versions[tool], 'desktopApps');
   const settings = {};

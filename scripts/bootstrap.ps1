@@ -102,7 +102,7 @@ Write-Step '3/9 cli-proxy-api'
 $cpaHome = Get-CliProxyHome $manifest
 Write-Info ('CLI_PROXY_API_HOME = ' + $cpaHome)
 if (-not (Test-Path $cpaHome)) {
-    Write-Info ('Download ' + $manifest.cliProxyApi.release + ' from ' + $manifest.cliProxyApi.repo + '/releases and extract to ' + $cpaHome)
+    Write-Info ('Download CLIProxyAPI ' + @($manifest.tools | Where-Object id -eq 'cli-proxy-api')[0].version + ' from ' + $manifest.cliProxyApi.repo + '/releases and extract to ' + $cpaHome)
 }
 Invoke-Step ('create ' + $cpaHome) { New-Item -ItemType Directory -Force -Path $cpaHome | Out-Null }
 Invoke-Step 'set CLI_PROXY_API_HOME (user env)' {
