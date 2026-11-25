@@ -158,6 +158,14 @@ async function withRecords(prepared) {
   return preview(prepared);
 }
 
+// Dotted numeric versions compare field by field; a version with any other field never counts as newer.
+function newer(a, b) {
+  const x = a.split('.'), y = b.split('.');
+  if (![...x, ...y].every((f) => /^\d+$/.test(f))) return false;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = Number(x[i] ?? 0) - Number(y[i] ?? 0); if (d) return d > 0; }
+  return false;
+}
+
 function currentManifest(dataRoot) {
   return JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8'));
 }
@@ -199,12 +207,13 @@ export function preview(prepared) {
     const added = next.filter((v) => !now.includes(v));
     if (removed.length || added.length) listChanges.push({ key, removed, added });
   }
-  // A tool pin is the version load installs, so a pinned tool this machine runs at another version
-  // moves its pin to that version; a tool not pinned here, or not seen running, keeps what it has.
+  // A tool pin is the version load installs, so a pinned tool this machine runs at a newer version
+  // moves its pin there. A tool not pinned here, not seen running, or seen at an older version keeps
+  // its pin: a shell started before an update still resolves the old binary on its inherited PATH.
   const pinChanges = [];
   for (const t of manifest.tools ?? []) {
     const to = prepared.pins?.[t.id];
-    if (t.version && to && to !== t.version) pinChanges.push({ id: t.id, from: t.version, to });
+    if (t.version && to && newer(to, t.version)) pinChanges.push({ id: t.id, from: t.version, to });
   }
   const blocked = prepared.conflicts.length + prepared.refused.length + prepared.failures.length > 0;
   const body = { changes: changes.sort((a, b) => a.path.localeCompare(b.path)), listChanges, ...(pinChanges.length ? { pinChanges } : {}), authRequirements: prepared.authRequirements, blocked };

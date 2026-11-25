@@ -78,15 +78,15 @@ test('a save previews, commits only with its approval, and restores the captured
 // A tool pin is what load installs, so a pinned tool that runs here at another version moves its pin,
 // and one not seen running keeps it (an update outside agenv once left cli-proxy-api pinned two
 // releases behind the binary the machine ran).
-test('a save moves a pinned tool to the version this machine runs', async (t) => {
+test('a save moves a pinned tool forward to the version this machine runs', async (t) => {
   const { home, dataRoot } = machine(t, { '.tool/settings.json': '{}', '.tool/rules/a.rules': 'allow x' });
-  writeManifest(dataRoot, { npmGlobals: ['keep@1.0.0'], tools: [{ id: 'proxy', version: '8.0.29' }, { id: 'idle', version: '1.0.0' }, { id: 'same', version: '2.0.0' }] });
+  writeManifest(dataRoot, { npmGlobals: ['keep@1.0.0'], tools: [{ id: 'proxy', version: '8.0.29' }, { id: 'idle', version: '1.0.0' }, { id: 'same', version: '2.0.0' }, { id: 'stale', version: '1.10.0' }] });
   let prepared = await prepareSave({ dataRoot, profile, home, lists: { npmGlobals: ['keep@1.0.0'] } });
-  prepared.pins = { proxy: '8.1.3', same: '2.0.0', unpinned: '9.9.9' };
+  prepared.pins = { proxy: '8.1.3', same: '2.0.0', unpinned: '9.9.9', stale: '1.9.9' };
   prepared = preview({ ...prepared, preview: null });
   assert.deepEqual(prepared.preview.pinChanges, [{ id: 'proxy', from: '8.0.29', to: '8.1.3' }]);
   commitSave(prepared, { approval: prepared.preview.digest });
-  assert.deepEqual(JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8')).tools, [{ id: 'proxy', version: '8.1.3' }, { id: 'idle', version: '1.0.0' }, { id: 'same', version: '2.0.0' }]);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8')).tools, [{ id: 'proxy', version: '8.1.3' }, { id: 'idle', version: '1.0.0' }, { id: 'same', version: '2.0.0' }, { id: 'stale', version: '1.10.0' }]);
   let again = await prepareSave({ dataRoot, profile, home, lists: { npmGlobals: ['keep@1.0.0'] } });
   again.pins = { proxy: '8.1.3' };
   again = preview({ ...again, preview: null });
