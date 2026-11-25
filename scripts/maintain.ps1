@@ -29,6 +29,14 @@ function Save-Manifest {
         if ([regex]::Matches($text, [regex]::Escape($before)).Count -ne 1) { throw 'Manifest value is not unique; review before updating' }
         $text = $text.Replace($before, $after)
     }
+    # A tool pin is what agenv load installs, so it moves with the release this script activates.
+    foreach ($tool in @($manifest.tools)) {
+        $was = @($previous.tools | Where-Object id -eq $tool.id)
+        if ($was.Count -ne 1 -or $was[0].version -eq $tool.version) { continue }
+        $pattern = '("id":\s*' + [regex]::Escape((ConvertTo-Json $tool.id)) + ',\s*"version":\s*)' + [regex]::Escape((ConvertTo-Json $was[0].version))
+        if ([regex]::Matches($text, $pattern).Count -ne 1) { throw 'Tool pin is not unique; review before updating' }
+        $text = [regex]::Replace($text, $pattern, '${1}' + (ConvertTo-Json $tool.version))
+    }
     if ($text -ne [IO.File]::ReadAllText($manifestPath)) { [IO.File]::WriteAllText($manifestPath, $text) }
 }
 
@@ -167,6 +175,7 @@ if ($Scope -in 'All', 'CliProxyApi') {
     }
     # Keep the active process until the user can release requests; replacing a path is not a restart.
     $manifest.cliProxyApi.release = 'CLIProxyAPI_' + $version
+    foreach ($tool in @($manifest.tools | Where-Object id -eq 'cli-proxy-api')) { $tool.version = $version }
     if ($IsWindows) { $manifest.env.CLI_PROXY_API_HOME = '{HOME}/' + (Split-Path -Leaf $destination) }
     else {
         $manifest.env.CLI_PROXY_API_HOME_POSIX = '{HOME}/' + (Split-Path -Leaf $destination)

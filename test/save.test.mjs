@@ -4,7 +4,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commitSave, prepareSave } from '../src/save.mjs';
+import { commitSave, prepareSave, preview } from '../src/save.mjs';
 import { fromPortable, toPortable } from '../src/portable.mjs';
 import { run } from '../src/runtime.mjs';
 import { whichAll } from '../src/adapters.mjs';
@@ -72,6 +72,24 @@ test('a save previews, commits only with its approval, and restores the captured
   assert.equal(fromPortable(saved, home), readFileSync(path.join(home, '.tool/settings.json'), 'utf8'));
   assert.deepEqual(JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8')).npmGlobals, ['keep@1.0.0']);
   const again = await prepareSave({ dataRoot, profile, home, lists: { npmGlobals: ['keep@1.0.0'] } });
+  assert.equal(again.status, 'satisfied');
+});
+
+// A tool pin is what load installs, so a pinned tool that runs here at another version moves its pin,
+// and one not seen running keeps it (an update outside agenv once left cli-proxy-api pinned two
+// releases behind the binary the machine ran).
+test('a save moves a pinned tool to the version this machine runs', async (t) => {
+  const { home, dataRoot } = machine(t, { '.tool/settings.json': '{}', '.tool/rules/a.rules': 'allow x' });
+  writeManifest(dataRoot, { npmGlobals: ['keep@1.0.0'], tools: [{ id: 'proxy', version: '8.0.29' }, { id: 'idle', version: '1.0.0' }, { id: 'same', version: '2.0.0' }] });
+  let prepared = await prepareSave({ dataRoot, profile, home, lists: { npmGlobals: ['keep@1.0.0'] } });
+  prepared.pins = { proxy: '8.1.3', same: '2.0.0', unpinned: '9.9.9' };
+  prepared = preview({ ...prepared, preview: null });
+  assert.deepEqual(prepared.preview.pinChanges, [{ id: 'proxy', from: '8.0.29', to: '8.1.3' }]);
+  commitSave(prepared, { approval: prepared.preview.digest });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8')).tools, [{ id: 'proxy', version: '8.1.3' }, { id: 'idle', version: '1.0.0' }, { id: 'same', version: '2.0.0' }]);
+  let again = await prepareSave({ dataRoot, profile, home, lists: { npmGlobals: ['keep@1.0.0'] } });
+  again.pins = { proxy: '8.1.3' };
+  again = preview({ ...again, preview: null });
   assert.equal(again.status, 'satisfied');
 });
 

@@ -50,13 +50,14 @@ export async function save(values, m) {
   };
   const lists = await readLists({ profile, ctx: { env: m.env, platform: m.platform, arch: m.arch, home: m.home, applicationRoot: APPLICATION_ROOT, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform) }, file: fileText });
   prepared.lists = lists.values;
+  prepared.pins = await runningVersions(profile, m);
   prepared = preview({ ...prepared, preview: null });
   prepared = await withHeldAndKeys(prepared, { dataRoot, profile, includeSecrets: Boolean(values['include-secrets']), m });
   prepared = await secretsStayPrivate(prepared, dataRoot, m);
   const p = prepared.preview;
   const listNote = lists.skipped.map((s) => 'list ' + s.key + ' left as it is: ' + s.reason);
-  const lines = [...p.changes.map((c) => (c.after === null ? 'remove ' : c.before === null ? 'add ' : 'update ') + c.path), ...p.listChanges.map((l) => 'list ' + l.key + ': -' + l.removed.length + ' +' + l.added.length + [...l.removed.map((v) => ' -' + v), ...l.added.map((v) => ' +' + v)].join('')), ...listNote, ...p.authRequirements.map((a) => 'not saved, sign in on the target machine: ' + a.repo), ...p.conflicts.map((c) => 'conflict ' + c.repo + ': ' + c.reason), ...p.refused.map((r) => 'refused ' + r.repo + ': ' + r.reason), ...p.failures.map((f) => 'failed ' + f.repo + ': ' + f.reason)];
-  const report = { ...where, preview: { digest: p.digest, changes: p.changes, listChanges: p.listChanges, listsSkipped: lists.skipped, authRequirements: p.authRequirements, conflicts: p.conflicts, refused: p.refused, failures: p.failures } };
+  const lines = [...p.changes.map((c) => (c.after === null ? 'remove ' : c.before === null ? 'add ' : 'update ') + c.path), ...p.pinChanges.map((t) => 'pin ' + t.id + ' ' + t.from + ' -> ' + t.to), ...p.listChanges.map((l) => 'list ' + l.key + ': -' + l.removed.length + ' +' + l.added.length + [...l.removed.map((v) => ' -' + v), ...l.added.map((v) => ' +' + v)].join('')), ...listNote, ...p.authRequirements.map((a) => 'not saved, sign in on the target machine: ' + a.repo), ...p.conflicts.map((c) => 'conflict ' + c.repo + ': ' + c.reason), ...p.refused.map((r) => 'refused ' + r.repo + ': ' + r.reason), ...p.failures.map((f) => 'failed ' + f.repo + ': ' + f.reason)];
+  const report = { ...where, preview: { digest: p.digest, changes: p.changes, pinChanges: p.pinChanges, listChanges: p.listChanges, listsSkipped: lists.skipped, authRequirements: p.authRequirements, conflicts: p.conflicts, refused: p.refused, failures: p.failures } };
   if (prepared.status === 'satisfied') return { status: 'satisfied', exitCode: EXIT.ok, ...report, lines: [...listNote, 'nothing to save; the profile matches this machine'] };
   if (p.blocked) return { status: prepared.status, exitCode: prepared.status === 'conflict' ? EXIT.conflict : EXIT.failure, ...report, lines };
   const next = approveCommand('save', values, ['data-root', 'state-root', 'select', 'include-secrets'], p.digest);
@@ -69,6 +70,17 @@ export async function save(values, m) {
     if (e instanceof SaveError) return { status: 'needs-consent', exitCode: EXIT.userAction, ...report, next: next.argv, lines: [e.message + '; to write the current preview run: ' + next.line] };
     throw e;
   }
+}
+
+// The version each pinned tool runs here, read the way doctor reads it: only a tool whose binary ran
+// and reported a version counts, so one installed but not run keeps its pin.
+async function runningVersions(profile, m) {
+  const ids = (profile.tools ?? []).filter((t) => t.version).map((t) => t.id);
+  if (!ids.length) return {};
+  const registry = await builtinRegistry();
+  const known = ids.filter((id) => registry.get(id));
+  const inventory = await inspect({ registry, select: known, ctx: { env: m.env, platform: m.platform, home: m.home } });
+  return Object.fromEntries(inventory.tools.filter((t) => t.installed && t.executable === true && t.route?.version).map((t) => [t.id, t.route.version]));
 }
 
 // Two kinds of secret a live file cannot carry. held names records the person keeps in the data

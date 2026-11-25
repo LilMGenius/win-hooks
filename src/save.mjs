@@ -199,10 +199,17 @@ export function preview(prepared) {
     const added = next.filter((v) => !now.includes(v));
     if (removed.length || added.length) listChanges.push({ key, removed, added });
   }
+  // A tool pin is the version load installs, so a pinned tool this machine runs at another version
+  // moves its pin to that version; a tool not pinned here, or not seen running, keeps what it has.
+  const pinChanges = [];
+  for (const t of manifest.tools ?? []) {
+    const to = prepared.pins?.[t.id];
+    if (t.version && to && to !== t.version) pinChanges.push({ id: t.id, from: t.version, to });
+  }
   const blocked = prepared.conflicts.length + prepared.refused.length + prepared.failures.length > 0;
-  const body = { changes: changes.sort((a, b) => a.path.localeCompare(b.path)), listChanges, authRequirements: prepared.authRequirements, blocked };
-  prepared.preview = { ...body, digest: digest(body), conflicts: prepared.conflicts, refused: prepared.refused, failures: prepared.failures };
-  prepared.status = blocked ? (prepared.conflicts.length ? 'conflict' : 'failed') : changes.length + listChanges.length ? 'needs-consent' : 'satisfied';
+  const body = { changes: changes.sort((a, b) => a.path.localeCompare(b.path)), listChanges, ...(pinChanges.length ? { pinChanges } : {}), authRequirements: prepared.authRequirements, blocked };
+  prepared.preview = { pinChanges, ...body, digest: digest(body), conflicts: prepared.conflicts, refused: prepared.refused, failures: prepared.failures };
+  prepared.status = blocked ? (prepared.conflicts.length ? 'conflict' : 'failed') : changes.length + listChanges.length + pinChanges.length ? 'needs-consent' : 'satisfied';
   return prepared;
 }
 
@@ -222,10 +229,11 @@ export function commitSave(prepared, { approval }) {
     else writeAtomic(target, e.bytes);
     written.push(e.repo);
   }
-  if (prepared.preview.listChanges.length) {
+  if (prepared.preview.listChanges.length || prepared.preview.pinChanges.length) {
     const file = path.join(prepared.dataRoot, 'manifest.json');
     const manifest = currentManifest(prepared.dataRoot);
     for (const { key } of prepared.preview.listChanges) setListAt(manifest, key, nextList(Array.isArray(listAt(manifest, key)) ? listAt(manifest, key) : [], prepared.lists[key]));
+    for (const { id, to } of prepared.preview.pinChanges) for (const t of manifest.tools ?? []) if (t.id === id) t.version = to;
     writeAtomic(file, JSON.stringify(manifest, null, 2) + '\n');
     written.push('manifest.json');
   }
