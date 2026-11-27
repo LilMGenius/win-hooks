@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.68.0",
+      "tag": "v0.68.0",
+      "at": "2026-11-27T19:10:37+09:00",
+      "through": "2a0a37a8d282fbca5e979ca4a17b0627b0ce18ed",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "launchers",
+          "subject": "a Desktop table of CPA account limits and tickets",
+          "breaking": false,
+          "sha": "2a0a37a8d282fbca5e979ca4a17b0627b0ce18ed"
+        },
+        {
+          "type": "feat",
+          "scope": "launchers",
+          "subject": "a POSIX table of CPA account limits and tickets",
+          "breaking": false,
+          "sha": "b9714e52b2e139e0d9de8c8df4736bff7acf6c8f"
+        }
+      ]
+    },
+    {
       "version": "0.67.0",
       "tag": "v0.67.0",
       "at": "2026-11-27T19:01:53+09:00",
