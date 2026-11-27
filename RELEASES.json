@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.67.0",
+      "tag": "v0.67.0",
+      "at": "2026-11-27T19:01:53+09:00",
+      "through": "eb5907ac96ab979130bbd0bd5eba0466164afea6",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "launchers",
+          "subject": "a Desktop restart clears CPA's in-memory cooldowns",
+          "breaking": false,
+          "sha": "eb5907ac96ab979130bbd0bd5eba0466164afea6"
+        }
+      ]
+    },
+    {
       "version": "0.66.3",
       "tag": "v0.66.3",
       "at": "2026-11-27T14:17:19+09:00",
