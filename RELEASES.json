@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.66.3",
+      "tag": "v0.66.3",
+      "at": "2026-11-27T14:17:19+09:00",
+      "through": "44ca843caa2380a178db5ff9a3afe200b1f2fdc5",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "maintenance",
+          "subject": "skipped native binaries during hourly shim repair",
+          "breaking": false,
+          "sha": "44ca843caa2380a178db5ff9a3afe200b1f2fdc5"
+        }
+      ]
+    },
+    {
       "version": "0.66.2",
       "tag": "v0.66.2",
       "at": "2026-11-25T14:25:05+09:00",
