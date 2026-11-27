@@ -33,6 +33,10 @@
     {
       "windows": "launchers/cli-proxy-api-start.cmd",
       "posix": "launchers/cli-proxy-api-start.command"
+    },
+    {
+      "windows": "launchers/cli-proxy-api-restart.cmd",
+      "posix": "launchers/cli-proxy-api-restart.command"
     }
   ],
   "snapshotDefaults": {

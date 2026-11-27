@@ -21,3 +21,21 @@ test('the CPA service launcher source is a file the product package ships, not a
   assert.match(text, /ExpandEnvironmentStrings\("%CLI_PROXY_API_HOME%"\)/);
   assert.match(text, /cli-proxy-api\.exe[\s\S]*config\.yaml[\s\S]*, 0, True\)/);
 });
+
+// The restart launcher runs the PowerShell after its #PS marker from its own bytes, so a Desktop
+// hardlink works without a second file. It may stop only the release CLI_PROXY_API_HOME names and
+// must start CPA again through the agenv task, never the binary directly.
+test('the CPA restart launcher stops only its own release and starts it through the agenv task', () => {
+  const pairs = read('manifest.json').desktopLaunchers;
+  const pair = pairs.find((p) => p.windows.endsWith('cli-proxy-api-restart.cmd'));
+  assert.ok(pair, 'manifest.json desktopLaunchers lacks the restart launcher');
+  for (const p of pairs.flatMap((x) => [x.windows, x.posix])) assert.ok(existsSync(path.join(app, p)), 'desktop launcher missing: ' + p);
+  const text = readFileSync(path.join(app, pair.windows), 'utf8');
+  const ps = text.slice(text.lastIndexOf('#PS') + 3);
+  assert.match(text, /LastIndexOf\('#' \+ 'PS'\)/, 'the cmd half must locate the #PS marker without containing it literally');
+  assert.equal(text.split('#PS').length, 2, 'exactly one #PS marker');
+  assert.ok(ps.includes(String.raw`'\agenv-cli-proxy-api'`), 'the restart targets the agenv task');
+  assert.match(ps, /schtasks \/End[\s\S]*Stop-Process[\s\S]*schtasks \/Run/);
+  assert.match(ps, /ExecutablePath -ieq \$exe \}[\s\S]*Stop-Process/, 'Stop-Process must be filtered to the release executable');
+  assert.doesNotMatch(ps, /Start-Process|& \$exe/, 'the proxy starts only through the scheduled task');
+});
