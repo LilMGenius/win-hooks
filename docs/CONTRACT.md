@@ -71,6 +71,10 @@ Treat every unmeasured row as unverified until a run on that platform says other
 
 ## Failure gates
 
+### Working directories on Windows
+
+Use a persistent per-user directory outside the OS temporary tree for an installed worktree that must survive cleanup or serve a later operation. Before trusting an existing installation, resolve and run the required tool in that tree; a surviving directory or launcher alone cannot establish that its package files remain. When retiring a worktree, check the repository registration and the exact directory separately. If Git released the registration but files remain, record their path and inspect them for untracked work or open handles before disposal. Leave system cleanup settings to the machine owner.
+
 ### Maintenance and source links
 
 The repository kit (the CLAUDE link, ignore and line-ending rules, the commit hook, range checker and CI workflow) is the `repokit` skill in LilMGenius/LilMSkills; this repository carries its installed copies in `hooks/` and `.github/workflows/commits.yml`.
