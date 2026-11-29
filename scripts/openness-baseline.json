@@ -1,0 +1,111 @@
+{
+ ".gitignore": {
+  "evidence-path": 1
+ },
+ "adapters/agent-desktop/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/aside/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/claude-code/support.json": {
+  "evidence-path": 4
+ },
+ "adapters/cli-proxy-api/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/codex/support.json": {
+  "evidence-path": 4
+ },
+ "adapters/cursor/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/gajae-code/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/gemini/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/gh/support.json": {
+  "evidence-path": 3
+ },
+ "adapters/ghostty/support.json": {
+  "evidence-path": 3
+ },
+ "adapters/git/support.json": {
+  "evidence-path": 6
+ },
+ "adapters/grok-build/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/hermes/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/kiro/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/lazycodex/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/node/support.json": {
+  "evidence-path": 7
+ },
+ "adapters/openclaw/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/opencode/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/opencodex/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/pc-shell/support.json": {
+  "evidence-path": 4
+ },
+ "adapters/profile-files.json": {
+  "evidence-path": 1
+ },
+ "adapters/pwsh/support.json": {
+  "evidence-path": 4
+ },
+ "adapters/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/tmux/support.json": {
+  "evidence-path": 4
+ },
+ "adapters/vscode/support.json": {
+  "evidence-path": 8
+ },
+ "adapters/win-hooks/support.json": {
+  "evidence-path": 4
+ },
+ "adapters/windows-terminal/support.json": {
+  "evidence-path": 1
+ },
+ "adapters/wsl/support.json": {
+  "evidence-path": 1
+ },
+ "docs/INTERIM-PARITY.md": {
+  "evidence-path": 2
+ },
+ "manifest.json": {
+  "evidence-path": 1
+ },
+ "scripts/verify.ps1": {
+  "evidence-path": 1
+ },
+ "src/machines/subnet.mjs": {
+  "private-address": 3
+ },
+ "test/machines-detach.test.mjs": {
+  "private-address": 2
+ },
+ "test/machines-serve.test.mjs": {
+  "private-address": 5
+ },
+ "test/openness-check.test.mjs": {
+  "private-address": 7,
+  "evidence-path": 2
+ }
+}

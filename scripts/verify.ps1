@@ -70,6 +70,12 @@ git -C $app -c core.quotepath=false ls-files -z --cached --others --exclude-stan
     }
 Test-Check ($leaks.Count -eq 0) ('no absolute home path in any of ' + $scanned + ' files')
 if ($leaks.Count -gt 0) { $leaks | Select-Object -Unique | ForEach-Object { Write-Info $_ } }
+# The product is for strangers' machines: no private-network address or local evidence path beyond the baseline, and no value from the owner's own needle file (AGENV_DEID_NEEDLES, set on the owner's machine only).
+Write-Step 'Openness (no one person or household in a tracked file)'
+$opennessOut = & node (Join-Path $PSScriptRoot 'openness-check.mjs')
+$opennessExit = $LASTEXITCODE
+Test-Check ($opennessExit -eq 0) 'openness check (shapes against the baseline, then needles when given)'
+if ($opennessExit -ne 0) { $opennessOut | ForEach-Object { Write-Info $_ } }
 if ($CheckTokenization) {
     Write-Step 'Result (tokenization only)'
     if ($failures.Count -eq 0) { Write-Host ('PASS - ' + $checks + ' checks') -ForegroundColor Green; exit 0 }
