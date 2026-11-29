@@ -16,6 +16,7 @@ import { save } from '../src/commands/save.mjs';
 import { ui } from '../src/ui/command.mjs';
 import { desktop } from '../src/commands/desktop.mjs';
 import { runCommand } from '../src/commands/run.mjs';
+import { machineCommand } from '../src/commands/machine.mjs';
 import { EXIT } from '../src/schema.mjs';
 
 const HELP = [
@@ -35,6 +36,7 @@ const HELP = [
   "  ui       Open a local window for status, install, save and load (127.0.0.1 only)",
   "  desktop  Open the same window as agenv's own PC app instead of the browser; closing it stops it",
   "  run      Run a command at your commit on another machine, in a free lane there, and keep a receipt",
+  "  machine  Attach another computer so it can take work: bootstrap writes its setup script, serve hands it over on this network",
   "",
   "Options",
   "  --data-root <dir>     The profile checkout (default: AGENV_DATA_ROOT)",
@@ -54,6 +56,8 @@ const HELP = [
   "  --no-open             ui: print the address instead of opening the default browser",
   "  --host, --runner-root, --lanes, --repo, --commit, --holder, --install, --no-install, --timeout, --wait, --system-temp, --show",
   "                        run: the machine and folder to run on (--host local uses a folder here), then `-- <command>`",
+  "  --key-file, --also-allow, --rule-name, --minutes, --once, --bind, --subnet, --port",
+  "                        machine: the public key to accept, and how long and where to serve the setup script",
   "  --create              save: make the snapshot repository snapshotDefaults names when it is missing",
   "  --include-secrets     save and load: include secrets/ entries (off by default)",
   "  --json                Print one JSON object instead of text",
@@ -64,10 +68,11 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop, run: runCommand };
+const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop, run: runCommand, machine: machineCommand };
 // Commands whose words after the command name are their own arguments (agenv run <worktree> -- <command>).
-const TAKES_ARGUMENTS = new Set(['run']);
+const TAKES_ARGUMENTS = new Set(['run', 'machine']);
 const RUN_OPTIONS = { host: { type: 'string' }, 'runner-root': { type: 'string' }, lanes: { type: 'string' }, repo: { type: 'string' }, commit: { type: 'string' }, holder: { type: 'string' }, install: { type: 'string', multiple: true }, 'no-install': { type: 'boolean' }, timeout: { type: 'string' }, wait: { type: 'string' }, 'system-temp': { type: 'boolean' }, show: { type: 'boolean' } };
+const MACHINE_OPTIONS = { 'key-file': { type: 'string' }, 'also-allow': { type: 'string', multiple: true }, 'rule-name': { type: 'string' }, minutes: { type: 'string' }, once: { type: 'boolean' }, bind: { type: 'string' }, subnet: { type: 'string' }, port: { type: 'string' } };
 const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, profile: { type: 'string' }, policy: { type: 'string' }, keep: { type: 'string' }, stop: { type: 'boolean' }, create: { type: 'boolean' }, adapter: { type: 'string' }, os: { type: 'string' }, operation: { type: 'string' }, kind: { type: 'string' }, receipt: { type: 'string', multiple: true }, summary: { type: 'string' }, revision: { type: 'string' }, send: { type: 'string' }, withdraw: { type: 'string' }, head: { type: 'string' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
 // Commands that wait for Ctrl+C themselves to stop a server (ui, desktop) keep their own handling.
@@ -90,7 +95,7 @@ function cancelOnInterrupt(controller) {
 
 export async function main(argv, env = process.env, { interrupts = false } = {}) {
   let parsed;
-  try { parsed = parseArgs({ args: argv, options: { ...OPTIONS, ...RUN_OPTIONS }, allowPositionals: true, strict: true }); }
+  try { parsed = parseArgs({ args: argv, options: { ...OPTIONS, ...RUN_OPTIONS, ...MACHINE_OPTIONS }, allowPositionals: true, strict: true }); }
   catch (e) { return { exitCode: EXIT.invalidInput, text: e.message + '\n\n' + HELP }; }
   const { values, positionals } = parsed;
   if (values.help || positionals.length === 0) return { exitCode: values.help ? EXIT.ok : EXIT.invalidInput, text: HELP };

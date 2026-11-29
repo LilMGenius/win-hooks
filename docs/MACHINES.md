@@ -20,8 +20,8 @@ Each job is weighed from the lightest rung up, and the verdict names what the ru
 | Command | What it does | State |
 | --- | --- | --- |
 | `agenv run` | Sends the commit, runs a command in a free lane, keeps a receipt | shipped |
-| `agenv machine serve` | Serves the one-line bootstrap on the local subnet for a bounded time | planned |
-| `agenv machine bootstrap` | Writes the script the new machine runs: SSH server, a firewall rule limited to the subnet, one public key | planned |
+| `agenv machine serve` | Serves the one-line bootstrap on the local subnet for a bounded time, to that subnet only | shipped |
+| `agenv machine bootstrap` | Writes the script the new machine runs: SSH server, a firewall rule limited to the subnet, one public key | shipped |
 | `agenv machine specs` and `register` | Reads the new machine's specification and writes its row in the private register | planned |
 | `agenv machine lanes` | Measures how many jobs it carries at once | planned |
 | `agenv machine detach` | Removes the temporary server and rule and checks that they are gone | planned |
