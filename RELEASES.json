@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.74.0",
+      "tag": "v0.74.0",
+      "at": "2026-11-30T02:49:20+09:00",
+      "through": "e1fd224b90395fdc87ad2a8a1ed66b5d74df40e1",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "ignored",
+          "subject": "keep ignored files in a private profile",
+          "breaking": false,
+          "sha": "e1fd224b90395fdc87ad2a8a1ed66b5d74df40e1"
+        }
+      ]
+    },
+    {
       "version": "0.73.0",
       "tag": "v0.73.0",
       "at": "2026-11-30T02:26:31+09:00",
