@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.70.0",
+      "tag": "v0.70.0",
+      "at": "2026-11-30T01:25:03+09:00",
+      "through": "241bb2ad3da6bbd35e1c4602fe85f24e4899453b",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "read the test totals in a receipt from either report format",
+          "breaking": false,
+          "sha": "241bb2ad3da6bbd35e1c4602fe85f24e4899453b"
+        },
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "bootstrap and serve a new machine's setup script",
+          "breaking": false,
+          "sha": "8ce9f1f97284bcac1f7c9f523f697674f6a7810a"
+        },
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "a bootstrap server limited to its subnet and its time",
+          "breaking": false,
+          "sha": "62d2443bc74638ff83a43166d244df421d77a528"
+        }
+      ]
+    },
+    {
       "version": "0.69.0",
       "tag": "v0.69.0",
       "at": "2026-11-30T01:02:32+09:00",
