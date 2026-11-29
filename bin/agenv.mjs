@@ -17,6 +17,7 @@ import { ui } from '../src/ui/command.mjs';
 import { desktop } from '../src/commands/desktop.mjs';
 import { runCommand } from '../src/commands/run.mjs';
 import { machineCommand } from '../src/commands/machine.mjs';
+import { ignoredCommand } from '../src/commands/ignored.mjs';
 import { EXIT } from '../src/schema.mjs';
 
 const HELP = [
@@ -36,6 +37,7 @@ const HELP = [
   "  ui       Open a local window for status, install, save and load (127.0.0.1 only)",
   "  desktop  Open the same window as agenv's own PC app instead of the browser; closing it stops it",
   "  run      Run a command at your commit on another machine, in a free lane there, and keep a receipt",
+  "  ignored  Keep ignored ledgers, evidence and notes in your private profile, and put them back on another machine",
   "  machine  Attach another computer so it can take work: bootstrap writes its setup script, serve hands it over on this network",
   "",
   "Options",
@@ -58,6 +60,8 @@ const HELP = [
   "                        run: the machine and folder to run on (--host local uses a folder here), then `-- <command>`",
   "  --key-file, --also-allow, --rule-name, --minutes, --once, --bind, --subnet, --port",
   "                        machine: the public key to accept, and how long and where to serve the setup script",
+  "  --root, --class, --classes, --restore",
+  "                        ignored: the folders that hold your repositories, your own classes file, and putting copies back",
   "  --host, --id, --place, --role, --reach, --state, --register",
   "                        machine specs and register: the computer to read and the row to keep for it in your register of machines",
   "  --create              save: make the snapshot repository snapshotDefaults names when it is missing",
@@ -70,11 +74,11 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop, run: runCommand, machine: machineCommand };
+const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop, run: runCommand, machine: machineCommand, ignored: ignoredCommand };
 // Commands whose words after the command name are their own arguments (agenv run <worktree> -- <command>).
 const TAKES_ARGUMENTS = new Set(['run', 'machine']);
 const RUN_OPTIONS = { host: { type: 'string' }, 'runner-root': { type: 'string' }, lanes: { type: 'string' }, repo: { type: 'string' }, commit: { type: 'string' }, holder: { type: 'string' }, install: { type: 'string', multiple: true }, 'no-install': { type: 'boolean' }, timeout: { type: 'string' }, wait: { type: 'string' }, 'system-temp': { type: 'boolean' }, show: { type: 'boolean' } };
-const MACHINE_OPTIONS = { 'key-file': { type: 'string' }, 'also-allow': { type: 'string', multiple: true }, 'rule-name': { type: 'string' }, minutes: { type: 'string' }, once: { type: 'boolean' }, bind: { type: 'string' }, subnet: { type: 'string' }, port: { type: 'string' }, id: { type: 'string' }, place: { type: 'string' }, reach: { type: 'string' }, state: { type: 'string' }, register: { type: 'string' }, 'open-firewall': { type: 'boolean' }, counts: { type: 'string' }, out: { type: 'string' } };
+const MACHINE_OPTIONS = { 'key-file': { type: 'string' }, 'also-allow': { type: 'string', multiple: true }, 'rule-name': { type: 'string' }, minutes: { type: 'string' }, once: { type: 'boolean' }, bind: { type: 'string' }, subnet: { type: 'string' }, port: { type: 'string' }, id: { type: 'string' }, place: { type: 'string' }, reach: { type: 'string' }, state: { type: 'string' }, register: { type: 'string' }, 'open-firewall': { type: 'boolean' }, root: { type: 'string', multiple: true }, classes: { type: 'string' }, class: { type: 'string' }, restore: { type: 'boolean' }, counts: { type: 'string' }, out: { type: 'string' } };
 const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, profile: { type: 'string' }, policy: { type: 'string' }, keep: { type: 'string' }, stop: { type: 'boolean' }, create: { type: 'boolean' }, adapter: { type: 'string' }, os: { type: 'string' }, operation: { type: 'string' }, kind: { type: 'string' }, receipt: { type: 'string', multiple: true }, summary: { type: 'string' }, revision: { type: 'string' }, send: { type: 'string' }, withdraw: { type: 'string' }, head: { type: 'string' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
 // Commands that wait for Ctrl+C themselves to stop a server (ui, desktop) keep their own handling.
