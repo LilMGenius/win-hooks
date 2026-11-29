@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.75.0",
+      "tag": "v0.75.0",
+      "at": "2026-11-30T02:58:40+09:00",
+      "through": "8cbeeefb7e4a64446d9c0856479a478f0ec7ac6b",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "doctor",
+          "subject": "report an agenv folder on PATH that holds no agenv program",
+          "breaking": false,
+          "sha": "8cbeeefb7e4a64446d9c0856479a478f0ec7ac6b"
+        }
+      ]
+    },
+    {
       "version": "0.74.0",
       "tag": "v0.74.0",
       "at": "2026-11-30T02:49:20+09:00",
