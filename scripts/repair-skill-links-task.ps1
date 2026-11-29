@@ -3,7 +3,7 @@
 .SYNOPSIS
   Registers the hidden task that keeps checkout skills junctioned into every agent home.
 .DESCRIPTION
-  A skill written in a checkout (paperthin-dev, ~/Desktop/LilMSkills) is only loadable once a junction
+  A skill written in a checkout (any skills checkout) is only loadable once a junction
   under ~/.agents/skills and ~/.claude/skills names it, and a link made by hand for each new skill is
   forgotten: backprop shipped in paperthin-dev without one, and a retired skill's link dangled. The
   task runs scripts/link-skills.mjs over the profile's skillLinks.sources with --link-mode junction

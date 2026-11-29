@@ -1,4 +1,4 @@
-// Where a bootstrap server may listen and who may fetch from it: IPv4 only, since the home networks this serves are IPv4 and
+// Where a bootstrap server may listen and who may fetch from it: IPv4 only, since the local networks this serves are IPv4 and
 // the firewall keyword that limits the new machine's side (LocalSubnet) is the same idea. Nothing here reads the network
 // except lanCandidates, which takes the interface table as an argument so a test hands it an invented one.
 import os from 'node:os';

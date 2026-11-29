@@ -60,4 +60,20 @@ One module owns each operation, so a second place that needs it asks the owner.
 | 75 | no lane came free in time |
 | 124 | the time limit stopped the command |
 
-The receipt is a JSON file beside a log of the full output. Its keys are those of the receipts of the hand-made wrapper this command replaces, plus `repo`, `command` and `install`. The runner half supports Windows machines; another system stops with exit 70 and says so.
+### The receipt
+
+One JSON file per run, in the receipts folder under the state root (`agenv --state-root` or the product default), beside a `.log` with the full output. Keys: `tool`, `started_at`, `ended_at`, `seconds`, `worktree`, `head`, `commit`, `snapshot` (null, or `{ over, paths }` when uncommitted changes were sent), `kind`, `files`, `holder`, `concurrency`, `repo`, `command`, `install`, `runner` (`host`, `machine`, `lane`, `versions`), `phases` (`snapshot_s`, `push_s`, `wait_s`, `prepare_s`, `run_s`), the test totals `tests`, `pass`, `fail`, `cancelled`, `skipped`, `todo`, `duration_ms` (read from the spec or TAP lines the test runner prints, null when the command prints neither), `exit_code`, `error` and `log`. A test fixes the key paths and value types, so a tool that reads these receipts keeps working; a key is added, never renamed.
+
+### The register of machines
+
+`agenv machine register` keeps one row per machine in a JSON file the person owns (by default `secrets/machines.json` in their profile folder, or the file `--register` names). The file is an object with a `machines` list; each row has `id` (the key, a short name the person chooses) and, as read from the machine, `model`, `os`, `memoryGB`, `cpu`, `memory`, `gpu`, `storage`, `display`, `network`, `host` and `source`; the person may add `place`, `role`, `reach`, `state` and any other key, and a later reading changes only the keys it reads. No serial number, user name or address is read. The file is never part of this repository.
+
+### Setting up the other machine, step by step
+
+1. On the other Windows computer nothing needs installing first. On this one, make a key pair for it (`ssh-keygen -t ed25519 -f <file>`) and give the public half to `agenv machine serve --key-file <file>.pub`.
+2. It prints one line. On the other computer, open PowerShell as Administrator, on the same network, and paste it. That turns on the OpenSSH server, opens its port to the local network only, accepts that one key and turns password sign-in off.
+3. Name the machine in your ssh configuration (`Host <name>`, `HostName <its address>`, `User <its user>`, `IdentityFile <the private half>`), then `agenv machine specs --host <name>` reads it and `agenv machine register --host <name> --id <short name>` keeps its row.
+4. Choose a runner folder on it and send work: `agenv run --host <name> --runner-root <folder> <worktree> -- <command>`.
+5. `agenv machine detach` removes the temporary server and, with `--open-firewall`, its firewall rule.
+
+The setup script and the runner half are for Windows machines today; another system stops with exit 70 and says so.

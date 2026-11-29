@@ -1,5 +1,5 @@
 {
- "about": "The key paths and value types of a receipt the hand-made runner wrapper wrote on 2026-11-29 for a passing run of a dirty worktree, with no values. agenv run keeps every one of them except the two named in wrapperOnly, and adds the ones named in added.",
+ "about": "The key paths and value types of a receipt the earlier runner script wrote for a passing run of a dirty worktree, with no values. agenv run keeps every one of them except the two named in wrapperOnly, and adds the ones named in added.",
  "wrapperOnly": [
   "runner.versions.pnpm",
   "runner.versions.playwright"

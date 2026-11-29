@@ -93,7 +93,7 @@ export async function runOnMachine({ worktree, commit, holder, command, install,
     const ended = new Date();
     const exit = result?.exit ?? (sshExit === 0 ? 1 : sshExit ?? 1);
     const s = result?.summary ?? {};
-    // The keys are those of the receipts the hand-made runner wrapper this command replaces writes, plus repo, command and install: a reader of those receipts reads these.
+    // The keys are those of the receipts the runner script this command replaces wrote, plus repo, command and install: a reader of those receipts reads these.
     const receipt = {
       tool: 'agenv run', started_at: started.toISOString(), ended_at: ended.toISOString(), seconds: (Date.now() - t0) / 1000,
       worktree: sendable.root, head: sendable.head, commit: sendable.commit, snapshot: sendable.paths.length ? { over: sendable.head, paths: sendable.paths } : null,

@@ -6,7 +6,7 @@
 // approval and runs the plan through the executor with owned writes, so each change has a
 // rollback copy, a file that moved after planning is a conflict, and a second load of the same
 // profile has nothing to do. Credentials are never written unless explicitly included, and the
-// machine's own identity and local state are never touched (arcadia DaedalGames#5).
+// machine's own identity and local state are never touched (found by a downstream project).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { sha256 } from './canonical.mjs';

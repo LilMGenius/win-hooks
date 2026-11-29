@@ -5,7 +5,7 @@
 # Measured 2026-10-18: three repositories enforced different subsets; 35/200 knowledge-base
 # subjects and 113/200 on feat/gtg exceeded 72 characters. One floor copy prevents drift.
 # Measured 2026-10-27: a squash merge crediting a teammate's carried pull request turned
-# daedal-intro main red, because this hook rejected every trailer the form allows.
+# a downstream repository main went red, because this hook rejected every trailer the form allows.
 msg=$1
 # git commit -v appends the diff under a scissors line; nothing below it is the message.
 text=$(sed '/^# -* >8 -*$/,$d' "$msg" | grep -v '^#')

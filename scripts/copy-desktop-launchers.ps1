@@ -21,7 +21,7 @@ if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $desktop | Out-Nul
 
 # On Windows each launcher is a hardlink to its checkout file, so the Desktop entry is a
 # real .cmd that changes with the checkout. The identity test mirrors
-# ~/Desktop/paperthin-dev/skills/breadth/ssotize-local/scripts/identity.mjs: equal bytes
+# <skills checkout>/skills/breadth/ssotize-local/scripts/identity.mjs: equal bytes
 # are not identity, only the same volume serial and file ID are.
 function Get-FileIdentity([string]$Path) {
     $item = Get-Item -LiteralPath $Path -Force

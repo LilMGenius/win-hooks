@@ -1,6 +1,6 @@
 // The one-script bootstrap server: hands a script to a machine on the same network for a bounded time and then is gone.
 // It answers only addresses inside the subnets it was given, only at a random path, and writes one JSON line per request
-// without the path's token. It is the hand-made serve script of the first machine attach, made repeatable.
+// without the path's token. It replaces the throwaway static server a person would otherwise write to pass a setup script to a new computer.
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { clientAddress, inSubnet } from './subnet.mjs';

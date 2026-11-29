@@ -111,7 +111,7 @@ async function go(b, title) {
   return ready(b, title)
 }
 
-// Arcadia DaedalGames/arcadia PR #4: no action twice on a view, and sort controls named apart.
+// Found by a downstream project: no action twice on a view, and sort controls named apart.
 async function viewActions(b) {
   return b.evaluate("(() => { const names = [...document.querySelectorAll('main button, main a[href]')].map((e) => (e.getAttribute('aria-label') || e.textContent).trim()); const sorts = [...document.querySelectorAll('[aria-sort], main button')].filter((e) => e.hasAttribute('aria-sort') || /sort/i.test(e.textContent)).map((e) => (e.getAttribute('aria-label') || e.textContent).trim()); const dup = (a) => a.filter((n, i) => a.indexOf(n) !== i); return { names, duplicates: dup(names), sortControls: sorts, sortDuplicates: dup(sorts) } })()")
 }

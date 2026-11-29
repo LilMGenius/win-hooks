@@ -73,12 +73,12 @@ test('an uncommitted file shaped like a secret stops the run before anything is 
   assert.equal(existsSync(path.join(w.runner, 'project.git')), false, 'a refused run creates nothing on the runner');
 });
 
-test('a passing command exits 0 and its receipt carries the keys the hand-made runner wrapper writes', windowsOnly, async (t) => {
+test('a passing command exits 0 and its receipt carries the keys of the receipt shape this command inherited', windowsOnly, async (t) => {
   const w = await world(t);
   const done = await w.go(['node', '--test', 'passes.test.mjs']);
   assert.equal(done.exit, 0);
   const receipt = JSON.parse(readFileSync(done.receiptFile, 'utf8'));
-  // Keys of the receipts the hand-made runner wrapper wrote on 2026-11-29, read from its source; a reader of those reads these.
+  // The keys of the receipt shape this command inherited from the runner script it replaced; a reader of those receipts reads these (documented in docs/MACHINES.md).
   const wrapperKeys = ['tool', 'started_at', 'ended_at', 'seconds', 'worktree', 'head', 'commit', 'snapshot', 'kind', 'files', 'holder', 'concurrency', 'runner', 'phases', 'tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo', 'duration_ms', 'exit_code', 'error', 'log'];
   assert.deepEqual(wrapperKeys.filter((k) => !(k in receipt)), []);
   assert.deepEqual(['host', 'machine', 'lane', 'versions'].filter((k) => !(k in receipt.runner)), []);
@@ -88,7 +88,7 @@ test('a passing command exits 0 and its receipt carries the keys the hand-made r
   assert.ok(existsSync(receipt.log), 'the full output is kept beside the receipt');
 });
 
-test('a receipt keeps every key path and value type of the hand-made wrapper receipt, except the two named, and adds only the three named', windowsOnly, async (t) => {
+test('a receipt keeps every key path and value type of the inherited receipt shape, except the two named, and adds only the three named', windowsOnly, async (t) => {
   const w = await world(t);
   // A dirty worktree, so the receipt carries a snapshot object as the wrapper's did.
   writeFileSync(path.join(w.repo, 'notes.txt'), 'changed\n');
