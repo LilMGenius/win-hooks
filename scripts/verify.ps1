@@ -365,6 +365,10 @@ if ($Mode -eq 'Live') {
     & node (Join-Path $PSScriptRoot 'skill-twins.mjs') | ForEach-Object { Write-Info $_ }
     Test-Check ($LASTEXITCODE -eq 0) 'no global skill folder or trusted project link shares a name with a skill an installed plugin ships; repair: delete the global copy, or for a checkout developed here uninstall the plugin and list the checkout in skillLinks.sources'
 
+    Write-Step 'Live skill links (none points at a folder that is gone)'
+    & node (Join-Path $PSScriptRoot 'broken-skill-links.mjs') | ForEach-Object { Write-Info $_ }
+    Test-Check ($LASTEXITCODE -eq 0) 'every link in the skill folders of ~/.agents, ~/.claude and ~/.codex points at a folder that exists; repair: relink it to its checkout or delete the link'
+
     if ($IsWindows) {
         Write-Step 'Live Windows Update restart guard (no unattended restart while signed in)'
         . (Join-Path $PSScriptRoot 'restart-guard.ps1')
