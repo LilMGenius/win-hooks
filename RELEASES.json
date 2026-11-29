@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.73.0",
+      "tag": "v0.73.0",
+      "at": "2026-11-30T02:26:31+09:00",
+      "through": "29a43d03213b9fb9d4598055e77f5947eec6c7ca",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "openness",
+          "subject": "keep one person or household out of tracked files",
+          "breaking": false,
+          "sha": "9eb47c0b96f72e428cec4be2309840953ae6c1ef"
+        }
+      ]
+    },
+    {
       "version": "0.72.0",
       "tag": "v0.72.0",
       "at": "2026-11-30T01:59:10+09:00",
