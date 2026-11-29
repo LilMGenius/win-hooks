@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.71.0",
+      "tag": "v0.71.0",
+      "at": "2026-11-30T01:54:41+09:00",
+      "through": "39bfd8478270c0d343afb054b78f9c02c1f4fb4d",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "measure how many jobs a machine carries at once",
+          "breaking": false,
+          "sha": "a966bc820678d41eb4d3463cf548d65d2c8b0d68"
+        },
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "detach the setup server and its firewall rule",
+          "breaking": false,
+          "sha": "7e875d295be9647a6292e903a28a06f88e098488"
+        },
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "read a machine's specification and keep its register row",
+          "breaking": false,
+          "sha": "59a66b8cc3b0a783679c95587f3bfe2635604e69"
+        }
+      ]
+    },
+    {
       "version": "0.70.0",
       "tag": "v0.70.0",
       "at": "2026-11-30T01:25:03+09:00",
