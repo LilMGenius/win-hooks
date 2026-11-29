@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.69.0",
+      "tag": "v0.69.0",
+      "at": "2026-11-30T01:02:32+09:00",
+      "through": "972c2fcb5247e641132daea03d7b26abb174b3d4",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "run",
+          "subject": "run a command at your commit on another machine",
+          "breaking": false,
+          "sha": "54f43842bd4957c1d135398dc38c189c74d6598a"
+        }
+      ]
+    },
+    {
       "version": "0.68.0",
       "tag": "v0.68.0",
       "at": "2026-11-27T19:10:37+09:00",
