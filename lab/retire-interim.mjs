@@ -1,4 +1,4 @@
-// Plan task 46: retire the interim personal repository (Q, LilMGenius/vibeghost) by archiving it,
+// Plan task 46: retire the interim personal repository (Q) by archiving it,
 // and only on a green verdict the founder's own migration session recorded. Archiving is one-way,
 // so every gate refuses before anything reaches GitHub, in this order:
 //   1. no verdict file (or one that cannot be read)       exit 3  refused: no founder verdict
@@ -12,7 +12,7 @@
 // here deletes a repository, changes its visibility or rewrites its history.
 //
 //   node lab/retire-interim.mjs --verdict <migration-verdict.json> --recorded-id <Q id>
-//     [--repo LilMGenius/vibeghost] [--archive <Q id>] [--outcome <outcome.json>] [--gh-shim <file.mjs>]
+//     --repo <owner/name of Q> [--archive <Q id>] [--outcome <outcome.json>] [--gh-shim <file.mjs>]
 //   --q-receipt <task-43 happy.json> in place of --recorded-id reads the Q id task 43 recorded
 //   (qRepo.id, or the repo-split case's q-repo-recorded check), never that receipt's repo.id,
 //   which names the product repository.
@@ -26,7 +26,6 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
-export const REPO = "LilMGenius/vibeghost"
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex")
 
 function ghRunner(shim) {
@@ -41,7 +40,8 @@ function ghRunner(shim) {
 const refused = (exit, reason, branch, detail) => ({ exit, reason, branch, detail, archiveCalled: false })
 
 // Decides and, on the fully gated green branch only, archives. gh(args) returns { exit, stdout }.
-export function retire({ verdictPath, recordedId, repo = REPO, confirm, gh }) {
+export function retire({ verdictPath, recordedId, repo, confirm, gh }) {
+  if (!repo) return refused(3, "no-repo", "refused: no repository named", { need: "--repo <owner/name of Q>" })
   if (!verdictPath || !existsSync(verdictPath)) return refused(3, "no-verdict", "refused: no founder verdict", { verdictPath })
   let v
   try { v = JSON.parse(readFileSync(verdictPath, "utf8")) } catch (e) { return refused(3, "no-verdict", "refused: no founder verdict", { verdictPath, unreadable: e.message }) }
@@ -74,7 +74,7 @@ export function recordedQId(file) {
 export function main(argv) {
   const { values } = parseArgs({ args: argv, options: { verdict: { type: "string" }, "recorded-id": { type: "string" }, "q-receipt": { type: "string" }, repo: { type: "string" }, archive: { type: "string" }, outcome: { type: "string" }, "gh-shim": { type: "string" } } })
   const recordedId = values["recorded-id"] ?? (values["q-receipt"] && existsSync(values["q-receipt"]) ? recordedQId(values["q-receipt"]) : undefined)
-  const result = retire({ verdictPath: values.verdict && path.resolve(values.verdict), recordedId, repo: values.repo ?? REPO, confirm: values.archive, gh: ghRunner(values["gh-shim"] && path.resolve(values["gh-shim"])) })
+  const result = retire({ verdictPath: values.verdict && path.resolve(values.verdict), recordedId, repo: values.repo, confirm: values.archive, gh: ghRunner(values["gh-shim"] && path.resolve(values["gh-shim"])) })
   const outcome = { task: 46, decidedAt: new Date().toISOString(), ...result }
   if (values.outcome) { mkdirSync(path.dirname(path.resolve(values.outcome)), { recursive: true }); writeFileSync(values.outcome, JSON.stringify(outcome, null, 2) + "\n") }
   process.stdout.write(JSON.stringify(outcome) + "\n")

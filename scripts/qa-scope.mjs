@@ -1,7 +1,7 @@
 // The plan's F4 scope-fidelity checks, read from GitHub and the checkouts and written as one report:
-//   node scripts/qa-scope.mjs --evidence-dir E --out E/final/scope.md --x <X checkout> [--x <another>]
-// P is this checkout and LilMGenius/show-me-the-env; Q is LilMGenius/vibeghost; S is resolved from
-// manifest.json > snapshotDefaults; X (LilMGenius/paperthin) is named only to prove it was untouched.
+//   node scripts/qa-scope.mjs --evidence-dir E --out E/final/scope.md --owner <account> --interim <repository name> --x <X checkout> [--x <another>]
+// P is this checkout, <account>/show-me-the-env; Q is the interim repository <account>/<repository name>; S is resolved from
+// manifest.json > snapshotDefaults; each X is another checkout, named only to prove it was untouched.
 // The account baseline is E/task-43/baseline.json; without it the repositories created after task 43
 // started are compared instead, and the report says so. A baseline reconstructed from createdAt
 // cannot see a repository deleted since plan start; the report names that limit. P's history must
@@ -15,14 +15,14 @@ import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
-const OWNER = "LilMGenius"
-const P = OWNER + "/show-me-the-env"
-const Q = OWNER + "/vibeghost"
 const sh = (cmd, args, cwd) => { try { return { ok: true, out: execFileSync(cmd, args, { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 64 << 20 }).trim() } } catch (e) { return { ok: false, out: String(e.stdout ?? "").trim(), err: String(e.stderr ?? e.message).trim().split("\n")[0] } } }
 const gh = (...a) => { const r = sh("gh", a); let json = null; try { json = JSON.parse(r.out) } catch {} return { ...r, json } }
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, "utf8")) } catch { return null } }
 
-export function scope({ evidenceDir, out, x = [] }) {
+export function scope({ evidenceDir, out, owner, interim, x = [] }) {
+  const OWNER = owner
+  const P = OWNER + "/show-me-the-env"
+  const Q = OWNER + "/" + interim
   const E = path.resolve(evidenceDir)
   const checks = []
   const check = (id, ok, detail) => checks.push({ id, ok: ok === true, detail })
@@ -84,9 +84,9 @@ export function scope({ evidenceDir, out, x = [] }) {
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { "evidence-dir": { type: "string" }, out: { type: "string" }, x: { type: "string", multiple: true } } })
-  if (!values["evidence-dir"] || !values.out) { process.stderr.write("usage: node scripts/qa-scope.mjs --evidence-dir E --out E/final/scope.md --x <X checkout>\n"); process.exit(2) }
-  const d = scope({ evidenceDir: values["evidence-dir"], out: values.out, x: (values.x ?? []).map((v) => path.resolve(v)) })
+  const { values } = parseArgs({ options: { "evidence-dir": { type: "string" }, out: { type: "string" }, owner: { type: "string" }, interim: { type: "string" }, x: { type: "string", multiple: true } } })
+  if (!values["evidence-dir"] || !values.out || !values.owner || !values.interim) { process.stderr.write("usage: node scripts/qa-scope.mjs --evidence-dir E --out E/final/scope.md --owner <account> --interim <repository name> --x <X checkout>\n"); process.exit(2) }
+  const d = scope({ evidenceDir: values["evidence-dir"], out: values.out, owner: values.owner, interim: values.interim, x: (values.x ?? []).map((v) => path.resolve(v)) })
   for (const c of d.checks) process.stdout.write((c.ok ? "pass " : "FAIL ") + c.id + "\n")
   process.exitCode = d.checks.every((c) => c.ok) ? 0 : 1
 }
