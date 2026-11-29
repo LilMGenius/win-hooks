@@ -7,6 +7,7 @@ import { bootstrapScript } from '../machines/bootstrap-script.mjs';
 import { startBootstrapServer } from '../machines/bootstrap-server.mjs';
 import { detach } from '../machines/detach.mjs';
 import { closeServePort, openServePort, serveRuleExists } from '../machines/firewall.mjs';
+import { lanesCommand } from './machine-lanes.mjs';
 import { upsertMachine } from '../machines/register.mjs';
 import { readSpecs, registerRow, specsScript, specsWords } from '../machines/specs.mjs';
 import { findGit } from '../machines/snapshot-commit.mjs';
@@ -20,6 +21,7 @@ const USAGE = [
   'usage: agenv machine bootstrap --key-file <public key file> [--also-allow <a.b.c.d/n>]... [--rule-name agenv-<name>]',
   '       agenv machine serve --key-file <public key file> [--minutes <n>] [--once] [--bind <address>] [--subnet <a.b.c.d/n>] [--port <n>] [--also-allow <a.b.c.d/n>]... [--open-firewall]',
   '       agenv machine detach',
+  '       agenv machine lanes --host <ssh host | local> --runner-root <folder> --counts <1,3,6> [--lanes <n>] [--no-install] [--out <file>] <worktree> -- <command and arguments>',
   '       agenv machine specs --host <ssh host | local>',
   '       agenv machine register --host <ssh host | local> --id <name> [--place <text>] [--role <text>] [--reach <text>] [--state <text>] [--register <file>]',
 ].join('\n');
@@ -153,6 +155,7 @@ async function serve(values, m) {
 
 export async function machineCommand(values, m) {
   const [sub, ...extra] = m.args ?? [];
+  if (sub === 'lanes') return lanesCommand(values, m, extra);
   if (extra.length) throw new UsageError('unexpected argument: ' + extra[0] + '\n' + USAGE);
   if (sub === 'bootstrap') return bootstrap(values);
   if (sub === 'serve') return serve(values, m);

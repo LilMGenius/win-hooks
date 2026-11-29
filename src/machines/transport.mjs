@@ -3,7 +3,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { whichAll } from '../adapters.mjs';
-import { gitIn } from './snapshot-commit.mjs';
+import { findGit, gitIn } from './snapshot-commit.mjs';
 
 const REMOTE_START = 'node --input-type=module -; exit $LASTEXITCODE';
 
@@ -29,6 +29,17 @@ export function sshTransport({ host, root, repo, ssh }) {
     pushEnv: { GIT_SSH_COMMAND: '"' + ssh.replaceAll('\\', '/') + '" -o BatchMode=yes' },
     command: { executable: ssh, args: ['-o', 'BatchMode=yes', host, REMOTE_START] },
   };
+}
+
+// Where a command reaches a machine: { root, ssh, transportFor(repo) } for this machine (host local, a folder here) or another over ssh.
+export async function transportFactory({ host, root, env = process.env }) {
+  if (host === 'local') {
+    const resolved = path.resolve(root);
+    return { root: resolved, ssh: null, transportFor: (repo) => localTransport({ root: resolved, repo }) };
+  }
+  const ssh = await findSsh(await findGit(env), env);
+  if (!ssh) throw new Error('No ssh program was found on this machine, and reaching ' + host + ' needs it.');
+  return { root, ssh, transportFor: (repo) => sshTransport({ host, root, repo, ssh }) };
 }
 
 // A PowerShell run of a script, on another machine over ssh or on this one. The script travels as -EncodedCommand: a multi-line script
