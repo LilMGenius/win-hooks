@@ -45,6 +45,8 @@ function tryLock(file) {
 
 function lanes() {
   const out = [];
+  // A machine that has never run anything has no lanes folder; looking at it must not create one.
+  if (!fs.existsSync(LANES)) return Array.from({ length: req.laneCount }, (_, i) => ({ lane: 'L' + (i + 1), state: 'free' }));
   for (let k = 1; k <= req.laneCount; k++) {
     const fd = tryLock(lockFile(k));
     if (fd !== null) { fs.closeSync(fd); out.push({ lane: 'L' + k, state: 'free' }); continue; }

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { whichAll } from '../src/adapters.mjs';
 import { run } from '../src/runtime.mjs';
 import { RunRefusal, porcelainPaths, withSendableCommit } from '../src/machines/snapshot-commit.mjs';
-import { runOnMachine, summaryLine } from '../src/machines/remote-run.mjs';
+import { runOnMachine, showLanes, summaryLine } from '../src/machines/remote-run.mjs';
 import { localTransport } from '../src/machines/transport.mjs';
 
 // agenv run sends a commit to another machine and runs a command there. These tests aim it at a runner folder on this machine,
@@ -143,6 +143,15 @@ test('a run waits for a free lane and gives up with exit 75 when none comes free
     holder.kill();
     await new Promise((resolve) => (holder.exitCode === null ? holder.once('exit', resolve) : resolve()));
   }
+});
+
+test('showing the lanes of a runner that has never run anything lists them free and creates nothing', windowsOnly, async (t) => {
+  const w = await world(t);
+  const lines = [];
+  const shown = await showLanes({ transportFor: (name) => localTransport({ root: w.runner, repo: name }), root: w.runner, lanes: 2, onLine: (l) => lines.push(l) });
+  assert.equal(shown.exit, 0, lines.join(''));
+  assert.deepEqual(JSON.parse(lines.join('')).lanes.map((l) => l.state), ['free', 'free']);
+  assert.equal(existsSync(w.runner), false, 'looking creates nothing on the machine');
 });
 
 test('a porcelain listing yields each path once, the old name of a rename included only as its new one', () => {
