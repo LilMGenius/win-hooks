@@ -6,6 +6,7 @@
     "./skills/init",
     "./skills/save",
     "./skills/load",
-    "./skills/contribute"
+    "./skills/contribute",
+    "./skills/attach"
   ]
 }

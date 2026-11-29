@@ -1,0 +1,4 @@
+interface:
+  display_name: "Attach"
+  short_description: "Attach another computer so it can take work"
+  default_prompt: "Use $attach to attach my other computer so it can take my tests and builds."

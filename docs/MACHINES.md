@@ -13,7 +13,7 @@ Each job is weighed from the lightest rung up, and the verdict names what the ru
 | A sentence in a rule | Tell sessions to ask for a machine | Kept as the pointer to this page, which cannot do the work |
 | A check | `agenv doctor` reports a machine that is unreachable or full | Reads state only, so it follows the commands below |
 | A script | A command set whose steps are decided by its inputs | The form for everything below: serve, install, read, measure, run and remove are fixed steps |
-| A skill | Prose for a decision | Only the judgement a command cannot make: when to attach a machine, whether it runs work or is restored as a working machine from the profile |
+| A skill | Prose for a decision | Only the judgement a command cannot make: when to attach a machine, whether it runs work or is restored as a working machine from the profile, in [skills/attach](../skills/attach/SKILL.md) |
 
 ## Commands
 
