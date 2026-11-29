@@ -10,6 +10,7 @@ show-me-the-env (command `agenv`) saves and restores a whole agent and coding en
 | Restore, snapshot and verification procedure, failure gates, platform coverage | [`docs/CONTRACT.md`](./docs/CONTRACT.md) |
 | Every program the product knows and its support level | [`support.json`](./support.json), rendered into [`docs/SUPPORT-MATRIX.md`](./docs/SUPPORT-MATRIX.md) |
 | Restore levels and planned work | [`docs/ROADMAP.md`](./docs/ROADMAP.md) |
+| Attaching another machine, what a runner may hold, and `agenv run` | [`docs/MACHINES.md`](./docs/MACHINES.md) |
 | What the interim personal repository holds against agenv and the founder's profile, row by row | [`docs/INTERIM-PARITY.md`](./docs/INTERIM-PARITY.md) |
 
 ## Working rules

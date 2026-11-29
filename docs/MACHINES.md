@@ -1,0 +1,63 @@
+# Machines: attach another computer and share work with it
+
+show-me-the-env owns three jobs for a person who has more than one computer: attach another machine so it can take work, run a repository's command on it at a given commit, and keep the receipt. A machine that takes work is a runner. This page says which form each job takes, who owns each operation, what a runner may hold and what `agenv run` answers.
+
+## Form
+
+Each job is weighed from the lightest rung up, and the verdict names what the rung left undone.
+
+| Rung | What it would be | Verdict |
+| --- | --- | --- |
+| Nothing | Sessions work out how to reach a spare machine each time | Every session repeats the one step a person must read and paste, which is the step that fails |
+| An existing tool as it is | OpenSSH on the machine, a bare repository to push to, GitLab Runner's SSH executor, a GitHub self-hosted runner | [OpenSSH Server for Windows](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse) and a bare repository are kept. [GitLab's SSH executor](https://docs.gitlab.com/runner/executors/ssh/) supports only scripts generated in Bash and is among its least supported executors. A self-hosted runner holds a registration credential, and the [OWASP cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/GitHub_Actions_Security_Cheat_Sheet.html) says the code it runs can give an attacker persistent remote access, which a machine meant to hold nothing must not allow |
+| A sentence in a rule | Tell sessions to ask for a machine | Kept as the pointer to this page, which cannot do the work |
+| A check | `agenv doctor` reports a machine that is unreachable or full | Reads state only, so it follows the commands below |
+| A script | A command set whose steps are decided by its inputs | The form for everything below: serve, install, read, measure, run and remove are fixed steps |
+| A skill | Prose for a decision | Only the judgement a command cannot make: when to attach a machine, whether it runs work or is restored as a working machine from the profile |
+
+## Commands
+
+| Command | What it does | State |
+| --- | --- | --- |
+| `agenv run` | Sends the commit, runs a command in a free lane, keeps a receipt | shipped |
+| `agenv machine serve` | Serves the one-line bootstrap on the local subnet for a bounded time | planned |
+| `agenv machine bootstrap` | Writes the script the new machine runs: SSH server, a firewall rule limited to the subnet, one public key | planned |
+| `agenv machine specs` and `register` | Reads the new machine's specification and writes its row in the private register | planned |
+| `agenv machine lanes` | Measures how many jobs it carries at once | planned |
+| `agenv machine detach` | Removes the temporary server and rule and checks that they are gone | planned |
+
+## Owners
+
+One module owns each operation, so a second place that needs it asks the owner.
+
+| Operation | Owner |
+| --- | --- |
+| What a secret looks like, by file name or by text | [src/redact.mjs](../src/redact.mjs) |
+| Starting a process, with input and live output | [src/runtime.mjs](../src/runtime.mjs) |
+| Finding a program on PATH | [src/adapters.mjs](../src/adapters.mjs) |
+| The commit a run sends, with a snapshot of uncommitted changes | [src/machines/snapshot-commit.mjs](../src/machines/snapshot-commit.mjs) |
+| How a machine is reached | [src/machines/transport.mjs](../src/machines/transport.mjs) |
+| The half that runs on the machine: lanes, checkout, install, command | [src/machines/runner-job.mjs](../src/machines/runner-job.mjs) |
+| Sending, streaming and the receipt | [src/machines/remote-run.mjs](../src/machines/remote-run.mjs) |
+| The command a person types | [src/commands/run.mjs](../src/commands/run.mjs) |
+
+## Rules
+
+- A runner holds no sign-in, signing key, token or secret. Its code comes from a push, its packages from public registries, and it is never restored from the profile.
+- This repository names no address, user name, machine name, key path or network name of anyone's home or office. Those come from arguments, from discovery on the network, or from the register.
+- The register is a private file on the person's own machine. This repository holds its shape, never a row.
+- A run that would send a file shaped like a secret sends nothing and exits 2.
+
+## agenv run
+
+`agenv run --host <ssh host | local> --runner-root <folder> [--lanes n] <worktree> -- <command>` pushes the commit to `<runner-root>/<repository>.git` on the machine, takes a free lane, checks the commit out in `lanes/<repository>/L<k>`, installs with `npm ci` when the repository has a lock file, runs the command and prints one summary line. The lock files `lanes/L<k>.lock` are shared by every repository, so the lane count bounds the whole machine. `--host local` does the same in a folder on this machine.
+
+| Exit | Meaning |
+| --- | --- |
+| the command's own, 0 or 1 | the command passed or failed |
+| 2 | nothing was sent: a secret-shaped file, an unknown commit, an unreachable machine |
+| 70 | the machine could not prepare the run |
+| 75 | no lane came free in time |
+| 124 | the time limit stopped the command |
+
+The receipt is a JSON file beside a log of the full output. Its keys are those of the receipts of the hand-made wrapper this command replaces, plus `repo`, `command` and `install`. The runner half supports Windows machines; another system stops with exit 70 and says so.

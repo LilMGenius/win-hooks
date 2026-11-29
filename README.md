@@ -55,6 +55,7 @@ Each line is run, with Codex and one Codex settings file in the first home and a
 | `follow` | Checks an adopted profile for a newer revision; a setting you changed since is kept and reported as a conflict (exit 4) |
 | `contribute` | Drafts an issue or pull request from a finding with home paths and tokens redacted; only `--send <id> --approve <preview>` sends it |
 | `ui` | Opens a local window for status, recommendations, save, load, history, profiles and contributions |
+| `run` | Runs a command at your commit on another machine you can reach over SSH and keeps a receipt; see [docs/MACHINES.md](docs/MACHINES.md) |
 
 Exit codes: 0 done or nothing to do, 2 invalid input, 3 your approval is needed, 4 something changed since the plan, 5 a step failed, 130 cancelled.
 
