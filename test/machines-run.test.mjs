@@ -98,6 +98,14 @@ test('a failing command exits 1 and a failing install step exits 70 with the rea
   assert.match(unprepared.receipt.error, /install step "node -e process\.exit\(3\)" failed \(exit 3\)/);
 });
 
+test('the counts in a receipt come from either report format of the test runner, the spec lines and the TAP lines', windowsOnly, async (t) => {
+  const w = await world(t);
+  // Node prints TAP when its output is not a terminal on some versions and the spec form on others, so a run reads whichever it is given.
+  const spec = await w.go(['node', '-e', "console.log('\\u2139 tests 3\\n\\u2139 pass 2\\n\\u2139 fail 1\\n\\u2139 skipped 0'); process.exit(1)"]);
+  const tap = await w.go(['node', '-e', "console.log('# tests 3\\n# pass 2\\n# fail 1\\n# skipped 0'); process.exit(1)"]);
+  for (const done of [spec, tap]) assert.deepEqual([done.receipt.tests, done.receipt.pass, done.receipt.fail, done.receipt.skipped], [3, 2, 1, 0]);
+});
+
 test('a command past its time limit is stopped with exit 124', windowsOnly, async (t) => {
   const w = await world(t);
   const slow = await w.go(['node', '-e', 'setTimeout(() => {}, 60000)'], { timeoutMinutes: 0.03 });

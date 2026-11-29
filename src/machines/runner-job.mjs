@@ -123,8 +123,9 @@ function checkout(lane, commit) {
 }
 
 function parseSummary(text) {
+  // The test runner prints its totals as "ℹ pass 3" in its spec form and as "# pass 3" in its TAP form, whichever the Node version and the terminal choose.
   const pick = (name) => {
-    const m = [...text.matchAll(new RegExp('^\u2139 ' + name + ' (\\d+(?:\\.\\d+)?)', 'gm'))].pop();
+    const m = [...text.matchAll(new RegExp('^(?:\u2139|#) ' + name + ' (\\d+(?:\\.\\d+)?)', 'gm'))].pop();
     return m ? Number(m[1]) : null;
   };
   return { tests: pick('tests'), pass: pick('pass'), fail: pick('fail'), cancelled: pick('cancelled'), skipped: pick('skipped'), todo: pick('todo'), duration_ms: pick('duration_ms') };
