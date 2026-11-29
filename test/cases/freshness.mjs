@@ -6,7 +6,7 @@
 // a duplicate id and a malformed date; the tool must refuse each and name the offending id. Every run
 // leaves the checkout's HEAD, porcelain and staged diff as they were. Needs --param ontology=<path>.
 import path from "node:path"
-import { REGISTRY, claim, ontology, snapshot, status } from "../helpers/knowledge.mjs"
+import { registryOf, claim, ontology, snapshot, status } from "../helpers/knowledge.mjs"
 
 export const name = "freshness"
 export const tier = "F"
@@ -15,7 +15,7 @@ export async function happy(ctx) {
   const o = ontology(ctx)
   if (!o) return
   const before = await snapshot(ctx, o.root)
-  const reg = await status(ctx, o, path.join(o.root, ...REGISTRY), { now: null })
+  const reg = await status(ctx, o, path.join(o.root, ...registryOf(ctx)), { now: null })
   ctx.check("one-record-per-registered-claim", reg.exit === 0 && reg.rows?.length === o.claims.length && o.claims.every((c) => reg.rows.some((r) => r.id === c.id)), { exit: reg.exit, records: reg.rows?.length, registered: o.claims.length, stderr: reg.stderr.slice(0, 300) })
   ctx.check("unknown-dates-stay-null", Boolean(reg.rows) && reg.rows.every((r) => (o.claims.find((c) => c.id === r.id).lastVerifiedAt === null) === (r.lastVerifiedAt === null && r.status === "unverified")), reg.rows?.map((r) => ({ id: r.id, lastVerifiedAt: r.lastVerifiedAt, status: r.status })))
   const verified = "2025-11-01T00:00:00Z"

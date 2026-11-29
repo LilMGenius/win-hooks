@@ -7,16 +7,17 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
 export const TOOL = ["tools", "knowledge-status.mjs"]
-export const REGISTRY = ["docs", "daedal", "claims.json"]
+// Where the checkout keeps its claims registry, relative to it: --param registry=<path>, docs/claims.json when not given.
+export const registryOf = (ctx) => (ctx.params.registry ?? "docs/claims.json").split("/")
 export const NOW = "2026-01-01T00:00:00Z"
 
 export function ontology(ctx) {
   const root = ctx.params.ontology && path.resolve(ctx.params.ontology)
-  if (!root || !existsSync(path.join(root, ...TOOL)) || !existsSync(path.join(root, ...REGISTRY))) {
-    ctx.inconclusive("needs --param ontology=<checkout holding the claims registry and the knowledge-status tool>")
+  if (!root || !existsSync(path.join(root, ...TOOL)) || !existsSync(path.join(root, ...registryOf(ctx)))) {
+    ctx.inconclusive("needs --param ontology=<checkout holding the claims registry and the knowledge-status tool> and, when the registry is not docs/claims.json, --param registry=<its path in that checkout>")
     return null
   }
-  const claims = JSON.parse(readFileSync(path.join(root, ...REGISTRY), "utf8")).claims
+  const claims = JSON.parse(readFileSync(path.join(root, ...registryOf(ctx)), "utf8")).claims
   const ref = claims.find((c) => typeof c.owner === "string" && c.owner.includes("#"))
   return { root, claims, owner: ref.owner, evidence: ref.evidence }
 }

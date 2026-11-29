@@ -19,7 +19,8 @@ const SKIP = /^(ui\/dist\/|package-lock\.json$|scripts\/openness-baseline\.json$
 
 // RFC 1918 ranges, not the documentation ranges (192.0.2.x, 198.51.100.x, 203.0.113.x) a stranger's example may use.
 const PRIVATE = /(?<![\d.])(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![\d.])/g;
-const EVIDENCE = /\.omo[\\/]/g;
+// A path into the maintainers' local evidence folder, a dead reference for everyone else. A tool's own config folder of the same prefix is not one.
+const EVIDENCE = /\.omo[\\/]evidence/g;
 const RULES = [['private-address', PRIVATE], ['evidence-path', EVIDENCE]];
 
 export function findingsIn(text) {

@@ -16,7 +16,7 @@ const CHECK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scr
 const [GIT] = await whichAll('git');
 
 test('a private-network address and a local evidence path are found by shape, a documentation address is not', () => {
-  const text = ['listen on 192.168.5.20', 'or 10.1.2.3 and 172.20.0.9', 'not 172.32.0.1 or 192.0.2.7 or 203.0.113.5 or 8.8.8.8', 'see .omo/evidence/x and also .omo\\evidence\\y', 'version 1.10.0.2'].join('\n');
+  const text = ['listen on 192.168.5.20', 'or 10.1.2.3 and 172.20.0.9', 'not 172.32.0.1 or 192.0.2.7 or 203.0.113.5 or 8.8.8.8', 'see .omo/evidence/x and also .omo\\evidence\\y', 'version 1.10.0.2', 'a tool config at ~/.omo/omo.jsonc is not evidence'].join('\n');
   assert.deepEqual(findingsIn(text).map((f) => f.rule + ':' + f.line), ['private-address:1', 'private-address:2', 'private-address:2', 'evidence-path:4', 'evidence-path:4']);
 });
 
