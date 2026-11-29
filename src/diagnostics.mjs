@@ -1,7 +1,9 @@
 // Read-only checks that name a machine fault before an operation trips over it: an installer
 // left running after its launcher died, which holds the Windows Installer transaction and makes
 // every .msi fail, and a commit-signing setup that cannot sign right now.
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { whichAll } from './adapters.mjs';
 import { probe, run } from './runtime.mjs';
 
 const INSTALLERS = new Set(['updatersetup.exe', 'msiexec.exe', 'setup.exe', 'install.exe']);
@@ -27,6 +29,22 @@ export async function processTable({ platform = process.platform, env = process.
   if (r.status !== 'satisfied') return { status: 'failed', error: r.error ?? 'exit ' + r.exit, processes: [] };
   const processes = r.stdout.text.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/)).filter(Boolean).map((m) => ({ pid: Number(m[1]), parentPid: Number(m[2]), name: path.basename(m[3]), path: m[3] }));
   return { status: 'satisfied', processes };
+}
+
+// What a name lookup of agenv meets on PATH: folders named agenv that hold no agenv program (a leftover that makes the engine look installed
+// while the name resolves to nothing), and whether the name resolves at all. The names a program may carry are the ones a shell tries.
+const AGENV_PROGRAMS = new Set(['agenv', 'agenv.exe', 'agenv.cmd', 'agenv.bat', 'agenv.ps1']);
+
+export async function agenvOnPath({ env = process.env, platform = process.platform } = {}) {
+  const raw = env.PATH ?? env.Path ?? '';
+  const hollow = [];
+  for (const entry of raw.split(platform === 'win32' ? ';' : ':').filter(Boolean)) {
+    if (path.basename(entry).toLowerCase() !== 'agenv') continue;
+    try {
+      if (statSync(entry).isDirectory() && !readdirSync(entry).some((n) => AGENV_PROGRAMS.has(n.toLowerCase()))) hollow.push(entry);
+    } catch { /* a PATH entry that does not exist is harmless here */ }
+  }
+  return { hollow, resolves: (await whichAll('agenv', { env, platform })).length > 0 };
 }
 
 // Signing is required when git says so; it is available only when the configured key signs a
