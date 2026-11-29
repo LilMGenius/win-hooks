@@ -5,13 +5,20 @@ import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from '
 import path from 'node:path';
 import { bootstrapScript } from '../machines/bootstrap-script.mjs';
 import { startBootstrapServer } from '../machines/bootstrap-server.mjs';
+import { upsertMachine } from '../machines/register.mjs';
+import { readSpecs, registerRow, specsScript, specsWords } from '../machines/specs.mjs';
+import { findGit } from '../machines/snapshot-commit.mjs';
+import { findSsh, powershellCommand } from '../machines/transport.mjs';
 import { lanCandidates, parseCidr } from '../machines/subnet.mjs';
+import { selectDataRoot } from '../runtime.mjs';
 import { EXIT } from '../schema.mjs';
 import { UsageError } from './context.mjs';
 
 const USAGE = [
   'usage: agenv machine bootstrap --key-file <public key file> [--also-allow <a.b.c.d/n>]... [--rule-name agenv-<name>]',
   '       agenv machine serve --key-file <public key file> [--minutes <n>] [--once] [--bind <address>] [--subnet <a.b.c.d/n>] [--port <n>] [--also-allow <a.b.c.d/n>]...',
+  '       agenv machine specs --host <ssh host | local>',
+  '       agenv machine register --host <ssh host | local> --id <name> [--place <text>] [--role <text>] [--reach <text>] [--state <text>] [--register <file>]',
 ].join('\n');
 // How long the server stays up when no --minutes is given: chosen, not measured. Long enough to walk to the other computer and
 // paste one line, short enough that a server forgotten overnight is gone by the time anyone could be bothered by it.
@@ -46,6 +53,44 @@ function pickNetwork(values) {
 
 function bootstrap(values) {
   return { status: 'satisfied', exitCode: EXIT.ok, lines: [scriptFor(values).trimEnd()] };
+}
+
+// Asks the machine for its specification: this one, or another over ssh.
+async function reading(values, m) {
+  const host = values.host;
+  if (!host) throw new UsageError('Name the machine to read with --host <the ssh host name, or local for this machine>.\n' + USAGE);
+  let ssh = null;
+  if (host !== 'local') {
+    ssh = await findSsh(await findGit(m.env), m.env);
+    if (!ssh) throw new UsageError('No ssh program was found on this machine, and reading ' + host + ' needs it.');
+  }
+  try { return await readSpecs(await powershellCommand({ host, ssh, script: specsScript(), env: m.env })); } catch (e) { throw new UsageError(e.message, EXIT.failure); }
+}
+
+async function specs(values, m) {
+  const found = await reading(values, m);
+  return { status: 'satisfied', exitCode: EXIT.ok, specs: found, lines: [...specsWords(found), 'Nothing was written. To keep it in your register of machines: agenv machine register --host ' + values.host + ' --id <a short name for it>'] };
+}
+
+// The register is a private file: --register names it, otherwise it is secrets/machines.json in the profile folder.
+function registerFile(values, m) {
+  if (values.register) return path.resolve(values.register);
+  try { return path.join(selectDataRoot({ flag: values['data-root'] ? path.resolve(values['data-root']) : undefined, env: m.env }), 'secrets', 'machines.json'); } catch (e) { throw new UsageError('Say where the register of machines is with --register <file>, or name your profile folder with --data-root (' + e.message + ').'); }
+}
+
+async function register(values, m) {
+  if (!values.id) throw new UsageError('Give the machine a short name in the register with --id <name>.\n' + USAGE);
+  const file = registerFile(values, m);
+  const found = await reading(values, m);
+  const row = registerRow(found, { id: values.id, host: values.host, place: values.place, role: values.role, reach: values.reach, state: values.state });
+  let done;
+  try { done = upsertMachine(file, row); } catch (e) { throw new UsageError(e.message, EXIT.failure); }
+  const words = {
+    added: 'Added ' + values.id + ' to the register ' + file + ': ' + row.model + ', ' + row.memoryGB + ' GB memory. Nothing else in the file changed.',
+    updated: 'Updated ' + values.id + ' in the register ' + file + ': ' + done.fields.join(', ') + ' changed. Nothing else in the file changed.',
+    unchanged: values.id + ' is already in the register ' + file + ' with these values, so nothing was written.',
+  };
+  return { status: done.changed ? 'changed' : 'satisfied', exitCode: EXIT.ok, action: done.action, lines: [words[done.action]] };
 }
 
 async function serve(values, m) {
@@ -88,5 +133,7 @@ export async function machineCommand(values, m) {
   if (extra.length) throw new UsageError('unexpected argument: ' + extra[0] + '\n' + USAGE);
   if (sub === 'bootstrap') return bootstrap(values);
   if (sub === 'serve') return serve(values, m);
+  if (sub === 'specs') return specs(values, m);
+  if (sub === 'register') return register(values, m);
   throw new UsageError((sub ? 'unknown machine command: ' + sub : 'agenv machine needs a command') + '\n' + USAGE);
 }

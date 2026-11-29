@@ -31,6 +31,18 @@ export function sshTransport({ host, root, repo, ssh }) {
   };
 }
 
+// A PowerShell run of a script, on another machine over ssh or on this one. The script travels as -EncodedCommand: a multi-line script
+// read from standard input is parsed line by line and was seen to end silently with no output when started from a run's lane.
+export async function powershellCommand({ host, ssh, script, env = process.env }) {
+  const args = ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
+  if (host !== 'local') return { executable: ssh, args: ['-o', 'BatchMode=yes', host, 'powershell ' + args.join(' ')] };
+  const system = env.SystemRoot ?? process.env.SystemRoot;
+  const [onPath] = process.platform === 'win32' ? await whichAll('powershell', { env }) : [];
+  const found = onPath ?? (system ? path.join(system, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : null);
+  if (!found || !existsSync(found)) throw new Error('Reading this machine needs Windows PowerShell, which was not found here.');
+  return { executable: found, args };
+}
+
 // This machine, in a runner root of its own: the same lanes and checkouts without a second computer.
 export function localTransport({ root, repo }) {
   return {
