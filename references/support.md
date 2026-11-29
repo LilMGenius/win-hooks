@@ -8,8 +8,8 @@ A cell is **verified** only when a run on a clean guest restored from its base s
 
 | Platform | State | Evidence |
 | --- | --- | --- |
-| Windows 11 x64 | verified | clean guest agenv-win11-eval (Windows 11 Enterprise evaluation, build 26300): install from a release candidate, then init, save, load, update, a repeated load, a refused approval, a follow conflict and a contribution preview |
-| Linux x64 | verified | clean guest agenv-ubuntu-lts (Ubuntu 24.04.5 LTS): the same journeys; the native binary needs the libatomic1 package first |
+| Windows 11 x64 | verified | clean guest clean-windows-guest (Windows 11 Enterprise evaluation, build 26300): install from a release candidate, then init, save, load, update, a repeated load, a refused approval, a follow conflict and a contribution preview |
+| Linux x64 | verified | clean guest clean-linux-guest (Ubuntu 24.04.5 LTS): the same journeys; the native binary needs the libatomic1 package first |
 | macOS | unverified | macOS may only be virtualized on Apple hardware under Apple's license, and the validation lab is Hyper-V on a Windows host, so no macOS guest exists and no macOS cell has been run on a clean machine |
 
 ## Cells by adapter

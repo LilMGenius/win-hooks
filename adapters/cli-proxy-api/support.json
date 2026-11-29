@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for cli-proxy-api: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for cli-proxy-api: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "cli-proxy-api",
@@ -18,7 +18,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "owned install read with its version from -h in a clean guest",
-      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)",
+      "evidence": "task-25/live-windows/happy.json tier G (clean-windows-guest, base e8f52f80)",
       "revision": "0b80063cf07d"
     },
     {
@@ -37,7 +37,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "v8.0.52 release archive checked against checksums.txt and extracted into the owned root in a clean guest",
-      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)",
+      "evidence": "task-25/live-windows/happy.json tier G (clean-windows-guest, base e8f52f80)",
       "revision": "0b80063cf07d"
     },
     {
@@ -66,7 +66,7 @@
       "operation": "update",
       "status": "verified",
       "reason": "v8.0.52 to v8.0.53 moved the pointer, restarted through the unchanged stable entry and served the selected config",
-      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)",
+      "evidence": "task-25/live-windows/happy.json tier G (clean-windows-guest, base e8f52f80)",
       "revision": "0b80063cf07d"
     },
     {
@@ -85,7 +85,7 @@
       "operation": "repair",
       "status": "verified",
       "reason": "a pointer naming a removed version was repointed to the newest existing one and started",
-      "evidence": "task-25/live-windows/failure.json tier G (agenv-win11-eval, base e8f52f80)",
+      "evidence": "task-25/live-windows/failure.json tier G (clean-windows-guest, base e8f52f80)",
       "revision": "0b80063cf07d"
     },
     {
@@ -114,7 +114,7 @@
       "operation": "service",
       "status": "verified",
       "reason": "registered through Task Scheduler, listened on the selected port; a foreign holder was named with its pid and left running",
-      "evidence": "task-25/live-windows/failure.json tier G (agenv-win11-eval, base e8f52f80)",
+      "evidence": "task-25/live-windows/failure.json tier G (clean-windows-guest, base e8f52f80)",
       "revision": "0b80063cf07d"
     },
     {
@@ -133,7 +133,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "entry unregistered, listener stopped, owned files removed; the selected config and auth-dir byte-identical",
-      "evidence": "task-25/live-windows/happy.json tier G (agenv-win11-eval, base e8f52f80)",
+      "evidence": "task-25/live-windows/happy.json tier G (clean-windows-guest, base e8f52f80)",
       "revision": "0b80063cf07d"
     },
     {
@@ -237,7 +237,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "owned install read with its version from -h in a clean guest",
-      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-25/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "0b80063cf07d"
     },
     {
@@ -256,7 +256,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "v8.0.52 release archive checked against checksums.txt and extracted into the owned root in a clean guest",
-      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-25/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "0b80063cf07d"
     },
     {
@@ -285,7 +285,7 @@
       "operation": "update",
       "status": "verified",
       "reason": "v8.0.52 to v8.0.53 moved the pointer, restarted through the unchanged stable entry and served the selected config",
-      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-25/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "0b80063cf07d"
     },
     {
@@ -304,7 +304,7 @@
       "operation": "repair",
       "status": "verified",
       "reason": "a pointer naming a removed version was repointed to the newest existing one and started",
-      "evidence": "task-25/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-25/live-linux/failure.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "0b80063cf07d"
     },
     {
@@ -333,7 +333,7 @@
       "operation": "service",
       "status": "verified",
       "reason": "registered through a systemd user unit, listened on the selected port; a foreign holder was named with its pid and left running",
-      "evidence": "task-25/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-25/live-linux/failure.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "0b80063cf07d"
     },
     {
@@ -352,7 +352,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "entry unregistered, listener stopped, owned files removed; the selected config and auth-dir byte-identical",
-      "evidence": "task-25/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-25/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "0b80063cf07d"
     }
   ]

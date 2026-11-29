@@ -32,7 +32,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only route detection exercised by tier F fixtures on a Windows host; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-7",
+      "evidence": "execution receipt task-7",
       "revision": "b21084373aa6"
     }
   ]

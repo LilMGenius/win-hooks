@@ -12,14 +12,14 @@
     "win32 warm: p95 11241.2 ms exceeds 9076.3 ms by more than 5%"
   ],
   "guests": {
-    "agenv-ubuntu-lts": {
+    "clean-linux-guest": {
       "backend": "hyperv",
       "build": "Ubuntu 24.04.5 LTS 6.8.0-147-generic",
       "snapshotId": "b8f57b15-1848-432f-ad31-c2a7cc56d844",
       "restoredAt": "2026-11-03T17:25:27.1373219Z",
       "runStartedAt": "2026-11-03T17:25:38.037Z"
     },
-    "agenv-win11-eval": {
+    "clean-windows-guest": {
       "backend": "hyperv",
       "build": "26300.9457",
       "snapshotId": "e8f52f80-f8b6-447e-8e6a-ecab46c22dfa",
@@ -29,7 +29,7 @@
   },
   "reports": [
     {
-      "guest": "agenv-ubuntu-lts",
+      "guest": "clean-linux-guest",
       "jobs": 1,
       "sha256": "b481c7112b242b7cbe6f8089de041a00971b8619a5d5dfb9d9e666eba5c4737a",
       "platform": "linux",
@@ -41,7 +41,7 @@
       "runsPerCohort": 30
     },
     {
-      "guest": "agenv-ubuntu-lts",
+      "guest": "clean-linux-guest",
       "jobs": 4,
       "sha256": "0a2d77f07809488f2208540bf00474bbd66495bd37f6acda8d8a2712182fdc1c",
       "platform": "linux",
@@ -53,7 +53,7 @@
       "runsPerCohort": 30
     },
     {
-      "guest": "agenv-win11-eval",
+      "guest": "clean-windows-guest",
       "jobs": 1,
       "sha256": "d5730e0d457a0ce592401cdf2e19ebd5326eeebd10492fa0d2bf0ed483cda11c",
       "platform": "win32",
@@ -65,7 +65,7 @@
       "runsPerCohort": 30
     },
     {
-      "guest": "agenv-win11-eval",
+      "guest": "clean-windows-guest",
       "jobs": 4,
       "sha256": "c8db6f3ece8ce05bd92272e80f14b21758b0978d783d998be872297ff730c845",
       "platform": "win32",

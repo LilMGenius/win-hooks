@@ -60,7 +60,7 @@ test("--live refuses this host and the operator's account", async () => {
   for (const target of ["localhost", os.hostname(), os.userInfo().username, ""]) {
     assert.equal((await qa("good", ["--live", target])).code, 2, target)
   }
-  assert.ok(refuseHostTarget("agenv-win11-eval") === null)
+  assert.ok(refuseHostTarget("clean-windows-guest") === null)
 })
 
 test("a guest receipt needs backend, build, snapshot and restore before run", () => {

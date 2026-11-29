@@ -103,7 +103,7 @@ async function installApply(ctx, { version }, { runSteps }) {
   const d = await detect(ctx);
   // codex loads config.toml before every plugin command, and a model_catalog_json naming a file that
   // does not exist (opencodex writes ~/.codex/opencodex-catalog.json when it first runs) makes every
-  // command fail with only "os error 2", git present or not; measured on agenv-win11-eval and here.
+  // command fail with only "os error 2", git present or not; measured on clean-windows-guest and here.
   // When the file is opencodex's own catalog (a profile routed through opencodex), opencodex writes
   // it from its local configuration with ocx sync --local-only, measured with opencodex 2.97.0 in a
   // disposable home; any other missing catalog is the person's file to restore.

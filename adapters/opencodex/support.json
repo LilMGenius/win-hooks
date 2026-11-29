@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for opencodex: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for opencodex: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "opencodex",
@@ -176,7 +176,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "ocx --version read from the npm global prefix of a clean guest",
-      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-26/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "9e88a3be087c"
     },
     {
@@ -195,7 +195,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "npm installed @bitkyc08/opencodex 2.97.0 after the node prerequisite; a fresh login shell starts it",
-      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-26/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "9e88a3be087c"
     },
     {
@@ -214,7 +214,7 @@
       "operation": "configure",
       "status": "verified",
       "reason": "ocx ensure pointed Codex config.toml at the selected endpoint and /healthz answered; a wrong endpoint and a stopped proxy were named",
-      "evidence": "task-26/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-26/live-linux/failure.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "9e88a3be087c"
     },
     {
@@ -262,7 +262,7 @@
       "operation": "service",
       "status": "verified",
       "reason": "ocx service installed a systemd user unit and /healthz answered on 10100; stopping it restored native Codex",
-      "evidence": "task-26/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-26/live-linux/failure.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "9e88a3be087c"
     },
     {
@@ -281,7 +281,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "service and package removed, /healthz refused, ~/.opencodex kept",
-      "evidence": "task-26/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-26/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "9e88a3be087c"
     }
   ]

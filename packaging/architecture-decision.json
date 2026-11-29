@@ -16,13 +16,13 @@
     "decision": "build no PC shell now; when one is built, start from Tauri v2",
     "reason": "the founder's order is the web frontend first; measured, Tauri v2's binary is 3.0 MB against Electron's 357 MB folder on Windows (both load the same agenv ui), while start-to-page (438 vs 371 ms median) and idle memory (297 vs 254 MB, WebView2's processes counted) are close on Windows; Tauri was not measured on Linux (no WebKitGTK headers on the build host), so the Linux choice stays open",
     "revisitWhen": [
-      "a Linux Tauri build measured on agenv-ubuntu-lts",
+      "a Linux Tauri build measured on clean-linux-guest",
       "the shell is scheduled"
     ]
   },
   "guests": [
     {
-      "guest": "agenv-ubuntu-lts",
+      "guest": "clean-linux-guest",
       "sha256": "5798420bd9ba0c6154e2b774a0294abe3075fccf4dedaed5dcc29f10e9984746",
       "platform": "linux",
       "release": "6.8.0-147-generic",
@@ -83,7 +83,7 @@
       }
     },
     {
-      "guest": "agenv-win11-eval",
+      "guest": "clean-windows-guest",
       "sha256": "cec0a66602e0deb9a92ffa890e69fe05a619c7b08a6af514adb52beab03f15b8",
       "platform": "win32",
       "release": "10.0.26300",

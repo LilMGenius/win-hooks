@@ -32,7 +32,7 @@ export function decideArchitecture(reports, requirements) {
 }
 
 export async function happy(ctx) {
-  ctx.notRun("guest-measurements", "tier F checks the rule and that the harness parses; run with --live agenv-win11-eval and --live agenv-ubuntu-lts for the measurements")
+  ctx.notRun("guest-measurements", "tier F checks the rule and that the harness parses; run with --live clean-windows-guest and --live clean-linux-guest for the measurements")
   const usage = await ctx.run(process.execPath, [MEASURE], { expectExit: 2 })
   ctx.check("harness-refuses-missing-inputs", usage.record.exit === 2 && usage.stderr.toString().includes("--agenv is required"), { exit: usage.record.exit })
   const sample = (os, warm) => ({ guestOs: os, engine: { sea: { warmStartMs: { median: warm }, coldStartMs: { median: 900 } } }, artifacts: { agenv: { bytes: 1e8 } } })

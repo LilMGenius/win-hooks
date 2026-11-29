@@ -8,7 +8,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "agenv desktop finds agenv-desktop.exe beside agenv on a clean guest, opens the window on the page it serves and stops the server when the window closes, leaving nothing listening",
-      "evidence": ".omo/evidence/agenv-execution/pc-shell/live-windows/happy.json tier G (agenv-win11-eval from base e8f52f80, candidate rc-9f5a07b70530)",
+      "evidence": "execution receipt pc-shell/live-windows/happy.json tier G (clean-windows-guest from base e8f52f80, candidate rc-9f5a07b70530)",
       "revision": "9f5a07b70530"
     },
     {
@@ -18,7 +18,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "agenv desktop finds agenv-desktop beside agenv on a clean guest, opens the window on the page it serves and stops the server when the window closes, leaving nothing listening",
-      "evidence": ".omo/evidence/agenv-execution/pc-shell/live-linux/happy.json tier G (agenv-ubuntu-lts from base b8f57b15, candidate rc-9f5a07b70530)",
+      "evidence": "execution receipt pc-shell/live-linux/happy.json tier G (clean-linux-guest from base b8f57b15, candidate rc-9f5a07b70530)",
       "revision": "9f5a07b70530"
     },
     {
@@ -29,7 +29,7 @@
       "status": "verified",
       "reason": "install.ps1 installs agenv-desktop.exe beside agenv from a candidate folder after its SHA256SUMS check; the binary is unsigned, since code signing needs a paid certificate",
       "revision": "9f5a07b70530",
-      "evidence": ".omo/evidence/agenv-execution/pc-shell/live-windows/happy.json tier G (agenv-win11-eval from base e8f52f80, candidate rc-9f5a07b70530)"
+      "evidence": "execution receipt pc-shell/live-windows/happy.json tier G (clean-windows-guest from base e8f52f80, candidate rc-9f5a07b70530)"
     },
     {
       "adapter": "pc-shell",
@@ -39,7 +39,7 @@
       "status": "verified",
       "reason": "install.sh installs agenv-desktop beside agenv from a candidate folder after its SHA256SUMS check; the window needs libwebkit2gtk-4.1-0, which the candidate lists under osPrerequisites; the binary is unsigned, since code signing needs a paid certificate",
       "revision": "9f5a07b70530",
-      "evidence": ".omo/evidence/agenv-execution/pc-shell/live-linux/happy.json tier G (agenv-ubuntu-lts from base b8f57b15, candidate rc-9f5a07b70530)"
+      "evidence": "execution receipt pc-shell/live-linux/happy.json tier G (clean-linux-guest from base b8f57b15, candidate rc-9f5a07b70530)"
     },
     {
       "adapter": "pc-shell",

@@ -8,7 +8,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "lists every codex on PATH with its owning route and reads the provider route; tier F fixtures",
-      "evidence": ".omo/evidence/agenv-execution/task-23",
+      "evidence": "execution receipt task-23",
       "revision": "38f5220cd2c6"
     },
     {
@@ -36,7 +36,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "lists every codex on PATH with its owning route and reads the provider route; tier F fixtures",
-      "evidence": ".omo/evidence/agenv-execution/task-23",
+      "evidence": "execution receipt task-23",
       "revision": "38f5220cd2c6"
     },
     {
@@ -64,7 +64,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "lists every codex on PATH with its owning route and reads the provider route; tier F fixtures",
-      "evidence": ".omo/evidence/agenv-execution/task-23",
+      "evidence": "execution receipt task-23",
       "revision": "38f5220cd2c6"
     },
     {
@@ -226,8 +226,8 @@
       "arch": "x64",
       "operation": "install",
       "status": "verified",
-      "reason": "npm @openai/codex 0.166.0 after winget node on agenv-win11-eval, seen by a fresh desktop-session launch",
-      "evidence": ".omo/evidence/agenv-execution/task-23/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)",
+      "reason": "npm @openai/codex 0.166.0 after winget node on clean-windows-guest, seen by a fresh desktop-session launch",
+      "evidence": "execution receipt task-23/live-windows/happy.json (tier G, clean-windows-guest e8f52f80)",
       "revision": "ff74d762fb48"
     }
   ]

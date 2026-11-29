@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for kiro: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for kiro: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "kiro",
@@ -18,7 +18,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "winget Amazon.Kiro 1.4.86 read back from its install on a clean guest",
-      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (clean-windows-guest restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
       "revision": "22a81e892c60"
     },
     {
@@ -37,7 +37,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "winget installed Amazon.Kiro 1.4.86 exactly and a fresh read found it",
-      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (clean-windows-guest restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
       "revision": "22a81e892c60"
     },
     {
@@ -105,7 +105,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "winget removed Amazon.Kiro and a fresh read found nothing",
-      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "evidence": "task-45-adapters/kiro/live-windows-happy/happy.json tier G (clean-windows-guest restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
       "revision": "22a81e892c60"
     },
     {

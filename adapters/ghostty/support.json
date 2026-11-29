@@ -8,7 +8,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-21",
+      "evidence": "execution receipt task-21",
       "revision": "4b123865d33d"
     },
     {
@@ -18,7 +18,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-21",
+      "evidence": "execution receipt task-21",
       "revision": "4b123865d33d"
     },
     {
@@ -28,7 +28,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-21",
+      "evidence": "execution receipt task-21",
       "revision": "4b123865d33d"
     },
     {

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { builtinRegistry } from '../src/inventory.mjs';
 import { draftContribution, listDrafts, PRODUCT_REPO, readDraft, saveDraft, submitDraft, withdrawDraft } from '../src/contribute.mjs';
 
-const happy = { case: 'win-hooks', variant: 'happy', tier: 'G', status: 'pass', guest: { guestName: 'agenv-win11-eval', guestBuild: '26300.9457', snapshotId: 'e8f52f80-f8b6-447e-8e6a-ecab46c22dfa' }, observedFailures: [] };
+const happy = { case: 'win-hooks', variant: 'happy', tier: 'G', status: 'pass', guest: { guestName: 'clean-windows-guest', guestBuild: '26300.9457', snapshotId: 'e8f52f80-f8b6-447e-8e6a-ecab46c22dfa' }, observedFailures: [] };
 const failing = { case: 'win-hooks', variant: 'failure', tier: 'F', status: 'fail', observedFailures: ['installed-off-windows'] };
 const home = os.platform() === 'win32' ? 'D:\\Profiles\\pat' : '/srv/profiles/pat';
 const state = (t) => { const d = mkdtempSync(path.join(os.tmpdir(), 'agenv-contrib-')); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };
@@ -17,7 +17,7 @@ test('a misconfiguration goes to doctor, a tested change to a pull request, anyt
   assert.equal(draftContribution({ kind: 'misconfiguration', adapterId: 'codex', os: 'windows', operation: 'auth' }, ctx).kind, 'doctor');
   const pr = draftContribution({ kind: 'adapter-change', adapterId: 'win-hooks', os: 'windows', operation: 'install', summary: 'npm route', revision: 'a'.repeat(40), receipts: [happy, failing] }, ctx);
   assert.deepEqual([pr.kind, pr.target, pr.duplicateKey], ['pull-request', PRODUCT_REPO, PRODUCT_REPO + ' win-hooks windows install']);
-  assert.match(pr.body, /tier G: pass on agenv-win11-eval 26300\.9457 \(base e8f52f80\)/);
+  assert.match(pr.body, /tier G: pass on clean-windows-guest 26300\.9457 \(base e8f52f80\)/);
   assert.equal(draftContribution({ kind: 'adapter-change', adapterId: 'win-hooks', os: 'windows', operation: 'install', receipts: [happy] }, ctx).kind, 'issue', 'no revision: not a verified change');
   assert.equal(draftContribution({ kind: 'adapter-change', adapterId: 'win-hooks', os: 'windows', operation: 'install', revision: 'a'.repeat(40), receipts: [{ ...failing, status: 'pass' }] }, ctx).kind, 'issue', 'a failure variant that did not fail proves nothing');
   assert.equal(draftContribution({ kind: 'gap', profileId: 'lilmgenius-agent-setup', os: 'linux', operation: 'install' }, ctx).target, PRODUCT_REPO);

@@ -1,6 +1,6 @@
 // Codex clones the LazyCodex marketplace with git, so a clean machine needs git before LazyCodex,
 // and a git installed earlier in the same load is on the PATH a fresh launch reads but not on this
-// process's. Measured on agenv-win11-eval (task-45 live load): "install lazycodex 5.1.59" failed with
+// process's. Measured on clean-windows-guest (task-45 live load): "install lazycodex 5.1.59" failed with
 // "The system cannot find the file specified. (os error 2)", which codex prints for "failed to run
 // git clone ... program not found".
 import assert from "node:assert/strict"

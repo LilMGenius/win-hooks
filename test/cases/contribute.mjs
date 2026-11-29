@@ -20,7 +20,7 @@ const DRIVER = [
   "const registry = await builtinRegistry()",
   "const home = path.join(work, 'home')",
   "const sent = []; const submit = async (d) => { sent.push(d.kind + ' ' + d.title); return 'local-stub/' + sent.length }",
-  "const happy = { case: 'win-hooks', variant: 'happy', tier: 'G', status: 'pass', guest: { guestName: 'agenv-win11-eval', guestBuild: '26300.9457', snapshotId: 'e8f52f80-f8b6-447e-8e6a-ecab46c22dfa' }, observedFailures: [] }",
+  "const happy = { case: 'win-hooks', variant: 'happy', tier: 'G', status: 'pass', guest: { guestName: 'clean-windows-guest', guestBuild: '26300.9457', snapshotId: 'e8f52f80-f8b6-447e-8e6a-ecab46c22dfa' }, observedFailures: [] }",
   "const failing = { case: 'win-hooks', variant: 'failure', tier: 'F', status: 'fail', observedFailures: ['installed-off-windows'] }",
   "const out = {}",
   "const tryDraft = (f, extra = {}) => { try { return C.draftContribution(f, { registry, home, ...extra }) } catch (e) { return { refused: e.code } } }",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for cursor-cli, cursor-desktop: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for cursor-cli, cursor-desktop: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "cursor-cli",
@@ -182,7 +182,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "agent printed release 2026.10.22-27dcf5f from ~/.local/bin in a clean guest; the app was not reported",
-      "evidence": "task-28/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-28/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "d9b25306f662"
     },
     {
@@ -201,7 +201,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "Cursor's install script, digest-checked against the pin, installed the release it names; an unpinned release was refused before running",
-      "evidence": "task-28/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-28/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "d9b25306f662"
     },
     {

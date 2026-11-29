@@ -8,7 +8,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "evidence": "execution receipt task-19",
       "revision": "51558050fba3"
     },
     {
@@ -18,7 +18,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "evidence": "execution receipt task-19",
       "revision": "51558050fba3"
     },
     {
@@ -28,7 +28,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "evidence": "execution receipt task-19",
       "revision": "51558050fba3"
     },
     {
@@ -38,7 +38,7 @@
       "operation": "install",
       "status": "experimental",
       "reason": "winget OpenJS.NodeJS.LTS route exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "evidence": "execution receipt task-19",
       "revision": "51558050fba3"
     },
     {
@@ -57,7 +57,7 @@
       "operation": "install",
       "status": "experimental",
       "reason": "nodejs.org tarball route exercised by tier F fixtures; no clean-guest receipt yet",
-      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "evidence": "execution receipt task-19",
       "revision": "51558050fba3"
     },
     {
@@ -228,8 +228,8 @@
       "arch": "x64",
       "operation": "install",
       "status": "verified",
-      "reason": "nodejs.org tarball 24.22.1 on agenv-ubuntu-lts (base b8f57b15), seen by a fresh login shell",
-      "evidence": ".omo/evidence/agenv-execution/task-19/live-linux/happy.json (tier G, agenv-ubuntu-lts b8f57b15)",
+      "reason": "nodejs.org tarball 24.22.1 on clean-linux-guest (base b8f57b15), seen by a fresh login shell",
+      "evidence": "execution receipt task-19/live-linux/happy.json (tier G, clean-linux-guest b8f57b15)",
       "revision": "ff74d762fb48"
     },
     {
@@ -238,8 +238,8 @@
       "arch": "x64",
       "operation": "install",
       "status": "verified",
-      "reason": "winget OpenJS.NodeJS.LTS 24.22.1 on agenv-win11-eval (base e8f52f80), seen by a fresh desktop-session launch",
-      "evidence": ".omo/evidence/agenv-execution/task-23/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)",
+      "reason": "winget OpenJS.NodeJS.LTS 24.22.1 on clean-windows-guest (base e8f52f80), seen by a fresh desktop-session launch",
+      "evidence": "execution receipt task-23/live-windows/happy.json (tier G, clean-windows-guest e8f52f80)",
       "revision": "ff74d762fb48"
     }
   ]

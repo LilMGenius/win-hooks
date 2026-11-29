@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for hermes, hermes-wsl: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for hermes, hermes-wsl: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "hermes",
@@ -170,7 +170,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "hermes --version read with HERMES_HOME named, owner from the ~/.hermes path, in a clean guest",
-      "evidence": "task-31/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-31/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "1b4bdc466660"
     },
     {
@@ -189,7 +189,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "the pinned install.sh at the v0.22.6 commit installed Hermes 0.22.6, found by a fresh login shell; an unpinned release was refused",
-      "evidence": "task-31/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-31/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "1b4bdc466660"
     },
     {
@@ -257,7 +257,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "hermes uninstall --yes removed the CLI and kept ~/.hermes data",
-      "evidence": "task-31/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-31/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "1b4bdc466660"
     },
     {
@@ -276,7 +276,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "read the WSL2 default distribution and Hermes 0.22.6 inside it, absent before install",
-      "evidence": "task-31/live-windows-wsl/happy.json tier G (agenv-win11-eval restored from base e8f52f80, hyperv, x64, with nested virtualization on and WSL 3.0.3 plus Ubuntu 24.04 imported as the person's prerequisite; failure.json beside it refuses an unpinned release with the distro unchanged)",
+      "evidence": "task-31/live-windows-wsl/happy.json tier G (clean-windows-guest restored from base e8f52f80, hyperv, x64, with nested virtualization on and WSL 3.0.3 plus Ubuntu 24.04 imported as the person's prerequisite; failure.json beside it refuses an unpinned release with the distro unchanged)",
       "revision": "506344a9ed8b"
     },
     {
@@ -295,7 +295,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "the pinned install.sh at the release commit installed Hermes 0.22.6 inside the WSL2 distribution and a fresh read found it",
-      "evidence": "task-31/live-windows-wsl/happy.json tier G (agenv-win11-eval restored from base e8f52f80, hyperv, x64, with nested virtualization on and WSL 3.0.3 plus Ubuntu 24.04 imported as the person's prerequisite; failure.json beside it refuses an unpinned release with the distro unchanged)",
+      "evidence": "task-31/live-windows-wsl/happy.json tier G (clean-windows-guest restored from base e8f52f80, hyperv, x64, with nested virtualization on and WSL 3.0.3 plus Ubuntu 24.04 imported as the person's prerequisite; failure.json beside it refuses an unpinned release with the distro unchanged)",
       "revision": "506344a9ed8b"
     },
     {

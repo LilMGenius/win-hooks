@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for openclaw: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for openclaw: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "openclaw",
@@ -168,7 +168,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "openclaw --version read and Gateway health read separately: installed but not running reported unreachable",
-      "evidence": "task-30/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-30/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "99453071d18b"
     },
     {
@@ -187,7 +187,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "npm installed openclaw 2026.10.10 after the node prerequisite; an unpublished version failed and left nothing behind",
-      "evidence": "task-30/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-30/live-linux/failure.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "99453071d18b"
     },
     {
@@ -245,7 +245,7 @@
       "operation": "service",
       "status": "verified",
       "reason": "openclaw gateway install/start wrote a systemd user unit and openclaw health reported ok; gateway stop ended health",
-      "evidence": "task-30/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-30/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "99453071d18b"
     },
     {
@@ -264,7 +264,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "openclaw uninstall --service removed the unit, npm removed the CLI, ~/.openclaw kept; an unrelated user unit survived",
-      "evidence": "task-30/live-linux/failure.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-30/live-linux/failure.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "99453071d18b"
     }
   ]

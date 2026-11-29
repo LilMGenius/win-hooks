@@ -8,7 +8,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "evidence": "execution receipt task-19",
       "revision": "f034389082e3"
     },
     {
@@ -18,7 +18,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "evidence": "execution receipt task-19",
       "revision": "f034389082e3"
     },
     {
@@ -28,7 +28,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
-      "evidence": ".omo/evidence/agenv-execution/task-19",
+      "evidence": "execution receipt task-19",
       "revision": "f034389082e3"
     },
     {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for opencode: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for opencode: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "opencode",
@@ -18,7 +18,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "opencode 1.19.5 read back from its npm install on a clean guest",
-      "evidence": "task-45-adapters/opencode/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "evidence": "task-45-adapters/opencode/live-windows-happy/happy.json tier G (clean-windows-guest restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
       "revision": "d3af90cb4841"
     },
     {
@@ -37,7 +37,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "npm installed opencode-ai 1.19.5 exactly and a fresh launch ran it",
-      "evidence": "task-45-adapters/opencode/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "evidence": "task-45-adapters/opencode/live-windows-happy/happy.json tier G (clean-windows-guest restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
       "revision": "d3af90cb4841"
     },
     {
@@ -105,7 +105,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "npm removed opencode-ai and a fresh read found nothing",
-      "evidence": "task-45-adapters/opencode/live-windows-happy/happy.json tier G (agenv-win11-eval restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
+      "evidence": "task-45-adapters/opencode/live-windows-happy/happy.json tier G (clean-windows-guest restored from base e8f52f80, x64, node installed first; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
       "revision": "d3af90cb4841"
     },
     {

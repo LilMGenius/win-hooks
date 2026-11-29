@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for lazycodex: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for lazycodex: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "lazycodex",
@@ -208,7 +208,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "pinned sisyphuslabs marketplace and cached omo version read from CODEX_HOME in a clean guest",
-      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-27/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "5dca94623424"
     },
     {
@@ -227,7 +227,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "codex plugin marketplace add --ref v5.1.58 and codex plugin add omo@sisyphuslabs under a real Codex CLI 0.166.0; a marketplace refresh kept the pin",
-      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-27/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "5dca94623424"
     },
     {
@@ -256,7 +256,7 @@
       "operation": "update",
       "status": "verified",
       "reason": "re-added the marketplace at v5.1.59 and installed that version; Codex itself unchanged",
-      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-27/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "5dca94623424"
     },
     {
@@ -304,7 +304,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "plugin and marketplace removed; codex --version unchanged",
-      "evidence": "task-27/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-27/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "5dca94623424"
     }
   ]

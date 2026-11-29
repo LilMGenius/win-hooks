@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "$comment": "Cells for claude-desktop, chatgpt-desktop: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence paths are under .omo/evidence/agenv-execution.",
+  "$comment": "Cells for claude-desktop, chatgpt-desktop: every os x operation explicit, merged after adapters/support.json with the most specific cell winning. Evidence names an execution receipt (task-N, or live-<os>/happy.json for tier G) from the maintainers' own receipt set, which is not part of this repository.",
   "cells": [
     {
       "adapter": "claude-desktop",
@@ -186,7 +186,7 @@
       "operation": "detect",
       "status": "verified",
       "reason": "read from the dpkg record, not from a command name, in a clean guest",
-      "evidence": "task-33/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-33/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "00c824803158"
     },
     {
@@ -205,7 +205,7 @@
       "operation": "install",
       "status": "verified",
       "reason": "Anthropic's apt repository with its key pinned by sha256 installed claude-desktop 4.4212.0; no claude CLI appeared; an unpublished version failed",
-      "evidence": "task-33/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-33/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "00c824803158"
     },
     {
@@ -273,7 +273,7 @@
       "operation": "uninstall",
       "status": "verified",
       "reason": "apt-get remove left dpkg with no claude-desktop record",
-      "evidence": "task-33/live-linux/happy.json tier G (agenv-ubuntu-lts, base b8f57b15)",
+      "evidence": "task-33/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
       "revision": "00c824803158"
     },
     {

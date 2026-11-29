@@ -8,7 +8,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "reads the CLI package version and win-hooks status, which changes nothing; tier F fixtures",
-      "evidence": ".omo/evidence/agenv-execution/task-24",
+      "evidence": "execution receipt task-24",
       "revision": "a6021f22f7fa"
     },
     {
@@ -18,7 +18,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "reports win-hooks absent or present; it has nothing to repair off Windows",
-      "evidence": ".omo/evidence/agenv-execution/task-24",
+      "evidence": "execution receipt task-24",
       "revision": "a6021f22f7fa"
     },
     {
@@ -28,7 +28,7 @@
       "operation": "detect",
       "status": "experimental",
       "reason": "reports win-hooks absent or present; it has nothing to repair off Windows",
-      "evidence": ".omo/evidence/agenv-execution/task-24",
+      "evidence": "execution receipt task-24",
       "revision": "a6021f22f7fa"
     },
     {
@@ -226,8 +226,8 @@
       "arch": "x64",
       "operation": "install",
       "status": "verified",
-      "reason": "npm @lilmgenius/win-hooks 1.14.0 after winget node on agenv-win11-eval, found by a fresh desktop-session PATH lookup at the pinned release",
-      "evidence": ".omo/evidence/agenv-execution/task-24/live-windows/happy.json (tier G, agenv-win11-eval e8f52f80)",
+      "reason": "npm @lilmgenius/win-hooks 1.14.0 after winget node on clean-windows-guest, found by a fresh desktop-session PATH lookup at the pinned release",
+      "evidence": "execution receipt task-24/live-windows/happy.json (tier G, clean-windows-guest e8f52f80)",
       "revision": "ff74d762fb48"
     }
   ]
