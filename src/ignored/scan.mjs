@@ -3,9 +3,8 @@
 // files larger than MAX_BYTES. Nothing is read from a place the person did not name, and nothing is written.
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { whichAll } from '../adapters.mjs';
+import { findGit, gitIn } from '../git.mjs';
 import { looksSecret, secretNamed } from '../redact.mjs';
-import { run } from '../runtime.mjs';
 import { classOf } from './classes.mjs';
 
 // Chosen, not measured: a ledger, an evidence note or a memo is text far below this size, and a text file above it is almost always a dump.
@@ -33,10 +32,10 @@ function expand(repo, folder, out) {
 }
 
 async function ignoredIn(git, repo) {
-  const r = await run({ executable: git, args: ['-C', repo, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'], timeoutMs: 120_000, maxOutputBytes: 64 << 20 });
-  if (r.exit !== 0) return [];
+  const r = await gitIn(git, repo, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z']);
+  if (!r.ok) return [];
   const files = [];
-  for (const name of r.stdout.text.split('\0').filter(Boolean)) {
+  for (const name of r.out.split('\0').filter(Boolean)) {
     if (!name.endsWith('/')) { files.push(name); continue; }
     if (name.slice(0, -1).split('/').some((s) => DEPENDENCY_OR_BUILD.has(s))) { files.push(name); continue; }
     try { expand(repo, name.slice(0, -1), files); } catch { /* a folder that vanished while listing has nothing to keep */ }
@@ -54,8 +53,7 @@ function firstBlockHasNul(file) {
 
 // repo is the repository's path from its root ('_root' for the root itself); file is the path inside it.
 export async function scanRoots({ roots, classes, env = process.env }) {
-  const [git] = await whichAll('git', { env });
-  if (!git) throw new Error('git was not found on this machine, and finding ignored files needs it.');
+  const git = await findGit(env);
   const files = [];
   const repos = [];
   const left = { dependencyOrBuild: 0, secretShaped: 0, notText: 0, tooLarge: 0 };

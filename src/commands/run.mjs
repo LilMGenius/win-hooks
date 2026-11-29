@@ -4,7 +4,7 @@ import path from 'node:path';
 import { RunRefusal } from '../machines/snapshot-commit.mjs';
 import { transportFactory } from '../machines/transport.mjs';
 import { runOnMachine, showLanes, summaryLine } from '../machines/remote-run.mjs';
-import { UsageError } from './context.mjs';
+import { installStepsOf, UsageError } from './context.mjs';
 
 const USAGE = 'usage: agenv run --host <ssh host | local> --runner-root <folder on that machine> [--lanes <n>] [--install "<command>"]... [--no-install] [--commit <sha>] [--holder <name>] [--timeout <minutes>] [--wait <minutes>] [--receipt <file>] <worktree> -- <command and arguments>\n       agenv run --show --host <ssh host | local> --runner-root <folder> [--lanes <n>]';
 
@@ -14,9 +14,6 @@ function positive(label, value, fallback) {
   if (!(n > 0)) throw new UsageError(label + ' takes a number above 0, got ' + value);
   return n;
 }
-
-// "npm ci --ignore-scripts" becomes ['npm', 'ci', '--ignore-scripts']: an install step is a program and its arguments, never shell text.
-const stepOf = (text) => text.trim().split(/\s+/).filter(Boolean);
 
 export async function runCommand(values, m) {
   const [worktree, ...command] = m.args ?? [];
@@ -35,7 +32,7 @@ export async function runCommand(values, m) {
     return { status: shown.exit === 0 ? 'satisfied' : 'failed', exitCode: shown.exit, lines };
   }
   if (!worktree || !command.length) throw new UsageError('agenv run needs a worktree and, after --, the command to run there.\n' + USAGE);
-  const install = values['no-install'] ? null : values.install?.length ? values.install.map(stepOf) : undefined;
+  const install = installStepsOf(values);
   try {
     const done = await runOnMachine({
       worktree: path.resolve(worktree), commit: values.commit, holder: values.holder, command, install, transportFor,

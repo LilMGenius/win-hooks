@@ -6,10 +6,9 @@ import path from 'node:path';
 import { DEFAULT_CLASSES, validateClasses } from '../ignored/classes.mjs';
 import { scanRoots } from '../ignored/scan.mjs';
 import { applyCollect, applyRestore, planCollect, planRestore } from '../ignored/store.mjs';
-import { selectDataRoot } from '../runtime.mjs';
 import { EXIT } from '../schema.mjs';
 import { remoteOf } from '../snapshot.mjs';
-import { UsageError } from './context.mjs';
+import { dataRootOf, UsageError } from './context.mjs';
 
 const USAGE = 'usage: agenv ignored --root <folder holding repositories>... [--class <names>] [--classes <file>] [--data-root <profile>] [--approve <digest>]\n       agenv ignored --restore --root <folder>... [--data-root <profile>] [--approve <digest>]';
 
@@ -43,8 +42,7 @@ const approveLine = (values, digest) => 'agenv ignored' + (values.restore ? ' --
 export async function ignoredCommand(values, m) {
   const roots = (values.root ?? []).map((r) => path.resolve(r));
   if (!roots.length) throw new UsageError('Name the folders that hold your repositories with --root <folder>.\n' + USAGE);
-  let dataRoot;
-  try { dataRoot = selectDataRoot({ flag: values['data-root'] ? path.resolve(values['data-root']) : undefined, env: m.env }); } catch (e) { throw new UsageError(e.message); }
+  const dataRoot = dataRootOf(values, m.env);
   const restore = Boolean(values.restore);
   let plan;
   let left = null;

@@ -28,6 +28,18 @@ export function machine(values, env = process.env) {
   return { home, stateRoot, catalogRoot, installRoot, platform: process.platform, arch: process.arch, env, journal: () => (journal ??= openJournal({ stateRoot, home })) };
 }
 
+// The folder a command's profile lives in: --data-root, else AGENV_DATA_ROOT, as a usage error naming what is wrong.
+export function dataRootOf(values, env = process.env) {
+  try { return selectDataRoot({ flag: values['data-root'] ? path.resolve(values['data-root']) : undefined, env }); } catch (e) { throw new UsageError(e.message); }
+}
+
+// An install step is a program and its arguments, never shell text: 'npm ci --ignore-scripts' becomes ['npm', 'ci', '--ignore-scripts'].
+// null means no install at all (--no-install), undefined the machine's own default for the repository.
+export function installStepsOf(values) {
+  if (values['no-install']) return null;
+  return values.install?.length ? values.install.map((text) => text.trim().split(/\s+/).filter(Boolean)) : undefined;
+}
+
 // The data root's manifest.json is checked against schemas/profile-manifest.schema.json before any
 // command acts on it, so a path, id or entry load and save would use unchecked is refused with the
 // manifest's path and the failing field.

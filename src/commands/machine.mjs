@@ -10,12 +10,10 @@ import { closeServePort, openServePort, serveRuleExists } from '../machines/fire
 import { lanesCommand } from './machine-lanes.mjs';
 import { upsertMachine } from '../machines/register.mjs';
 import { readSpecs, registerRow, specsScript, specsWords } from '../machines/specs.mjs';
-import { findGit } from '../machines/snapshot-commit.mjs';
-import { findSsh, powershellCommand } from '../machines/transport.mjs';
+import { powershellCommand, sshProgram } from '../machines/transport.mjs';
 import { lanCandidates, parseCidr, toCidr } from '../machines/subnet.mjs';
-import { selectDataRoot } from '../runtime.mjs';
 import { EXIT } from '../schema.mjs';
-import { UsageError } from './context.mjs';
+import { dataRootOf, UsageError } from './context.mjs';
 
 const USAGE = [
   'usage: agenv machine bootstrap --key-file <public key file> [--also-allow <a.b.c.d/n>]... [--rule-name agenv-<name>]',
@@ -66,8 +64,7 @@ async function reading(values, m) {
   if (!host) throw new UsageError('Name the machine to read with --host <the ssh host name, or local for this machine>.\n' + USAGE);
   let ssh = null;
   if (host !== 'local') {
-    ssh = await findSsh(await findGit(m.env), m.env);
-    if (!ssh) throw new UsageError('No ssh program was found on this machine, and reading ' + host + ' needs it.');
+    try { ssh = await sshProgram(m.env); } catch (e) { throw new UsageError(e.message); }
   }
   try { return await readSpecs(await powershellCommand({ host, ssh, script: specsScript(), env: m.env })); } catch (e) { throw new UsageError(e.message, EXIT.failure); }
 }
@@ -85,7 +82,7 @@ async function specs(values, m) {
 // The register is a private file: --register names it, otherwise it is secrets/machines.json in the profile folder.
 function registerFile(values, m) {
   if (values.register) return path.resolve(values.register);
-  try { return path.join(selectDataRoot({ flag: values['data-root'] ? path.resolve(values['data-root']) : undefined, env: m.env }), 'secrets', 'machines.json'); } catch (e) { throw new UsageError('Say where the register of machines is with --register <file>, or name your profile folder with --data-root (' + e.message + ').'); }
+  try { return path.join(dataRootOf(values, m.env), 'secrets', 'machines.json'); } catch (e) { throw new UsageError('Say where the register of machines is with --register <file>, or name your profile folder with --data-root (' + e.message + ').'); }
 }
 
 async function register(values, m) {

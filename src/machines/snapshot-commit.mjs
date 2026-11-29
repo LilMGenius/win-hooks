@@ -5,9 +5,8 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { whichAll } from '../adapters.mjs';
+import { findGit as findGitProgram, gitIn } from '../git.mjs';
 import { looksSecret, secretNamed } from '../redact.mjs';
-import { run } from '../runtime.mjs';
 
 // A refusal ends the run with exit 2 and says what to do next; it never starts a half-sent run.
 export class RunRefusal extends Error {
@@ -22,15 +21,9 @@ const SNAPSHOT_IDENT = { GIT_AUTHOR_NAME: 'agenv-run', GIT_AUTHOR_EMAIL: 'agenv-
 // A changed file is read up to this size when looking for a key or token in its text.
 const SCAN_BYTES = 4 * 1024 * 1024;
 
-export async function findGit(env = process.env) {
-  const [git] = await whichAll('git', { env });
-  if (!git) throw new RunRefusal('git was not found on PATH, and agenv run needs it to send your commit.');
-  return git;
-}
-
-export async function gitIn(git, cwd, args, env = process.env) {
-  const r = await run({ executable: git, args, cwd, env, timeoutMs: 120_000 });
-  return { ok: r.exit === 0 && !r.error, out: r.stdout.text, err: r.stderr.text };
+// Sending a commit needs git; its absence is a refusal with the next step, like every other thing that stops a run before it starts.
+async function findGit(env) {
+  try { return await findGitProgram(env); } catch { throw new RunRefusal('git was not found on PATH, and agenv run needs it to send your commit.'); }
 }
 
 // A porcelain -z listing is NUL separated; a rename or copy carries its old path in the field after it.

@@ -7,7 +7,8 @@ import { mkdirSync, readFileSync, writeFileSync, createWriteStream } from 'node:
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../runtime.mjs';
-import { RunRefusal, gitIn, withSendableCommit } from './snapshot-commit.mjs';
+import { gitIn } from '../git.mjs';
+import { RunRefusal, withSendableCommit } from './snapshot-commit.mjs';
 
 const JOB = path.join(path.dirname(fileURLToPath(import.meta.url)), 'runner-job.mjs');
 const RESULT = '@@remote-run-result ';

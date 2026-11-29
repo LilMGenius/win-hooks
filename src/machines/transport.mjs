@@ -3,9 +3,16 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { whichAll } from '../adapters.mjs';
-import { findGit, gitIn } from './snapshot-commit.mjs';
+import { findGit, gitIn } from '../git.mjs';
 
 const REMOTE_START = 'node --input-type=module -; exit $LASTEXITCODE';
+
+// The ssh program to reach another machine with, or an error saying there is none: the one place that asks, for every command that needs it.
+export async function sshProgram(env = process.env) {
+  const ssh = await findSsh(await findGit(env), env);
+  if (!ssh) throw new Error('No ssh program was found on this machine, and reaching another machine needs it.');
+  return ssh;
+}
 
 // Git for Windows ships its own OpenSSH, which reads ~/.ssh/config as it is while the Windows client may refuse a config whose
 // folder has inherited permissions, so the one beside git is preferred and any ssh on PATH is the fallback.
@@ -37,8 +44,7 @@ export async function transportFactory({ host, root, env = process.env }) {
     const resolved = path.resolve(root);
     return { root: resolved, ssh: null, transportFor: (repo) => localTransport({ root: resolved, repo }) };
   }
-  const ssh = await findSsh(await findGit(env), env);
-  if (!ssh) throw new Error('No ssh program was found on this machine, and reaching ' + host + ' needs it.');
+  const ssh = await sshProgram(env);
   return { root, ssh, transportFor: (repo) => sshTransport({ host, root, repo, ssh }) };
 }
 

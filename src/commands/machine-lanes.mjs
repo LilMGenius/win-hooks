@@ -7,7 +7,7 @@ import { runOnMachine } from '../machines/remote-run.mjs';
 import { RunRefusal } from '../machines/snapshot-commit.mjs';
 import { powershellCommand, transportFactory } from '../machines/transport.mjs';
 import { EXIT } from '../schema.mjs';
-import { UsageError } from './context.mjs';
+import { installStepsOf, UsageError } from './context.mjs';
 
 const USAGE = 'usage: agenv machine lanes --host <ssh host | local> --runner-root <folder> --counts <1,3,6> [--lanes <n>] [--install "<command>"]... [--no-install] [--out <file>] <worktree> -- <command and arguments>';
 
@@ -19,7 +19,7 @@ export async function lanesCommand(values, m, [worktree, ...command]) {
   const available = values.lanes === undefined ? Math.max(...counts) : Number(values.lanes);
   if (!Number.isInteger(available) || available < Math.max(...counts)) throw new UsageError('--lanes must be a whole number at least as large as the biggest count in --counts.');
   const reach = await transportFactory({ host, root: values['runner-root'], env: m.env }).catch((e) => { throw new UsageError(e.message); });
-  const install = values['no-install'] ? null : values.install?.length ? values.install.map((s) => s.trim().split(/\s+/).filter(Boolean)) : undefined;
+  const install = installStepsOf(values);
   // The sampler runs for as long as a run may last (an hour) plus ten minutes, and is stopped as soon as each round ends.
   const sampler = await powershellCommand({ host, ssh: reach.ssh, script: sampleScript(60 * 60 + 600), env: m.env }).catch((e) => { throw new UsageError(e.message, EXIT.failure); });
   let result;
