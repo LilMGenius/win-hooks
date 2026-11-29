@@ -252,7 +252,7 @@ function present(file) {
   try { return !lstatSync(file).isDirectory(); } catch { return false; }
 }
 
-export function run({ executable, args = [], cwd, env = process.env, timeoutMs = 60_000, maxOutputBytes = 16 << 20, parse } = {}) {
+export function run({ executable, args = [], cwd, env = process.env, timeoutMs = 60_000, maxOutputBytes = 16 << 20, parse, input, onData } = {}) {
   if (typeof executable !== 'string' || !path.isAbsolute(executable)) throw new RuntimeError('executable-relative', 'executable must be an absolute path: ' + executable);
   if (!Array.isArray(args) || args.some((a) => typeof a !== 'string')) throw new RuntimeError('args-invalid', 'arguments must be an array of strings');
   if (/\.(cmd|bat)$/i.test(executable)) throw new RuntimeError('shell-required', 'a batch file needs cmd.exe to interpret it; start an executable instead: ' + executable);
@@ -270,10 +270,16 @@ export function run({ executable, args = [], cwd, env = process.env, timeoutMs =
     let afterExit = null;
     let treeGone = null;
     const startedAt = Date.now();
-    const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true, detached: process.platform !== 'win32', stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+    // input is written to the program's standard input and closed; a program that stops reading early is not an error of ours.
+    if (input !== undefined) {
+      child.stdin.on('error', () => {});
+      child.stdin.end(input);
+    }
     const timer = setTimeout(() => { timedOut = true; treeGone = killTree(child, startedAt); }, timeoutMs);
-    child.stdout.on('data', (c) => out.add(c));
-    child.stderr.on('data', (c) => err.add(c));
+    // onData sees each chunk as it arrives, for a caller that shows a long run's output while it happens.
+    child.stdout.on('data', (c) => { out.add(c); onData?.(c, 'stdout'); });
+    child.stderr.on('data', (c) => { err.add(c); onData?.(c, 'stderr'); });
     child.on('error', (e) => { spawnError = e.code ?? e.message; });
     // close waits for every process holding the output pipes, and a program can exit while one it
     // started keeps them (an installer leaving a helper running); once the program has exited its

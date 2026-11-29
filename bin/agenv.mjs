@@ -15,6 +15,7 @@ import { machine, UsageError } from '../src/commands/context.mjs';
 import { save } from '../src/commands/save.mjs';
 import { ui } from '../src/ui/command.mjs';
 import { desktop } from '../src/commands/desktop.mjs';
+import { runCommand } from '../src/commands/run.mjs';
 import { EXIT } from '../src/schema.mjs';
 
 const HELP = [
@@ -33,6 +34,7 @@ const HELP = [
   "  contribute  Draft a redacted issue or pull request from a finding; --send with --approve sends it",
   "  ui       Open a local window for status, install, save and load (127.0.0.1 only)",
   "  desktop  Open the same window as agenv's own PC app instead of the browser; closing it stops it",
+  "  run      Run a command at your commit on another machine, in a free lane there, and keep a receipt",
   "",
   "Options",
   "  --data-root <dir>     The profile checkout (default: AGENV_DATA_ROOT)",
@@ -50,6 +52,8 @@ const HELP = [
   "                        contribute: the finding, its evidence and the draft to send or withdraw",
   "  --readiness           doctor: ask the selected agent CLIs for sign-in and sandbox state",
   "  --no-open             ui: print the address instead of opening the default browser",
+  "  --host, --runner-root, --lanes, --repo, --commit, --holder, --install, --no-install, --timeout, --wait, --system-temp, --show",
+  "                        run: the machine and folder to run on (--host local uses a folder here), then `-- <command>`",
   "  --create              save: make the snapshot repository snapshotDefaults names when it is missing",
   "  --include-secrets     save and load: include secrets/ entries (off by default)",
   "  --json                Print one JSON object instead of text",
@@ -60,7 +64,10 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop };
+const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop, run: runCommand };
+// Commands whose words after the command name are their own arguments (agenv run <worktree> -- <command>).
+const TAKES_ARGUMENTS = new Set(['run']);
+const RUN_OPTIONS = { host: { type: 'string' }, 'runner-root': { type: 'string' }, lanes: { type: 'string' }, repo: { type: 'string' }, commit: { type: 'string' }, holder: { type: 'string' }, install: { type: 'string', multiple: true }, 'no-install': { type: 'boolean' }, timeout: { type: 'string' }, wait: { type: 'string' }, 'system-temp': { type: 'boolean' }, show: { type: 'boolean' } };
 const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string' }, approve: { type: 'string' }, jobs: { type: 'string' }, select: { type: 'string' }, role: { type: 'string' }, gaps: { type: 'boolean' }, readiness: { type: 'boolean' }, profile: { type: 'string' }, policy: { type: 'string' }, keep: { type: 'string' }, stop: { type: 'boolean' }, create: { type: 'boolean' }, adapter: { type: 'string' }, os: { type: 'string' }, operation: { type: 'string' }, kind: { type: 'string' }, receipt: { type: 'string', multiple: true }, summary: { type: 'string' }, revision: { type: 'string' }, send: { type: 'string' }, withdraw: { type: 'string' }, head: { type: 'string' }, 'no-open': { type: 'boolean' }, 'include-secrets': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } };
 
 // Commands that wait for Ctrl+C themselves to stop a server (ui, desktop) keep their own handling.
@@ -83,19 +90,21 @@ function cancelOnInterrupt(controller) {
 
 export async function main(argv, env = process.env, { interrupts = false } = {}) {
   let parsed;
-  try { parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true }); }
+  try { parsed = parseArgs({ args: argv, options: { ...OPTIONS, ...RUN_OPTIONS }, allowPositionals: true, strict: true }); }
   catch (e) { return { exitCode: EXIT.invalidInput, text: e.message + '\n\n' + HELP }; }
   const { values, positionals } = parsed;
   if (values.help || positionals.length === 0) return { exitCode: values.help ? EXIT.ok : EXIT.invalidInput, text: HELP };
   const [name, ...rest] = positionals;
   const command = COMMANDS[name];
-  if (!command || rest.length) return { exitCode: EXIT.invalidInput, text: (command ? 'unexpected argument: ' + rest[0] : 'unknown command: ' + name) + '\n\n' + HELP };
+  if (!command || (rest.length && !TAKES_ARGUMENTS.has(name))) return { exitCode: EXIT.invalidInput, text: (command ? 'unexpected argument: ' + rest[0] : 'unknown command: ' + name) + '\n\n' + HELP };
   const controller = new AbortController();
   const release = interrupts && !STOPS_ITSELF.has(name) ? cancelOnInterrupt(controller) : () => {};
   let out;
   // A real terminal run reports each load step on stderr as it happens; stdout keeps the one answer.
   const progress = interrupts ? (line) => process.stderr.write('agenv: ' + line + '\n') : null;
-  try { out = await command(values, { ...machine(values, env), signal: controller.signal, progress }); }
+  // A command that runs for a long time may write its output as it arrives; a --json run keeps stdout for the one answer.
+  const live = interrupts && !values.json ? (chunk) => process.stdout.write(chunk) : null;
+  try { out = await command(values, { ...machine(values, env), args: rest, live, signal: controller.signal, progress }); }
   catch (e) {
     if (!(e instanceof UsageError) && e.exitCode === undefined) throw e;
     out = { status: 'failed', exitCode: e.exitCode ?? EXIT.invalidInput, error: e.message, lines: [e.message] };
@@ -110,5 +119,5 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const { exitCode, text } = await main(process.argv.slice(2), process.env, { interrupts: true });
   // The process ends once its answer is written: a step that outlived its deadline may still hold a
   // handle, and it must not keep a finished command running.
-  (exitCode === EXIT.invalidInput ? process.stderr : process.stdout).write(text + '\n', () => process.exit(exitCode));
+  (exitCode === EXIT.invalidInput ? process.stderr : process.stdout).write(text ? text + '\n' : '', () => process.exit(exitCode));
 }
