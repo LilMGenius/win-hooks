@@ -1,0 +1,48 @@
+{
+ "about": "The key paths and value types of a receipt the hand-made runner wrapper wrote on 2026-11-29 for a passing run of a dirty worktree, with no values. agenv run keeps every one of them except the two named in wrapperOnly, and adds the ones named in added.",
+ "wrapperOnly": [
+  "runner.versions.pnpm",
+  "runner.versions.playwright"
+ ],
+ "added": [
+  "repo",
+  "command",
+  "install"
+ ],
+ "keys": [
+  "tool:string",
+  "started_at:string",
+  "ended_at:string",
+  "seconds:number",
+  "worktree:string",
+  "head:string",
+  "commit:string",
+  "snapshot.over:string",
+  "snapshot.paths:array",
+  "kind:string",
+  "files:array",
+  "holder:string",
+  "concurrency:number",
+  "runner.host:string",
+  "runner.machine:string",
+  "runner.lane:string",
+  "runner.versions.node:string",
+  "runner.versions.pnpm:string",
+  "runner.versions.playwright:string",
+  "phases.snapshot_s:number",
+  "phases.push_s:number",
+  "phases.wait_s:number",
+  "phases.prepare_s:number",
+  "phases.run_s:number",
+  "tests:number",
+  "pass:number",
+  "fail:number",
+  "cancelled:number",
+  "skipped:number",
+  "todo:number",
+  "duration_ms:number",
+  "exit_code:number",
+  "error:null",
+  "log:string"
+ ]
+}

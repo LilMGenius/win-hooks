@@ -88,6 +88,20 @@ test('a passing command exits 0 and its receipt carries the keys the hand-made r
   assert.ok(existsSync(receipt.log), 'the full output is kept beside the receipt');
 });
 
+test('a receipt keeps every key path and value type of the hand-made wrapper receipt, except the two named, and adds only the three named', windowsOnly, async (t) => {
+  const w = await world(t);
+  // A dirty worktree, so the receipt carries a snapshot object as the wrapper's did.
+  writeFileSync(path.join(w.repo, 'notes.txt'), 'changed\n');
+  const done = await w.go(['node', '--test', 'passes.test.mjs']);
+  assert.equal(done.exit, 0);
+  const shape = (value, at = '') => (value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value).flatMap(([k, v]) => shape(v, at ? at + '.' + k : k)) : [at + ':' + (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value)]);
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/wrapper-receipt-keys.json', import.meta.url), 'utf8'));
+  const mine = shape(JSON.parse(readFileSync(done.receiptFile, 'utf8')));
+  const named = (list) => (key) => list.includes(key.split(':')[0]);
+  assert.deepEqual(fixture.keys.filter((k) => !named(fixture.wrapperOnly)(k)).filter((k) => !mine.includes(k)), [], 'a key or value type the wrapper wrote is missing');
+  assert.deepEqual(mine.filter((k) => !fixture.keys.includes(k)).map((k) => k.split(':')[0]).sort(), [...fixture.added].sort(), 'only the named keys are new');
+});
+
 test('a failing command exits 1 and a failing install step exits 70 with the reason in the receipt', windowsOnly, async (t) => {
   const w = await world(t);
   const failed = await w.go(['node', '-e', 'process.exit(1)']);
