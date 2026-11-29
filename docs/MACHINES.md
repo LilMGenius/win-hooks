@@ -24,7 +24,7 @@ Each job is weighed from the lightest rung up, and the verdict names what the ru
 | `agenv machine bootstrap` | Writes the script the new machine runs: SSH server, a firewall rule limited to the subnet, one public key | shipped |
 | `agenv machine specs` and `register` | Reads the machine's specification (no serial number, no user name) and writes its row in the private register, changing only that row | shipped |
 | `agenv machine lanes` | Measures how many jobs it carries at once | planned |
-| `agenv machine detach` | Removes the temporary server and rule and checks that they are gone | planned |
+| `agenv machine detach` | Stops the temporary server, removes the firewall rule it opened with --open-firewall and reads back that both are gone | shipped |
 
 ## Owners
 

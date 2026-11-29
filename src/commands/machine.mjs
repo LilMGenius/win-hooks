@@ -5,18 +5,21 @@ import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from '
 import path from 'node:path';
 import { bootstrapScript } from '../machines/bootstrap-script.mjs';
 import { startBootstrapServer } from '../machines/bootstrap-server.mjs';
+import { detach } from '../machines/detach.mjs';
+import { closeServePort, openServePort, serveRuleExists } from '../machines/firewall.mjs';
 import { upsertMachine } from '../machines/register.mjs';
 import { readSpecs, registerRow, specsScript, specsWords } from '../machines/specs.mjs';
 import { findGit } from '../machines/snapshot-commit.mjs';
 import { findSsh, powershellCommand } from '../machines/transport.mjs';
-import { lanCandidates, parseCidr } from '../machines/subnet.mjs';
+import { lanCandidates, parseCidr, toCidr } from '../machines/subnet.mjs';
 import { selectDataRoot } from '../runtime.mjs';
 import { EXIT } from '../schema.mjs';
 import { UsageError } from './context.mjs';
 
 const USAGE = [
   'usage: agenv machine bootstrap --key-file <public key file> [--also-allow <a.b.c.d/n>]... [--rule-name agenv-<name>]',
-  '       agenv machine serve --key-file <public key file> [--minutes <n>] [--once] [--bind <address>] [--subnet <a.b.c.d/n>] [--port <n>] [--also-allow <a.b.c.d/n>]...',
+  '       agenv machine serve --key-file <public key file> [--minutes <n>] [--once] [--bind <address>] [--subnet <a.b.c.d/n>] [--port <n>] [--also-allow <a.b.c.d/n>]... [--open-firewall]',
+  '       agenv machine detach',
   '       agenv machine specs --host <ssh host | local>',
   '       agenv machine register --host <ssh host | local> --id <name> [--place <text>] [--role <text>] [--reach <text>] [--state <text>] [--register <file>]',
 ].join('\n');
@@ -67,6 +70,11 @@ async function reading(values, m) {
   try { return await readSpecs(await powershellCommand({ host, ssh, script: specsScript(), env: m.env })); } catch (e) { throw new UsageError(e.message, EXIT.failure); }
 }
 
+async function detachCommand(m) {
+  const done = await detach({ stateFile: path.join(m.stateRoot, 'machine', 'serve.json') });
+  return { status: done.ok ? 'satisfied' : 'failed', exitCode: done.ok ? EXIT.ok : EXIT.failure, lines: done.lines };
+}
+
 async function specs(values, m) {
   const found = await reading(values, m);
   return { status: 'satisfied', exitCode: EXIT.ok, specs: found, lines: [...specsWords(found), 'Nothing was written. To keep it in your register of machines: agenv machine register --host ' + values.host + ' --id <a short name for it>'] };
@@ -112,14 +120,29 @@ async function serve(values, m) {
   }
   const lines = [];
   const say = (text) => (m.live ? m.live(text + '\n') : lines.push(text));
-  writeFileSync(stateFile, JSON.stringify({ pid: process.pid, host, port: server.port, token: server.token, startedAt: new Date().toISOString(), endsAt: new Date(server.endsAt).toISOString() }, null, 2));
+  // The port is let through for this network only, and the rule is recorded so detach can remove it even if this process is killed.
+  let rule = null;
+  if (values['open-firewall']) {
+    try { rule = (await openServePort({ port: server.port, remote: toCidr(subnet) })).name; } catch (e) {
+      server.close('firewall');
+      await server.done;
+      rmSync(stateFile, { force: true });
+      throw new UsageError('The firewall rule for port ' + server.port + ' could not be added (' + e.message + '). Run the command again from an elevated PowerShell, or leave out --open-firewall and allow the port yourself.', EXIT.failure);
+    }
+  }
+  writeFileSync(stateFile, JSON.stringify({ pid: process.pid, host, port: server.port, token: server.token, firewallRule: rule, startedAt: new Date().toISOString(), endsAt: new Date(server.endsAt).toISOString() }, null, 2));
   m.signal?.addEventListener('abort', () => server.close('interrupted'), { once: true });
   say('Serving the setup script on ' + host + ':' + server.port + ' to this network only, until ' + new Date(server.endsAt).toLocaleTimeString() + ' (' + minutes + ' minutes).' + (others.length ? ' Other network addresses on this machine: ' + others.join(', ') + ' (choose one with --bind).' : ''));
   say('On the other computer, open PowerShell as Administrator and paste this one line:');
   say('  irm http://' + host + ':' + server.port + '/' + server.token + ' | iex');
   say(values.once ? 'The server closes by itself after the first computer fetches it.' : 'The server closes by itself when the time is up, or run agenv machine detach.');
   const end = await server.done;
-  rmSync(stateFile, { force: true });
+  let ruleGone = true;
+  if (rule) {
+    try { await closeServePort(rule); ruleGone = !(await serveRuleExists(rule)); } catch { ruleGone = false; }
+    say(ruleGone ? 'The firewall rule ' + rule + ' was removed.' : 'The firewall rule ' + rule + ' could not be removed; run agenv machine detach from an elevated PowerShell.');
+  }
+  if (ruleGone) rmSync(stateFile, { force: true });
   if (end.served > 0) {
     say('The script was fetched ' + end.served + (end.served === 1 ? ' time' : ' times') + ' and the server is closed; nothing of it is left running here.');
     return { status: 'satisfied', exitCode: EXIT.ok, served: end.served, lines };
@@ -133,6 +156,7 @@ export async function machineCommand(values, m) {
   if (extra.length) throw new UsageError('unexpected argument: ' + extra[0] + '\n' + USAGE);
   if (sub === 'bootstrap') return bootstrap(values);
   if (sub === 'serve') return serve(values, m);
+  if (sub === 'detach') return detachCommand(m);
   if (sub === 'specs') return specs(values, m);
   if (sub === 'register') return register(values, m);
   throw new UsageError((sub ? 'unknown machine command: ' + sub : 'agenv machine needs a command') + '\n' + USAGE);

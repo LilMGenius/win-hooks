@@ -24,6 +24,17 @@ export function parseCidr(text) {
   return { address: m[1], netmask: [24, 16, 8, 0].map((s) => (mask >>> s) & 255).join('.') };
 }
 
+// The network an { address, netmask } sits in, written as a.b.c.d/n with the host bits dropped, or null when either part is not IPv4.
+export function toCidr(subnet) {
+  const base = parseIPv4(subnet.address);
+  const mask = parseIPv4(subnet.netmask);
+  if (base === null || mask === null) return null;
+  let bits = 0;
+  for (let m = mask; m & 0x80000000; m = (m << 1) >>> 0) bits++;
+  const network = (base & mask) >>> 0;
+  return [24, 16, 8, 0].map((s) => (network >>> s) & 255).join('.') + '/' + bits;
+}
+
 export function inSubnet(address, subnet) {
   const a = parseIPv4(address);
   const base = parseIPv4(subnet.address);
