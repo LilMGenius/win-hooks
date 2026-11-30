@@ -373,6 +373,10 @@ if ($Mode -eq 'Live') {
     & node (Join-Path $PSScriptRoot 'unlisted-skill-checkouts.mjs') --manifest (Join-Path $root 'manifest.json') --home (Get-LocalHome) | ForEach-Object { Write-Info $_ }
     Test-Check ($LASTEXITCODE -eq 0) 'every checkout beside the skillLinks sources that carries skills and holds its author''s commits is listed, installed from one of its remotes, or named in skillLinks.exclude with a reason; repair: add its skills folder to skillLinks.sources, install it, or exclude it with the reason'
 
+    Write-Step 'Live local marketplaces (no local plugin checkout behind its source release)'
+    & node (Join-Path $PSScriptRoot 'local-marketplace-drift.mjs') --home (Get-LocalHome) | ForEach-Object { Write-Info $_ }
+    Test-Check ($LASTEXITCODE -eq 0) 'every plugin marketplace that reads a local git checkout is at its source repository''s latest release and a fork among them has an upstream remote; repair: add the upstream remote and pull the checkout to the release'
+
     if ($IsWindows) {
         Write-Step 'Live Windows Update restart guard (no unattended restart while signed in)'
         . (Join-Path $PSScriptRoot 'restart-guard.ps1')
