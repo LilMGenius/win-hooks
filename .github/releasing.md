@@ -9,6 +9,12 @@ Write it with `git tag -s vX.Y.Z -F <notes> --cleanup=verbatim`, shaped as:
 - **`### Install` is last**, indented four spaces: a fenced block survives inside a tag message, but indenting is what the signature strip leaves alone.
 - **Credit a contribution in plain text** — `thanks to @user (#N)`, never `[@user](url)` or `[#N](url)`. GitHub builds the release page's Contributors list by scanning the body for bare `@mention` and `#issue` autolinks; wrapped in a markdown link they render identically and are counted as nothing, which is how v1.10.0 shipped its only outside contribution uncredited.
 
+**Upgrading the installed copies.** An upgrade removes the version directory every open session loaded its win-hooks hooks from, and those hooks fail until that root is back (CASE-36). Right after upgrading each host's installed copy (`codex plugin marketplace upgrade win-hooks` then `codex plugin add win-hooks@win-hooks`; Claude Code's plugin update), run the new version's patch once, before using any open session:
+
+    node <cache>/win-hooks/win-hooks/<new>/bin/win-hooks.mjs patch
+
+`<cache>` is `~/.codex/plugins/cache` or `~/.claude/plugins/cache`; one run covers both hosts. The report is the check: the first pass lists the old version as `missing root`, the `after repair` pass says `healthy` and lists it as `restored root ... links to <new>`, and replaying an open session's hook, `cmd /c "<cache>\win-hooks\win-hooks\<old>\hooks\run-hook.cmd" win-hooks heal codex --changed-only`, exits 0. A version that never ran a heal carrying CASE-36 was never recorded, so `patch` cannot name it; restart the sessions that run it.
+
 **Fixing a published release.** The tag message and the page are one artifact, so they move together or they drift.
 
 1. `gh workflow disable release` — a force-pushed tag re-triggers `release.yml` at *that tag's* commit, and `npm publish` fails on a version already on the registry.
