@@ -95,6 +95,24 @@ test('a bundle signed by a key the runner does not allow exits non-zero and writ
   assert.equal(existsSync(path.join(dir, 'runner-other')), false);
 });
 
+test('agenv machine skills packs on the leader and installs on the runner, and refuses another signer with nothing written', async () => {
+  const { main } = await import('../bin/agenv.mjs');
+  const env = { ...process.env, AGENV_STATE_ROOT: path.join(dir, 'state') };
+  const bundle = path.join(dir, 'cli.agenv-skill');
+  const packed = await main(['machine', 'skills', 'pack', skill, '--key-file', leaderKey, '--out', bundle], env);
+  assert.equal(packed.exitCode, 0, packed.text);
+  const root = path.join(dir, 'runner-cli', 'skills');
+  const installed = await main(['machine', 'skills', 'install', bundle, allowed, '--root', root], env);
+  assert.equal(installed.exitCode, 0, installed.text);
+  for (const rel of filesUnder(skill)) assert.equal(hash(path.join(root, 'example-skill', rel)), hash(path.join(skill, rel)), rel);
+  const other = pack(otherKey, path.join(dir, 'cli-other.agenv-skill'));
+  const refused = await main(['machine', 'skills', 'install', other, allowed, '--root', path.join(dir, 'runner-cli-other', 'skills')], env);
+  assert.equal(refused.exitCode, 5);
+  assert.match(refused.text, /signature does not verify/);
+  assert.equal(existsSync(path.join(dir, 'runner-cli-other')), false);
+  assert.equal((await main(['machine', 'skills', 'install', bundle], env)).exitCode, 2);
+});
+
 test('an allowed signers file with a second key is refused before anything is read', () => {
   const two = path.join(dir, 'allowed_two');
   writeFileSync(two, readFileSync(allowed, 'utf8') + 'other@example.invalid ' + readFileSync(otherKey + '.pub', 'utf8').trim().split(/\s+/).slice(0, 2).join(' ') + '\n');

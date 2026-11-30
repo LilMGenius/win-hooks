@@ -14,6 +14,7 @@ import { upsertMachine } from '../machines/register.mjs';
 import { readSpecs, registerRow, specsScript, specsWords } from '../machines/specs.mjs';
 import { powershellCommand, sshProgram } from '../machines/transport.mjs';
 import { lanCandidates, parseCidr, toCidr } from '../machines/subnet.mjs';
+import { BundleError, defaultSkillsRoot, installBundle, packSkill, sshKeygenProgram } from '../../scripts/skill-bundle.mjs';
 import { EXIT } from '../schema.mjs';
 import { dataRootOf, UsageError } from './context.mjs';
 
@@ -26,6 +27,8 @@ const USAGE = [
   '       agenv machine browser-skill --host <ssh host | local> | --print',
   '       agenv machine fetch --host <ssh host | local> --from <the session clone on that machine> --branch <name> --sha <full commit id> [--repo <your repository>]',
   '       agenv machine register --host <ssh host | local> --id <name> [--place <text>] [--role <text>] [--reach <text>] [--state <text>] [--register <file>]',
+  '       agenv machine skills pack <skill folder> --key-file <signing key> [--out <bundle file>]',
+  '       agenv machine skills install <bundle file> <allowed signers file> [--root <skills folder>]',
 ].join('\n');
 // How long the server stays up when no --minutes is given: chosen, not measured. Long enough to walk to the other computer and
 // paste one line, short enough that a server forgotten overnight is gone by the time anyone could be bothered by it.
@@ -185,9 +188,32 @@ async function serve(values, m) {
   return { status: 'failed', exitCode: end.reason === 'interrupted' ? EXIT.cancelled : EXIT.failure, served: 0, lines };
 }
 
+// A runner holds no sign-in or key, so a private skill reaches it as a bundle the leader signs (pack, on the leader) and the runner
+// checks against the leader's public key before anything lands in its skills folder (install, on the runner). scripts/skill-bundle.mjs
+// owns both; this reads the arguments and says what happened.
+async function skills(values, m, [verb, input, signers, ...extra]) {
+  if (!['pack', 'install'].includes(verb) || !input || extra.length || (verb === 'pack' ? signers !== undefined : !signers)) throw new UsageError('agenv machine skills needs pack <skill folder> or install <bundle file> <allowed signers file>.\n' + USAGE);
+  if ((values.root?.length ?? 0) > 1) throw new UsageError('--root names one skills folder for install, got ' + values.root.length + '.');
+  let program;
+  try { program = await sshKeygenProgram(m.env); } catch (e) { throw new UsageError(e.message, EXIT.failure); }
+  try {
+    if (verb === 'pack') {
+      if (!values['key-file']) throw new UsageError('Name the key that signs the bundle with --key-file <private key, or its .pub when an agent holds it>.\n' + USAGE);
+      const done = packSkill({ skillDir: input, keyFile: values['key-file'], out: values.out, keygen: program });
+      return { status: 'changed', exitCode: EXIT.ok, bundle: done.out, files: done.files, lines: ['Packed ' + done.name + ' (' + done.files.length + ' files) into ' + done.out + ' and signed its manifest. On the runner: agenv machine skills install <that file> <allowed signers file holding this key>'] };
+    }
+    const done = installBundle({ bundle: input, allowedSigners: signers, skillsRoot: values.root?.[0] ?? defaultSkillsRoot(), keygen: program });
+    return { status: 'changed', exitCode: EXIT.ok, target: done.target, files: done.files, lines: [(done.replaced ? 'Replaced ' : 'Installed ') + done.name + ' in ' + done.target + ': ' + done.files.length + ' files, signed by ' + done.principal + ' and each matching its hash.'] };
+  } catch (e) {
+    if (e instanceof BundleError) throw new UsageError(e.message, EXIT.failure);
+    throw e;
+  }
+}
+
 export async function machineCommand(values, m) {
   const [sub, ...extra] = m.args ?? [];
   if (sub === 'lanes') return lanesCommand(values, m, extra);
+  if (sub === 'skills') return skills(values, m, extra);
   if (extra.length) throw new UsageError('unexpected argument: ' + extra[0] + '\n' + USAGE);
   if (sub === 'bootstrap') return bootstrap(values);
   if (sub === 'serve') return serve(values, m);
