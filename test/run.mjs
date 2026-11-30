@@ -680,6 +680,23 @@ for (const host of ['codex', 'claude']) {
   });
 }
 
+test('CASE-36: another plugin\'s version directory removed whole is restored', (sb) => {
+  sb.install('shScript', 'case36b', 'codex');
+  const old = stageCodexCache(sb, '1.0.0');
+  sb.run('heal', 'codex');
+  // The upgrade: the next version installed, the loaded one removed whole.
+  stageCodexCache(sb, '1.1.0');
+  rmSync(old, { recursive: true, force: true });
+  assert(runFrom(old).status !== 0, 'the removed root should fail before the repair');
+  const status = sb.run('status', 'codex').out;
+  assert(!status.includes('healthy') && status.includes('demo') && status.includes('1.0.0'),
+    'status must name the missing version and not say healthy, got:\n' + status);
+  sb.run('heal', 'codex', '--changed-only');
+  const after = runFrom(old);
+  assert(after.status === 0 && after.stdout.includes('ran 1.1.0'), 'the hook should run the installed version, got ' + after.stderr);
+  assert(!existsSync(join(old, '.codex-plugin')), 'a restored root must not read as an installed version');
+});
+
 test('CASE-36: an expired root record restores nothing', (sb) => {
   const installed = stageWinHooks(sb, 'codex', '1.1.0');
   const gone = join(sb.home, '.codex/plugins/cache/win-hooks/win-hooks/1.0.0').replace(/\\/g, '/');

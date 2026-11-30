@@ -130,16 +130,39 @@ function readRecords(host, now) {
 // host's cache - a checkout run by hand is nobody's session root. Written
 // through a rename, so a concurrent heal never reads half a file; two heals
 // racing can drop one entry, which that session's next prompt writes back.
+//
+// Every version of every plugin installed in the cache is noted as well, so a
+// plugin other than win-hooks that an upgrade removes whole is also restored
+// by the heal that runs next (CASE-36). The expiry sheds the names of versions
+// nobody runs any more.
 export function recordRoot(host, root, now = Date.now()) {
-  if (!placeOf(host, root)) return;
+  const roots = [...installedRoots(host)];
+  if (placeOf(host, root)) roots.push(root);
+  if (!roots.length) return;
   try {
     const records = readRecords(host, now);
-    records[toPosix(resolve(root))] = new Date(now).toISOString();
+    for (const r of roots) records[toPosix(resolve(r))] = new Date(now).toISOString();
     mkdirSync(host.stateDir, { recursive: true });
     const tmp = recordsFile(host) + '.' + process.pid;
     writeFileSync(tmp, JSON.stringify(records, null, 2) + '\n');
     renameSync(tmp, recordsFile(host));
   } catch { /* a missing record costs a restart, never a session */ }
+}
+
+// Every version directory in the host's cache that is installed right now.
+function installedRoots(host) {
+  const manifest = host.manifestDir;
+  if (!host.cacheDir || !manifest) return [];
+  const roots = [];
+  for (const marketplace of childNames(host.cacheDir)) {
+    for (const plugin of childNames(join(host.cacheDir, marketplace))) {
+      const base = join(host.cacheDir, marketplace, plugin);
+      for (const name of childNames(base).filter((n) => !n.startsWith('.'))) {
+        if (isInstalled(join(base, name), manifest)) roots.push(join(base, name));
+      }
+    }
+  }
+  return roots;
 }
 
 // -- Finding and restoring ---------------------------------------------
