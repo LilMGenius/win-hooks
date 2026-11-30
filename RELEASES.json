@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.77.0",
+      "tag": "v0.77.0",
+      "at": "2026-11-30T14:08:21+09:00",
+      "through": "e386772b2219b725dbaac01f4756034f14440ff5",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "contract",
+          "subject": "measure a Codex hook bundle during a timeout burst",
+          "breaking": false,
+          "sha": "e386772b2219b725dbaac01f4756034f14440ff5"
+        }
+      ]
+    },
+    {
       "version": "0.76.0",
       "tag": "v0.76.0",
       "at": "2026-11-30T03:25:06+09:00",
