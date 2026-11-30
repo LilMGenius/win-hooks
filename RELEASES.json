@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.78.0",
+      "tag": "v0.78.0",
+      "at": "2026-12-01T07:09:56+09:00",
+      "through": "03a2a895059ad530db23bbf64190e0a26026003b",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "machine",
+          "subject": "hand a write session's commit back by its full id",
+          "breaking": false,
+          "sha": "03a2a895059ad530db23bbf64190e0a26026003b"
+        },
+        {
+          "type": "fix",
+          "scope": "openness",
+          "subject": "the command test no longer rewrites the repo baseline",
+          "breaking": false,
+          "sha": "ce9b2ba4e9443ede0a5e110893d6225519f19a51"
+        },
+        {
+          "type": "feat",
+          "scope": "machine",
+          "subject": "set BrowserSkill up on a machine, with one hand left",
+          "breaking": false,
+          "sha": "a3f303ed72ee38b1753ff4ca731df606a226b1f0"
+        }
+      ]
+    },
+    {
       "version": "0.77.1",
       "tag": "v0.77.1",
       "at": "2026-12-01T03:05:27+09:00",
