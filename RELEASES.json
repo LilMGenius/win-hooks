@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.78.1",
+      "tag": "v0.78.1",
+      "at": "2026-12-01T08:23:55+09:00",
+      "through": "945ec5d852bdc25586f34648d8f1bc326958516b",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "the attach skill names the one install route",
+          "breaking": false,
+          "sha": "945ec5d852bdc25586f34648d8f1bc326958516b"
+        }
+      ]
+    },
+    {
       "version": "0.78.0",
       "tag": "v0.78.0",
       "at": "2026-12-01T07:09:56+09:00",
