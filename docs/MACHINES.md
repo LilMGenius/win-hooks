@@ -24,6 +24,7 @@ Each job is weighed from the lightest rung up, and the verdict names what the ru
 | `agenv machine bootstrap` | Writes the script the new machine runs: SSH server, a firewall rule limited to the subnet, one public key | shipped |
 | `agenv machine specs` and `register` | Reads the machine's specification (no serial number, no user name) and writes its row in the private register, changing only that row | shipped |
 | `agenv machine lanes` | Runs one command in 1, 3, 6 ... lanes at once while sampling the machine, and reports the largest count measured with every job passing | shipped |
+| `agenv machine browser-skill` | Sets BrowserSkill up on a machine: its command line at the one version `manifest.json` pins, its daemon as a per-user `agenv-bsk-daemon-<hash>` task, a desktop shortcut to the extension's store page, a read-back; `--print` shows the steps and runs nothing | shipped |
 | `agenv machine detach` | Stops the temporary server, removes the firewall rule it opened with --open-firewall and reads back that both are gone | shipped |
 
 ## Owners
@@ -38,6 +39,7 @@ One module owns each operation, so a second place that needs it asks the owner.
 | The commit a run sends, with a snapshot of uncommitted changes | [src/machines/snapshot-commit.mjs](../src/machines/snapshot-commit.mjs) |
 | How a machine is reached | [src/machines/transport.mjs](../src/machines/transport.mjs) |
 | The half that runs on the machine: lanes, checkout, install, command | [src/machines/runner-job.mjs](../src/machines/runner-job.mjs) |
+| BrowserSkill on a machine: the steps and their pinned values (`machineKit.browserSkill` in [manifest.json](../manifest.json)) | [src/machines/browserskill.mjs](../src/machines/browserskill.mjs) |
 | Sending, streaming and the receipt | [src/machines/remote-run.mjs](../src/machines/remote-run.mjs) |
 | The command a person types | [src/commands/run.mjs](../src/commands/run.mjs) |
 
@@ -75,5 +77,9 @@ One JSON file per run, in the receipts folder under the state root (`agenv --sta
 3. Name the machine in your ssh configuration (`Host <name>`, `HostName <its address>`, `User <its user>`, `IdentityFile <the private half>`), then `agenv machine specs --host <name>` reads it and `agenv machine register --host <name> --id <short name>` keeps its row.
 4. Choose a runner folder on it and send work: `agenv run --host <name> --runner-root <folder> <worktree> -- <command>`.
 5. `agenv machine detach` removes the temporary server and, with `--open-firewall`, its firewall rule.
+
+### BrowserSkill
+
+`agenv machine browser-skill --host <name>` runs its steps over the same hop as a specification reading, as the machine's own user and without elevation: the command line at the pinned version through the project's own installer, the daemon as a task that starts at logon and now, and the shortcut. It then reads `bsk status --json` back. One step stays the owner's, once per machine, because the extension lives in their own Chrome profile: press the shortcut it placed (or open the store page it prints), add the extension and switch its connection on. Running the command again then shows the browser as connected. The version, installer address, port and names are `machineKit.browserSkill` in `manifest.json` and nowhere else.
 
 The setup script and the runner half are for Windows machines today; another system stops with exit 70 and says so.

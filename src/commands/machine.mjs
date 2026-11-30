@@ -3,6 +3,7 @@
 // this file reads the arguments, says in plain words what happened and what to do next, and keeps the state a later command needs.
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { browserSkillKit, browserSkillSteps, ownerStep, setUpBrowserSkill } from '../machines/browserskill.mjs';
 import { bootstrapScript } from '../machines/bootstrap-script.mjs';
 import { startBootstrapServer } from '../machines/bootstrap-server.mjs';
 import { detach } from '../machines/detach.mjs';
@@ -21,6 +22,7 @@ const USAGE = [
   '       agenv machine detach',
   '       agenv machine lanes --host <ssh host | local> --runner-root <folder> --counts <1,3,6> [--lanes <n>] [--no-install] [--out <file>] <worktree> -- <command and arguments>',
   '       agenv machine specs --host <ssh host | local>',
+  '       agenv machine browser-skill --host <ssh host | local> | --print',
   '       agenv machine register --host <ssh host | local> --id <name> [--place <text>] [--role <text>] [--reach <text>] [--state <text>] [--register <file>]',
 ].join('\n');
 // How long the server stays up when no --minutes is given: chosen, not measured. Long enough to walk to the other computer and
@@ -100,6 +102,21 @@ async function register(values, m) {
   return { status: done.changed ? 'changed' : 'satisfied', exitCode: EXIT.ok, action: done.action, lines: [words[done.action]] };
 }
 
+// Sets BrowserSkill up on the machine (or, with --print, only shows the steps), then says which step is the owner's.
+async function browserSkill(values, m) {
+  const kit = browserSkillKit();
+  if (values.print) return { status: 'satisfied', exitCode: EXIT.ok, lines: browserSkillSteps(kit).flatMap((s) => ['# ' + s.name + ': ' + s.words, s.script, '']).concat(ownerStep(kit)) };
+  const host = values.host;
+  if (!host) throw new UsageError('Name the machine with --host <the ssh host name, or local for this machine>, or show the steps with --print.\n' + USAGE);
+  let ssh = null;
+  if (host !== 'local') {
+    try { ssh = await sshProgram(m.env); } catch (e) { throw new UsageError(e.message); }
+  }
+  const done = await setUpBrowserSkill({ kit, command: (script) => powershellCommand({ host, ssh, script, env: m.env }) });
+  const next = done.ok && done.browsers === 0 ? ownerStep(kit) : done.ok ? ['A browser is connected, so BrowserSkill is ready on this computer.'] : [];
+  return { status: done.ok ? 'satisfied' : 'failed', exitCode: done.ok ? EXIT.ok : EXIT.failure, lines: [...done.lines, ...next] };
+}
+
 async function serve(values, m) {
   const script = scriptFor(values);
   const minutes = values.minutes === undefined ? SERVE_MINUTES : Number(values.minutes);
@@ -159,5 +176,6 @@ export async function machineCommand(values, m) {
   if (sub === 'detach') return detachCommand(m);
   if (sub === 'specs') return specs(values, m);
   if (sub === 'register') return register(values, m);
+  if (sub === 'browser-skill') return browserSkill(values, m);
   throw new UsageError((sub ? 'unknown machine command: ' + sub : 'agenv machine needs a command') + '\n' + USAGE);
 }

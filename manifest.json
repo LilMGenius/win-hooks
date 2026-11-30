@@ -3,6 +3,16 @@
   "command": "agenv",
   "dataRootVariable": "AGENV_DATA_ROOT",
   "taskPrefix": "agenv-",
+  "machineKit": {
+    "browserSkill": {
+      "version": "0.6.0",
+      "installerUrl": "https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.ps1",
+      "daemonPort": 52800,
+      "taskName": "agenv-bsk-daemon",
+      "extensionStoreUrl": "https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi",
+      "shortcutName": "Turn on the BrowserSkill extension"
+    }
+  },
   "tasks": {
     "cliProxyApi": {
       "taskName": "agenv-cli-proxy-api",
