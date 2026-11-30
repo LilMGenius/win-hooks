@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.79.0",
+      "tag": "v0.79.0",
+      "at": "2026-12-01T08:54:32+09:00",
+      "through": "839fce6b2e6176aab0d5191aa3b6cbff429c36e2",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "install a signed skill bundle with agenv machine skills",
+          "breaking": false,
+          "sha": "839fce6b2e6176aab0d5191aa3b6cbff429c36e2"
+        },
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "carry a private skill to a runner as a signed bundle",
+          "breaking": false,
+          "sha": "5996db6df60cca1e7bd04f0202191ebcc5ea724b"
+        }
+      ]
+    },
+    {
       "version": "0.78.1",
       "tag": "v0.78.1",
       "at": "2026-12-01T08:23:55+09:00",
