@@ -9,6 +9,8 @@ metadata:
 
 A machine that takes work is a runner, and what it may hold is the rule that shapes every step: no sign-in, signing key, token or secret. Work reaches it as a pushed commit and results come back as a receipt, so nothing on it needs trusting.
 
+Run `agenv --help` first. If it fails, the only install route is `../../references/install.md` (relative to this file), and nothing is attached until `agenv --help` exits 0.
+
 1. **Choose the role before touching anything.**
    - *Runner*: the work is heavy (tests, builds, measurements) and needs nothing the person is signed into. This is the default for such work. It is never restored from the profile.
    - *Working machine*: the person will sit at it or run sessions that need their sign-ins. Restore it from the profile with agenv load instead; attaching it as a runner would break the runner's rule the first time something needs a login.
