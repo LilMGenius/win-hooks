@@ -369,6 +369,10 @@ if ($Mode -eq 'Live') {
     & node (Join-Path $PSScriptRoot 'broken-skill-links.mjs') | ForEach-Object { Write-Info $_ }
     Test-Check ($LASTEXITCODE -eq 0) 'every link in the skill folders of ~/.agents, ~/.claude and ~/.codex points at a folder that exists; repair: relink it to its checkout or delete the link'
 
+    Write-Step 'Live skill checkouts (every checkout that carries skills reaches an agent)'
+    & node (Join-Path $PSScriptRoot 'unlisted-skill-checkouts.mjs') --manifest (Join-Path $root 'manifest.json') --home (Get-LocalHome) | ForEach-Object { Write-Info $_ }
+    Test-Check ($LASTEXITCODE -eq 0) 'every checkout beside the skillLinks sources that carries skills and holds its author''s commits is listed, installed from one of its remotes, or named in skillLinks.exclude with a reason; repair: add its skills folder to skillLinks.sources, install it, or exclude it with the reason'
+
     if ($IsWindows) {
         Write-Step 'Live Windows Update restart guard (no unattended restart while signed in)'
         . (Join-Path $PSScriptRoot 'restart-guard.ps1')
