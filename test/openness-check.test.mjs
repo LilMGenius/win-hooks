@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,9 +40,14 @@ test('the command reads a repository, fails on a new finding or a needle hit, an
   const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-openness-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const git = async (...args) => assert.equal((await run({ executable: GIT, args, cwd: dir })).exit, 0, args.join(' '));
-  const check = (...args) => run({ executable: process.execPath, args: [CHECK, ...args], cwd: dir, timeoutMs: 60_000 });
+  // The script reads and writes the baseline beside itself, so the repository under test gets its own copy of it.
+  const own = path.join(dir, 'scripts', 'openness-check.mjs');
+  const baselineBefore = readFileSync(path.join(path.dirname(CHECK), 'openness-baseline.json'), 'utf8');
+  t.after(() => assert.equal(readFileSync(path.join(path.dirname(CHECK), 'openness-baseline.json'), 'utf8'), baselineBefore, 'the repository baseline is not rewritten by a test'));
+  const check = (...args) => run({ executable: process.execPath, args: [own, ...args], cwd: dir, timeoutMs: 60_000 });
   await git('init', '--quiet');
   mkdirSync(path.join(dir, 'scripts'));
+  copyFileSync(CHECK, own);
   writeFileSync(path.join(dir, 'notes.md'), 'clean\n');
   writeFileSync(path.join(dir, 'net.md'), 'a box at 192.168.9.9\n');
   await git('add', '-A');
