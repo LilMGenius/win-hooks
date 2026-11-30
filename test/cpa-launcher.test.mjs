@@ -23,9 +23,9 @@ test('the CPA service launcher source is a file the product package ships, not a
 });
 
 // The restart launcher runs the PowerShell after its #PS marker from its own bytes, so a Desktop
-// hardlink works without a second file. It may stop only the release CLI_PROXY_API_HOME names and
+// hardlink works without a second file. It may stop only the release folders beside CLI_PROXY_API_HOME and
 // must start CPA again through the agenv task, never the binary directly.
-test('the CPA restart launcher stops only its own release and starts it through the agenv task', () => {
+test('the CPA restart launcher stops only its own releases and starts it through the agenv task', () => {
   const pairs = read('manifest.json').desktopLaunchers;
   const pair = pairs.find((p) => p.windows.endsWith('cli-proxy-api-restart.cmd'));
   assert.ok(pair, 'manifest.json desktopLaunchers lacks the restart launcher');
@@ -36,7 +36,9 @@ test('the CPA restart launcher stops only its own release and starts it through 
   assert.equal(text.split('#PS').length, 2, 'exactly one #PS marker');
   assert.ok(ps.includes(String.raw`'\agenv-cli-proxy-api'`), 'the restart targets the agenv task');
   assert.match(ps, /schtasks \/End[\s\S]*Stop-Process[\s\S]*schtasks \/Run/);
-  assert.match(ps, /ExecutablePath -ieq \$exe \}[\s\S]*Stop-Process/, 'Stop-Process must be filtered to the release executable');
+  assert.match(ps, /Where-Object \{ Test-OwnRelease \$_\.ExecutablePath \} \| ForEach-Object \{ Stop-Process/, 'Stop-Process must be filtered to our release executables');
+  assert.match(ps, /-like 'CLIProxyAPI_\*'/, 'an own release is a CLIProxyAPI_* folder beside the home');
+  assert.match(ps, /\$now = @\(Get-Holders \| Where-Object \{ \$_\.ExecutablePath -ieq \$exe \}\)/, 'the restarted process must run the current release');
   assert.doesNotMatch(ps, /Start-Process|& \$exe/, 'the proxy starts only through the scheduled task');
 });
 
