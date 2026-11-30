@@ -25,6 +25,7 @@ Each job is weighed from the lightest rung up, and the verdict names what the ru
 | `agenv machine specs` and `register` | Reads the machine's specification (no serial number, no user name) and writes its row in the private register, changing only that row | shipped |
 | `agenv machine lanes` | Runs one command in 1, 3, 6 ... lanes at once while sampling the machine, and reports the largest count measured with every job passing | shipped |
 | `agenv machine browser-skill` | Sets BrowserSkill up on a machine: its command line at the one version `manifest.json` pins, its daemon as a per-user `agenv-bsk-daemon-<hash>` task, a desktop shortcut to the extension's store page, a read-back; `--print` shows the steps and runs nothing | shipped |
+| `agenv machine fetch` | Brings a write session's branch home by the full commit id it reported, into `refs/agenv/handback/<12 hex>`; checks out, merges and signs nothing, and keeps nothing when the branch has moved past that id | shipped |
 | `agenv machine detach` | Stops the temporary server, removes the firewall rule it opened with --open-firewall and reads back that both are gone | shipped |
 
 ## Owners
@@ -40,6 +41,7 @@ One module owns each operation, so a second place that needs it asks the owner.
 | How a machine is reached | [src/machines/transport.mjs](../src/machines/transport.mjs) |
 | The half that runs on the machine: lanes, checkout, install, command | [src/machines/runner-job.mjs](../src/machines/runner-job.mjs) |
 | BrowserSkill on a machine: the steps and their pinned values (`machineKit.browserSkill` in [manifest.json](../manifest.json)) | [src/machines/browserskill.mjs](../src/machines/browserskill.mjs) |
+| Taking a write session's commits home, and reading the last line of its `STATUS.md` (`DONE`, `BLOCKED` or still open) | [src/machines/handback.mjs](../src/machines/handback.mjs) |
 | Sending, streaming and the receipt | [src/machines/remote-run.mjs](../src/machines/remote-run.mjs) |
 | The command a person types | [src/commands/run.mjs](../src/commands/run.mjs) |
 

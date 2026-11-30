@@ -4,6 +4,7 @@
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { browserSkillKit, browserSkillSteps, ownerStep, setUpBrowserSkill } from '../machines/browserskill.mjs';
+import { fetchHandback, HandbackRefusal } from '../machines/handback.mjs';
 import { bootstrapScript } from '../machines/bootstrap-script.mjs';
 import { startBootstrapServer } from '../machines/bootstrap-server.mjs';
 import { detach } from '../machines/detach.mjs';
@@ -23,6 +24,7 @@ const USAGE = [
   '       agenv machine lanes --host <ssh host | local> --runner-root <folder> --counts <1,3,6> [--lanes <n>] [--no-install] [--out <file>] <worktree> -- <command and arguments>',
   '       agenv machine specs --host <ssh host | local>',
   '       agenv machine browser-skill --host <ssh host | local> | --print',
+  '       agenv machine fetch --host <ssh host | local> --from <the session clone on that machine> --branch <name> --sha <full commit id> [--repo <your repository>]',
   '       agenv machine register --host <ssh host | local> --id <name> [--place <text>] [--role <text>] [--reach <text>] [--state <text>] [--register <file>]',
 ].join('\n');
 // How long the server stays up when no --minutes is given: chosen, not measured. Long enough to walk to the other computer and
@@ -117,6 +119,22 @@ async function browserSkill(values, m) {
   return { status: done.ok ? 'satisfied' : 'failed', exitCode: done.ok ? EXIT.ok : EXIT.failure, lines: [...done.lines, ...next] };
 }
 
+// Brings a write session's branch home by the commit id it reported, into a ref of its own; nothing is checked out, merged or signed.
+async function fetchCommand(values, m) {
+  for (const k of ['host', 'from', 'branch', 'sha']) if (!values[k]) throw new UsageError('agenv machine fetch needs --' + k + '.\n' + USAGE);
+  const repo = path.resolve(values.repo ?? '.');
+  try {
+    const got = await fetchHandback({ repo, host: values.host, from: values.from, branch: values.branch, sha: values.sha, env: m.env });
+    return { status: 'changed', exitCode: EXIT.ok, ref: got.ref, sha: got.sha, lines: [
+      'Fetched ' + got.count + (got.count === 1 ? ' commit' : ' commits') + ' of ' + values.branch + ' into ' + got.ref + ' at ' + got.sha.slice(0, 12) + '. Nothing was checked out, merged or signed.',
+      'Read it with git log --stat HEAD..' + got.ref + ', then merge or cherry-pick it and sign it yourself.',
+    ] };
+  } catch (e) {
+    if (!(e instanceof HandbackRefusal)) throw e;
+    throw new UsageError(e.message, e.exitCode);
+  }
+}
+
 async function serve(values, m) {
   const script = scriptFor(values);
   const minutes = values.minutes === undefined ? SERVE_MINUTES : Number(values.minutes);
@@ -176,6 +194,7 @@ export async function machineCommand(values, m) {
   if (sub === 'detach') return detachCommand(m);
   if (sub === 'specs') return specs(values, m);
   if (sub === 'register') return register(values, m);
+  if (sub === 'fetch') return fetchCommand(values, m);
   if (sub === 'browser-skill') return browserSkill(values, m);
   throw new UsageError((sub ? 'unknown machine command: ' + sub : 'agenv machine needs a command') + '\n' + USAGE);
 }
