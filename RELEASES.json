@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.77.1",
+      "tag": "v0.77.1",
+      "at": "2026-12-01T03:05:27+09:00",
+      "through": "6e90e4ed9d25ff4366cc8220802eb0694cc7a837",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "cli-proxy-api",
+          "subject": "restart a release the home pointer just moved past",
+          "breaking": false,
+          "sha": "6e90e4ed9d25ff4366cc8220802eb0694cc7a837"
+        }
+      ]
+    },
+    {
       "version": "0.77.0",
       "tag": "v0.77.0",
       "at": "2026-11-30T14:08:21+09:00",
