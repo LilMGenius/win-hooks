@@ -105,11 +105,22 @@ function statusOf(id) {
   return report(state) + heartbeat(state);
 }
 
-function healthy({ incompatible, issues, settings }) {
-  return !incompatible.length && !issues.length && !settings.length;
+// A root an open session runs from and cannot find is a broken session, even
+// though no hook file is wrong (CASE-36). A restored one is working, and is
+// listed so a person can see why a version directory holds only links.
+function brokenRoots(roots = []) {
+  return roots.filter((r) => r.state !== 'restored');
 }
 
-function report({ host, plugins, incompatible, issues, settings }, heading) {
+function healthy({ incompatible, issues, settings, roots }) {
+  return !incompatible.length && !issues.length && !settings.length && !brokenRoots(roots).length;
+}
+
+function rootName(r) {
+  return r.plugin + '/' + r.version + ' (' + r.marketplace + ')';
+}
+
+function report({ host, plugins, incompatible, issues, settings, roots = [] }, heading) {
   const title = '# ' + host.label + (heading ? ' ' + heading : '')
     + ' - ' + plugins.length + ' hook file(s) scanned';
   const lines = [title];
@@ -120,12 +131,17 @@ function report({ host, plugins, incompatible, issues, settings }, heading) {
     ...incompatible.map((i) => ['incompatible', i.id + '  [' + i.event + ']', i.command]),
     ...issues.map((i) => [i.type, i.plugin, i.detail]),
     ...settings.map((s) => [s.type, s.path, s.to]),
+    ...brokenRoots(roots).map((r) => [r.state + ' root', rootName(r),
+      (r.state === 'missing' ? 'removed' : 'emptied') + ' while a session may still run from it; '
+        + r.currentVersion + ' is installed']),
   ];
-  const width = Math.max(0, ...rows.map(([type]) => type.length));
-  for (const [type, subject, detail] of rows) {
-    lines.push('  ' + type.padEnd(width) + '  ' + subject + '  ' + detail);
-  }
-  if (lines.length === 1) lines.push('  healthy - every hook is Windows-compatible');
+  const info = roots.filter((r) => r.state === 'restored')
+    .map((r) => ['restored root', rootName(r), 'links to ' + r.currentVersion + ' for the sessions still running from it']);
+  const width = Math.max(0, ...[...rows, ...info].map(([type]) => type.length));
+  const line = ([type, subject, detail]) => '  ' + type.padEnd(width) + '  ' + subject + '  ' + detail;
+  lines.push(...rows.map(line));
+  if (!rows.length) lines.push('  healthy - every hook is Windows-compatible');
+  lines.push(...info.map(line));
   return lines.join('\n');
 }
 

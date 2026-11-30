@@ -174,8 +174,8 @@ function makeSandbox() {
   writeFileSync(installed, JSON.stringify({ version: 2, plugins: {} }));
 
   const codexPlugins = [];
-  const cli = (args, path) => {
-    const r = spawnSync(process.execPath, [CLI, ...args], {
+  const cli = (args, path, script = CLI) => {
+    const r = spawnSync(process.execPath, [script, ...args], {
       encoding: 'utf8',
       env: { ...process.env, HOME: home, USERPROFILE: home, PATH: path },
     });
@@ -266,6 +266,10 @@ function makeSandbox() {
 
     // Run the real CLI against this sandbox.
     run: (...args) => cli(args, dir + ';' + process.env.PATH),
+
+    // The same, from a copy of win-hooks installed elsewhere: a host's plugin
+    // cache, where the root it runs from is itself under test (CASE-36).
+    runAt: (root, ...args) => cli(args, dir + ';' + process.env.PATH, join(root, 'bin/win-hooks.mjs')),
 
     // The same, with PATH cut down to the system directory: where.exe still
     // resolves, no interpreter does, so no working Python exists (CASE-21).

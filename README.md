@@ -57,6 +57,7 @@ You installed a plugin. It works fine for everyone on a Mac. On your machine it 
 | `JSON Parse error: Unrecognized token` | An invisible byte (BOM) at the top of a config file |
 | `Cannot find module 'C:\Users...'` | Backslashes in a path getting eaten before the hook runs |
 | `hook exited with code 1` on every hook, in a Codex session that was fine an hour ago | Another Codex window updated the plugin and deleted the version this session was running |
+| win-hooks' own hooks fail in sessions opened before its update, and `patch` says healthy | The update removed the version those sessions run from; win-hooks now remembers it and puts it back |
 
 None of that is your fault. Almost every plugin is written and tested on macOS or Linux, so its hooks assume Unix tools that Windows does not have.
 

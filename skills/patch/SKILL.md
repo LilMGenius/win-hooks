@@ -33,6 +33,7 @@ being seen; find the CASE-NN root-cause write-ups in the
 | `bash: .../<interpreter>: No such file or directory` | a hook entry whose target is the interpreter name instead of the script | CASE-24 |
 | `Python was not found; run without arguments to install from the Microsoft Store` | bare `python3` resolving to the Store alias stub | CASE-09 |
 | `hook exited with code 1` on every hook of one plugin in an open Codex session, from the moment another Codex process started | that process upgraded the plugin and deleted the version directory the session loaded | CASE-35 |
+| win-hooks' own SessionStart and UserPromptSubmit hooks fail in every session opened before an upgrade, while `patch` from the new version prints `healthy` | the upgrade removed the loaded version directory whole, leaving no name to relink (fixed: `patch` now lists it as `missing root` and restores it) | CASE-36 |
 
 The two CP949-garbled errors look alike but are not: `<<(을)를 지정된 경로...` is a
 BOM-corrupted polyglot `.cmd` (CASE-01), `'node'...내부 또는 외부 명령` is a bare
@@ -75,6 +76,12 @@ there is nothing left to do. The line prefixes are a closed vocabulary:
 | `python3_stub` | A python hook with no working interpreter installed |
 | `backslash_path` | A settings.json hook command with Windows backslash paths |
 | `bare_command` | A settings.json hook command cmd.exe cannot resolve |
+
+Three more lines name a plugin version directory, not a hook, and are not issue
+types: `missing root` (removed whole while a recorded session may still run from
+it) and `emptied root` (left empty) block `healthy` until the repair restores
+them (CASE-35, CASE-36); `restored root` is one already linked to the installed
+version, listed beside `healthy` for the sessions still running from it.
 
 The `last runs` block is the heartbeat: one line per run with its duration and
 how many plugins were scanned and patched. It does not prove the hook ran, since

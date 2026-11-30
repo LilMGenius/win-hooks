@@ -15,7 +15,7 @@ import { newestMtime, readJson, writeJson, writeText } from './env.mjs';
 import { HOSTS } from './hosts.mjs';
 import { findIncompatible, patchAll } from './patch.mjs';
 import { fixSettings } from './settings.mjs';
-import { restoreStaleRoots } from './stale.mjs';
+import { recordRoot, restoreStaleRoots, staleRoots } from './stale.mjs';
 import { verify } from './verify.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,8 +85,11 @@ export function heal(hostId, { changedOnly = false } = {}) {
   const host = HOSTS[hostId];
   const started = Date.now();
   // Before the guard: an upgrade run by another process moves nothing the
-  // guard watches, and the sessions it broke are waiting on this prompt.
-  const restored = host.cacheDir ? restoreStaleRoots(host.cacheDir) : [];
+  // guard watches, and the sessions it broke are waiting on this prompt. The
+  // root this heal runs from is noted first, so the heal that runs after the
+  // next upgrade knows to put it back (CASE-36).
+  recordRoot(host, ROOT);
+  const restored = restoreStaleRoots(host);
   if (changedOnly && unchanged(host)) {
     if (!restored.length) return null;
     record(host, { dur: (Date.now() - started) + 'ms', restored: restored.length });
@@ -123,6 +126,7 @@ export function inspect(hostId) {
     incompatible: findIncompatible(host, plugins),
     issues: verify(host, { templateCmd: TEMPLATE_CMD, plugins }).issues,
     settings: fixSettings(host.settingsFile),
+    roots: staleRoots(host),
     log: readLog(host),
   };
 }

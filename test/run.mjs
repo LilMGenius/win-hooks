@@ -7,7 +7,7 @@
 // proves a CASE must name it.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   addBom, assert, assertContains, assertLacks, dispatchThrough, hookMap, read, REPO, summarize, test,
@@ -620,6 +620,75 @@ test('CASE-35: a version directory a live session still runs from is linked to t
   stageCodexCache(sb, '1.2.0');
   sb.run('heal', 'codex', '--changed-only');
   assert(runFrom(stale).stdout.includes('ran 1.2.0'), 'links should follow the newly installed version');
+});
+
+// -- Removed plugin roots (both hosts) ---------------------------------
+
+// win-hooks itself, installed into a host's plugin cache the way the host
+// installs it: one directory per version, the manifest directory marking it
+// as installed. Its own sessions' hooks name the root it was loaded from.
+const CACHE_OF = { codex: ['.codex/plugins/cache', '.codex-plugin'], claude: ['.claude/plugins/cache', '.claude-plugin'] };
+
+function stageWinHooks(sb, host, version) {
+  const [cache, manifest] = CACHE_OF[host];
+  const root = join(sb.home, cache, 'win-hooks/win-hooks', version);
+  for (const dir of ['bin', 'src', 'hooks']) cpSync(join(REPO, dir), join(root, dir), { recursive: true });
+  mkdirSync(join(root, manifest), { recursive: true });
+  writeFileSync(join(root, manifest, 'plugin.json'), JSON.stringify({ name: 'win-hooks', version }));
+  return root;
+}
+
+// What an open session does on its next prompt: run the hook command it
+// loaded, under the root that command names, through cmd.exe.
+const replayHook = (sb, root, ...args) => spawnSync(join(process.env.SystemRoot || 'C:\\Windows', 'System32/cmd.exe'),
+  ['/d', '/s', '/c', '"cmd /c "' + join(root, 'hooks/run-hook.cmd') + '" win-hooks ' + args.join(' ') + '"'],
+  { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true,
+    env: { ...process.env, HOME: sb.home, USERPROFILE: sb.home, PATH: sb.dir + ';' + process.env.PATH } });
+
+for (const host of ['codex', 'claude']) {
+  test('CASE-36: a ' + host + ' root an upgrade removed whole is restored by heal and patch', (sb) => {
+    sb.install('shScript', 'case36', host);
+    const hostArgs = host === 'codex' ? ['codex'] : [];
+    const old = stageWinHooks(sb, host, '1.0.0');
+    sb.runAt(old, 'heal', ...hostArgs, '--announce');
+
+    // The upgrade: the next version installed, the loaded one removed whole.
+    const installed = stageWinHooks(sb, host, '1.1.0');
+    rmSync(old, { recursive: true, force: true });
+
+    const status = sb.runAt(installed, 'status', host).out;
+    assert(!status.includes('healthy') && status.includes('1.0.0'),
+      'status must name the missing root and not call the host healthy, got:\n' + status);
+
+    const healed = sb.runAt(installed, 'heal', ...hostArgs, '--changed-only').out;
+    assert(healed.includes('1.0.0'), 'the restore should be reported, got: ' + healed);
+    for (const args of [['--changed-only'], ['--announce']]) {
+      const r = replayHook(sb, old, 'heal', ...hostArgs, ...args);
+      assert(r.status === 0, 'the session\'s hook should run the installed version, got '
+        + r.status + ': ' + r.stdout + r.stderr);
+    }
+    assert(!existsSync(join(old, CACHE_OF[host][1])), 'a restored root must not read as an installed version');
+
+    // The host's cleanup removes it again; a person's patch puts it back.
+    rmSync(old, { recursive: true, force: true });
+    assert(existsSync(join(installed, 'src/heal.mjs')), 'removing a restored root must not follow its links');
+    const patched = sb.runAt(installed, 'patch', host).out;
+    assert(/missing root.*1\.0\.0/.test(patched) && /restored.*1\.0\.0/.test(patched),
+      'patch must name the missing root and its restore, got:\n' + patched);
+    assert(patched.split('after repair')[1]?.includes('healthy'), 'and be healthy after repair:\n' + patched);
+    assert(replayHook(sb, old, 'heal', ...hostArgs, '--changed-only').status === 0, 'patch should restore it too');
+  });
+}
+
+test('CASE-36: an expired root record restores nothing', (sb) => {
+  const installed = stageWinHooks(sb, 'codex', '1.1.0');
+  const gone = join(sb.home, '.codex/plugins/cache/win-hooks/win-hooks/1.0.0').replace(/\\/g, '/');
+  mkdirSync(join(sb.home, '.codex/win-hooks'), { recursive: true });
+  writeFileSync(join(sb.home, '.codex/win-hooks/roots.json'),
+    JSON.stringify({ [gone]: new Date(Date.now() - 8 * 86400000).toISOString() }));
+  assert(sb.runAt(installed, 'status', 'codex').out.includes('healthy'), 'an expired record is no longer a session');
+  sb.runAt(installed, 'heal', 'codex');
+  assert(!existsSync(gone), 'an expired record must not be restored');
 });
 
 summarize('win-hooks test suite', {

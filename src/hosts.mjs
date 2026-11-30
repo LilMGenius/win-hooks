@@ -61,6 +61,10 @@ const claude = {
   // Files that change when the plugin set does. The per-prompt guard stats
   // these to rule out work without enumerating anything (CASE-26).
   registry: [join(HOME, '.claude/plugins/installed_plugins.json'), join(HOME, '.claude/settings.json')],
+  // One directory per installed plugin version, and what marks one installed
+  // (CASE-36).
+  cacheDir: join(HOME, '.claude/plugins/cache'),
+  manifestDir: '.claude-plugin',
   listPlugins: listClaudePlugins,
   // Claude replaces the command outright, so an already-patched hook is one
   // that already points at our dispatcher - which isIncompatible sees as a .cmd.
@@ -121,8 +125,10 @@ const codex = {
   // Codex records every install, removal, enable, and marketplace update in
   // config.toml, so one stat covers the whole plugin set.
   registry: [join(HOME, '.codex/config.toml')],
-  // Where Codex keeps one directory per installed plugin version (CASE-35).
+  // Where Codex keeps one directory per installed plugin version, and what
+  // marks one installed (CASE-35, CASE-36).
   cacheDir: join(HOME, '.codex/plugins/cache'),
+  manifestDir: '.codex-plugin',
   listPlugins: listCodexPlugins,
   // A hook that already carries commandWindows is patched; leave the portable
   // command alone so it still runs natively on macOS and Linux.

@@ -1,25 +1,38 @@
-// Version directories a live Codex session still runs from (CASE-35).
+// Version directories a live session still runs from (CASE-35, CASE-36).
 //
-// Codex resolves ${PLUGIN_ROOT} into a versioned cache path once, when a
-// session loads its hooks, and never again. A marketplace upgrade run by any
-// other Codex process installs the next version beside it and deletes the old
-// one, so every hook of every session already open fails from then on: the
-// session's shell reports `hook exited with code 1` and Codex shows nothing
-// else (openai/codex#31383). On Windows the deletion usually stops short of
+// A host resolves the plugin root variable into a versioned cache path once,
+// when a session loads its hooks, and never again. An upgrade run by any other
+// process installs the next version beside it and deletes the old one, so
+// every hook of every session already open fails from then on: Codex reports
+// `hook exited with code 1` and shows nothing else (openai/codex#31383).
+//
+// Two shapes of the same gap. On Windows the deletion usually stops short of
 // the directory itself, because a process the old session started still holds
-// it, and that leftover empty directory is the one place those sessions look.
+// it, and that leftover empty directory is the one place those sessions look
+// (CASE-35). When nothing held it the directory is gone whole, and its name
+// survives only where win-hooks wrote it down: every heal records the root it
+// runs from, so the heal and patch that run next from the new version know
+// which root to put back (CASE-36).
 //
-// The repair links each directory of the installed version into the emptied
-// one with a junction, so the old sessions run the new code until they end.
-// Nothing real is touched: a directory holding any real file or directory is
-// either a whole older version or an install in progress, and the restored
-// root gets no `.codex-plugin`, so it never reads as an installed version.
-// Codex's own cleanup removes a junction without following it.
+// The repair links each directory of the newest installed version into the
+// old root with a junction, so the old sessions run the new code until they
+// end. Nothing real is touched: a directory holding any real file or
+// directory is either a whole older version or an install in progress, and
+// the restored root gets no manifest directory, so it never reads as an
+// installed version. Removing a junction does not follow it.
 
-import { existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { toPosix } from './env.mjs';
 
-const MANIFEST_DIR = '.codex-plugin';
+// A record outlives the last heal from its root by 7 days. Every prompt of a
+// session running from a root re-records it, so a record only lapses once its
+// session has gone a week without a prompt from the real root (idle, or
+// already running restored, since node resolves the junctions to the installed
+// root) - longer than a session left open over a long weekend, the longest
+// idle gap seen for an open session (CASE-35's ran overnight).
+export const RECORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const RECORDS = 'roots.json';
 
 const lstatOf = (path) => {
   try {
@@ -43,15 +56,23 @@ const isRealDir = (path) => {
 };
 
 // An installed version: its manifest directory is real, not one of our links.
-const isInstalled = (root) => isRealDir(join(root, MANIFEST_DIR)) && existsSync(join(root, MANIFEST_DIR, 'plugin.json'));
+const isInstalled = (root, manifest) => isRealDir(join(root, manifest)) && existsSync(join(root, manifest, 'plugin.json'));
 
 // Empty, or holding nothing but links: what an upgrade left of a version.
-const isEmptied = (root) => isRealDir(root) && !isInstalled(root)
+const isEmptied = (root, manifest) => isRealDir(root) && !isInstalled(root, manifest)
   && childNames(root).every((name) => lstatOf(join(root, name))?.isSymbolicLink());
 
 const samePath = (a, b) => {
   const norm = (p) => resolve(String(p).replace(/^\\\\\?\\/, '')).replace(/[\\/]+$/, '').toLowerCase();
   return norm(a) === norm(b);
+};
+
+const linkedTo = (link, target) => {
+  try {
+    return lstatOf(link)?.isSymbolicLink() && samePath(readlinkSync(link), target);
+  } catch {
+    return false;
+  }
 };
 
 // Point `link` at `target`; returns whether anything changed.
@@ -66,34 +87,117 @@ function linkTo(link, target) {
   return true;
 }
 
-// The version Codex installed last. Codex copies files with their source
+// The version a host installed last. Both hosts copy files with their source
 // times, so the directory's own creation time is the install time.
-const newest = (roots) => roots
-  .map((root) => ({ root, born: statSync(root).birthtimeMs }))
-  .sort((a, b) => b.born - a.born)[0]?.root;
+function newestInstalled(base, manifest) {
+  return childNames(base).filter((name) => !name.startsWith('.')).map((name) => join(base, name))
+    .filter((root) => isInstalled(root, manifest))
+    .map((root) => ({ root, born: statSync(root).birthtimeMs }))
+    .sort((a, b) => b.born - a.born)[0]?.root;
+}
 
-// Repair every emptied version under a Codex plugin cache; returns one line
-// per version it relinked.
-export function restoreStaleRoots(cacheDir) {
-  const restored = [];
-  for (const marketplace of childNames(cacheDir)) {
-    for (const plugin of childNames(join(cacheDir, marketplace))) {
-      const base = join(cacheDir, marketplace, plugin);
-      const versions = childNames(base).filter((name) => !name.startsWith('.')).map((name) => join(base, name));
-      const current = newest(versions.filter(isInstalled));
+const linkable = (current, manifest) =>
+  childNames(current).filter((name) => name !== manifest && isRealDir(join(current, name)));
+
+// Where a root sits in a host's cache: <marketplace>/<plugin>/<version>.
+function placeOf(host, root) {
+  if (!host.cacheDir) return null;
+  const parts = toPosix(relative(host.cacheDir, root)).split('/');
+  if (parts.length !== 3 || parts.some((p) => !p || p === '..')) return null;
+  const [marketplace, plugin, version] = parts;
+  return { marketplace, plugin, version, base: dirname(resolve(root)) };
+}
+
+// -- Records -----------------------------------------------------------
+
+const recordsFile = (host) => join(host.stateDir, RECORDS);
+
+// Unexpired records: root path -> ISO time of the last heal from it.
+function readRecords(host, now) {
+  let data;
+  try {
+    data = JSON.parse(readFileSync(recordsFile(host), 'utf8'));
+  } catch {
+    return {};
+  }
+  return Object.fromEntries(Object.entries(data || {}).filter(([, at]) => {
+    const age = now - Date.parse(at);
+    return age >= 0 && age < RECORD_TTL_MS;
+  }));
+}
+
+// Note the root a heal of this host runs from, when it is a version in that
+// host's cache - a checkout run by hand is nobody's session root. Written
+// through a rename, so a concurrent heal never reads half a file; two heals
+// racing can drop one entry, which that session's next prompt writes back.
+export function recordRoot(host, root, now = Date.now()) {
+  if (!placeOf(host, root)) return;
+  try {
+    const records = readRecords(host, now);
+    records[toPosix(resolve(root))] = new Date(now).toISOString();
+    mkdirSync(host.stateDir, { recursive: true });
+    const tmp = recordsFile(host) + '.' + process.pid;
+    writeFileSync(tmp, JSON.stringify(records, null, 2) + '\n');
+    renameSync(tmp, recordsFile(host));
+  } catch { /* a missing record costs a restart, never a session */ }
+}
+
+// -- Finding and restoring ---------------------------------------------
+
+// Every root a live session may still run from that does not hold a working
+// copy, plus the ones already restored. `state` is `missing` (removed whole,
+// known from a record), `emptied` (left on disk with no working links), or
+// `restored`. Reads only: `status` reports from this.
+export function staleRoots(host, now = Date.now()) {
+  const manifest = host.manifestDir;
+  if (!host.cacheDir || !manifest) return [];
+  const found = new Map();
+  const add = (root, current, state) => {
+    const place = placeOf(host, root);
+    const key = toPosix(resolve(root)).toLowerCase();
+    if (!place || found.has(key)) return;
+    found.set(key, { ...place, root, current, currentVersion: current.slice(place.base.length + 1), state });
+  };
+
+  for (const marketplace of childNames(host.cacheDir)) {
+    for (const plugin of childNames(join(host.cacheDir, marketplace))) {
+      const base = join(host.cacheDir, marketplace, plugin);
+      const current = newestInstalled(base, manifest);
       if (!current) continue;
-
-      for (const root of versions.filter(isEmptied)) {
-        const names = childNames(current).filter((name) => name !== MANIFEST_DIR && isRealDir(join(current, name)));
-        mkdirSync(root, { recursive: true });
-        const changed = names.filter((name) => linkTo(join(root, name), join(current, name)));
-        if (changed.length) {
-          restored.push('relinked ' + plugin + '/' + root.slice(base.length + 1) + ' to ' + current.slice(base.length + 1)
-            + ' for the sessions still running from it (' + marketplace + ')');
-        }
+      for (const name of childNames(base).filter((n) => !n.startsWith('.'))) {
+        const root = join(base, name);
+        if (!isEmptied(root, manifest)) continue;
+        const whole = linkable(current, manifest).every((n) => linkedTo(join(root, n), join(current, n)));
+        add(root, current, whole ? 'restored' : 'emptied');
       }
     }
   }
-  return restored;
+
+  // Only a version of a plugin still installed is restored: an uninstall
+  // leaves nothing newer to run.
+  for (const root of Object.keys(readRecords(host, now))) {
+    const place = placeOf(host, root);
+    if (!place || lstatOf(root)) continue;
+    const current = newestInstalled(place.base, manifest);
+    if (current) add(resolve(root), current, 'missing');
+  }
+  return [...found.values()];
 }
 
+// Restore every root staleRoots finds broken; returns one line per root.
+export function restoreStaleRoots(host, now = Date.now()) {
+  const lines = [];
+  for (const s of staleRoots(host, now)) {
+    if (s.state === 'restored') continue;
+    try {
+      mkdirSync(s.root, { recursive: true });
+      for (const name of linkable(s.current, host.manifestDir)) linkTo(join(s.root, name), join(s.current, name));
+    } catch (e) {
+      lines.push('could not restore ' + s.plugin + '/' + s.version + ' - ' + e.message);
+      continue;
+    }
+    lines.push((s.state === 'missing' ? 'restored removed root ' : 'relinked ') + s.plugin + '/' + s.version
+      + ' to ' + s.currentVersion + ' for the sessions still running from it (' + s.marketplace + ')');
+  }
+  return lines;
+}

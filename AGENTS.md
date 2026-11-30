@@ -40,7 +40,7 @@ src/verify.mjs       post-patch health checks + auto-repair (issue-type vocabula
 src/settings.mjs     ~/.claude/settings.json hook-command rewrites
 src/rules.mjs        domain SSOT: what is incompatible, hook names, descriptor shapes
 src/hosts.mjs        Claude vs Codex descriptors + plugin enumeration
-src/stale.mjs        relinks a Codex plugin version an open session still runs from (CASE-35)
+src/stale.mjs        restores a plugin version an open session still runs from (CASE-35, 36)
 src/env.mjs          functional interpreter probes, encoding-safe file IO
 hooks/run-hook.cmd   cmd.exe/bash polyglot entry point (BOM-free, CASE-01)
 hooks/run.mjs        dispatcher: resolves a hook name and runs it (CASE-29)
