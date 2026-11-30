@@ -80,6 +80,21 @@ if ($Scope -in 'All', 'Npm') {
         Remove-Item -LiteralPath $folder.FullName -Recurse -Force -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $folder.FullName) { $failed += $folder.Name }
     }
+    # bun keeps its own global tree and blocks a dependency's lifecycle script until the package is in that
+    # tree's trustedDependencies (https://bun.com/docs/cli/pm, `bun pm trust`). Approving scripts only on the
+    # npm side left `bun update -g` reporting "Blocked 1 postinstall" (2026-11-25, protobufjs under omo-ai),
+    # so every bun update here trusts what it installed, and a blocked script left afterwards fails the run.
+    if (Get-Command bun -CommandType Application -ErrorAction SilentlyContinue) {
+        if ($Mode -eq 'Apply') {
+            & bun update -g
+            if ($LASTEXITCODE -ne 0) { $failed += 'bun update -g' }
+            & bun pm -g trust --all
+            if ($LASTEXITCODE -ne 0) { $failed += 'bun pm -g trust --all' }
+        }
+        $untrusted = @(& bun pm -g untrusted 2>&1 | Where-Object { "$_" -match '\[(preinstall|install|postinstall|prepare)\]' })
+        Write-Output "bun $(& bun --version) blockedScripts=$($untrusted.Count)"
+        if ($untrusted.Count -and $Mode -eq 'Apply') { $failed += 'bun blocked lifecycle scripts' }
+    }
     if ($failed) { throw "npm update failed: $($failed -join ', ')" }
 }
 
