@@ -79,4 +79,4 @@ win-hooks runs entirely on your machine and sends nothing anywhere. No telemetry
 
 ## License
 
-[MIT](LICENSE). How it works, and every failure mode it handles: [`AGENTS.md`](AGENTS.md).
+[MIT](LICENSE). See the [architecture map](AGENTS.md#architecture) and [catalogue of failure modes](AGENTS.md#known-edge-cases--scenarios).

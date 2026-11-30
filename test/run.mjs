@@ -531,8 +531,8 @@ test('CASE-32: session start announces the run, and nothing else writes to stdou
 
 // Codex skips an untrusted hook in silence, so the tempting repair is to write
 // the trust hash back. A tool that can trust itself is a supply-chain hole, and
-// a sentence in AGENTS.md does not survive the next session that meets the
-// symptom - so the ban is a gate over the shipped bytes.
+// a sentence in docs/cases/plugin-discovery-and-hosts.md does not survive the
+// next session that meets the symptom - so the ban is a gate over the shipped bytes.
 test('CASE-33: nothing shipped can grant win-hooks its own Codex hook trust', () => {
   const shipped = ['bin/win-hooks.mjs', 'hooks/run.mjs', 'hooks/run-hook.cmd',
     ...readdirSync(join(REPO, 'src')).map((f) => 'src/' + f)];

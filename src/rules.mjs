@@ -2,7 +2,7 @@
 // hook that replaces them, and what that hook's descriptor says.
 //
 // This is the one module worth reading to understand win-hooks; everything else
-// is plumbing. Each rule maps to a CASE in AGENTS.md.
+// is plumbing. Each rule maps to a CASE in docs/cases/.
 
 import { join } from 'node:path';
 import { readJson, resolvePython, writeJson } from './env.mjs';

@@ -17,8 +17,8 @@ allowed-tools: ["Bash", "Read"]
 Nearly every Windows hook failure has one of two causes: a `.sh` script cmd.exe
 cannot run, or a bare Unix command or interpreter that is not resolvable when
 the hook launches. One command fixes both. The tables below only name what is
-being seen; root-cause write-ups live in [`AGENTS.md`](../../AGENTS.md) as
-CASE-NN.
+being seen; find the CASE-NN root-cause write-ups in the
+[case catalogue](../../AGENTS.md#known-edge-cases--scenarios).
 
 ## Recognizing the error
 

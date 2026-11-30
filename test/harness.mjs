@@ -2,10 +2,10 @@
 // fixture plugin, so a run never touches real machine state.
 //
 // Coverage is derived, never asserted: a test name carries the CASE-NN it
-// covers, AGENTS.md carries the CASEs that exist, and `summarize` compares the
+// covers, docs/cases/ carries the CASEs that exist, and `summarize` compares the
 // two. Adding a CASE section without a test fails the suite.
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -41,7 +41,9 @@ export function test(name, body) {
 // down where the next person will read it.
 export function summarize(title, waived = {}) {
   const covered = new Set(results.filter((r) => r.ok).flatMap((r) => r.name.match(CASE) || []));
-  const cases = [...read(join(REPO, 'AGENTS.md')).matchAll(/^### (CASE-\d\d)/gm)].map((m) => m[1]);
+  const catalogue = join(REPO, 'docs/cases');
+  const cases = readdirSync(catalogue).filter((file) => file.endsWith('.md')).sort()
+    .flatMap((file) => [...read(join(catalogue, file)).matchAll(/^#{1,6} (CASE-\d\d):/gm)].map((m) => m[1]));
   const testable = cases.filter((c) => !waived[c]);
   const uncovered = testable.filter((c) => !covered.has(c));
   const stale = Object.keys(waived).filter((c) => !cases.includes(c) || covered.has(c));
