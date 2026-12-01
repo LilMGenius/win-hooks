@@ -15,6 +15,9 @@ import { run } from '../runtime.mjs';
 export const WATCH_GAP_MS = 60_000;
 // Launches picked in one pass start this far apart, so their runner-side steps (push, clone, copy) do not all land at once.
 const STAGGER_MS = 3000;
+// Results a pass brings home that nobody fetched: at most three a pass, since one fetch over a busy runner's SSH took 10 to 60 seconds
+// and the pass must still start the next units within minutes.
+const SWEEP_MAX = 3;
 
 const stamp = () => new Date().toLocaleString('sv-SE');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -72,6 +75,8 @@ export function readFleet(file, { queueFile, home = os.homedir() } = {}) {
     inputsRoot: raw.inputsRoot ?? raw.workspace,
     state: raw.state ?? path.join(dir, 'queue-state.json'),
     log: raw.log ?? path.join(dir, 'queue-launch.log'),
+    alertFile: raw.alertFile ?? path.join(path.dirname(raw.state ?? path.join(dir, 'queue-state.json')), 'queue-alerts.md'),
+    sweep: { hours: raw.sweep?.hours ?? 24, skip: (raw.sweep?.skip ?? []).map((p) => new RegExp(p)) },
     inputsDir: raw.inputsDir ?? path.join(dir, 'session-inputs'),
     promptsDir: raw.promptsDir ?? path.join(dir, 'launched-prompts'),
     resultsDir: raw.resultsDir ?? path.join(dir, 'sessions'),
@@ -328,6 +333,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   st.noCheckout = choice.noCheckout;
   if (shadow) {
     for (const p of choice.picks) say('would launch ' + p.unit.id + ' ' + names[p.unit.id] + ' on ' + p.runner);
+    await sweepResults({ fleet, st, loads, io, say, save, shadow: true });
     say('pass done: would launch ' + (choice.picks.map((p) => p.unit.id).join(',') || 'none') + ', ' + waitingUnits(q.units, st).length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
     return { picks: choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner })), running, free: choice.free };
   }
@@ -382,6 +388,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     save();
   })));
   const waiting = waitingUnits(q.units, st);
+  await sweepResults({ fleet, st, loads, io, say, save });
   const stillRunning = [...running, ...launchedNow];
   const waitingFor = runnableBy(waiting, { runners: fleet.runners, loads, running: stillRunning, units: q.units, place, wantsOf });
   delete st.stall;
@@ -389,6 +396,30 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   save();
   say('pass done: launched ' + (launchedNow.join(',') || 'none') + ', ' + Object.keys(st.launched).length + ' started so far, ' + waiting.length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
   return { picks: choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner })), launched: launchedNow, running, free: choice.free };
+}
+
+// Results nobody brought home: a finished session (out/DONE) on a runner that this state never launched, that no results folder here
+// holds and that no other pipeline brings home (sweep.skip), finished within sweep.hours, whether the queue or a person started it. Each
+// is fetched home, kept under found in the state and written as an alert line to the alert file beside the state.
+export async function sweepResults({ fleet, st, loads, io, say, save, shadow = false, now = Date.now() }) {
+  const known = new Set(Object.values(st.launched).map((l) => l.name));
+  const since = now - fleet.sweep.hours * 3600000;
+  let budget = SWEEP_MAX;
+  for (const runner of fleet.runners) {
+    if (!loads[runner.id] || budget <= 0) continue;
+    for (const s of await io.doneSessions(fleet, runner)) {
+      if (budget <= 0) break;
+      if (known.has(s.name) || st.found?.[s.name] || s.doneAt < since || fleet.sweep.skip.some((re) => re.test(s.name)) || fs.existsSync(path.join(fleet.resultsDir, s.name, 'out'))) continue;
+      if (shadow) { say('would fetch result ' + s.name + ' on ' + runner.id); continue; }
+      budget -= 1;
+      const got = await io.fetchEnded(fleet, runner, s.name);
+      (st.found ??= {})[s.name] = { host: runner.id, at: stamp(), doneAt: new Date(s.doneAt).toLocaleString('sv-SE'), ...got };
+      const line = 'found result ' + s.name + ' on ' + runner.id + ', done ' + st.found[s.name].doneAt + ', that nobody brought home: ' + (got.last || 'no STATUS.md line') + (got.fetch ? ' | ' + got.fetch + ' (tip ' + got.tip + ')' : '');
+      say(line);
+      fs.appendFileSync(fleet.alertFile, '- ' + stamp() + ' ' + line + '\n');
+      save();
+    }
+  }
 }
 
 // --watch: a pass now and again one minute after each pass ends, until the process is stopped. A pass that fails is logged and the next

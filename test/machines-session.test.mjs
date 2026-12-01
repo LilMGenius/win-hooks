@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { gatherInputs, launchFile, loadScript, parseLoad, publicRemote, secretFiles, startScript, statusScript } from '../src/machines/session.mjs';
+import { doneScript, gatherInputs, launchFile, loadScript, parseDone, parseLoad, publicRemote, secretFiles, startScript, statusScript } from '../src/machines/session.mjs';
 import { findGit, gitIn } from '../src/git.mjs';
 
 // The runner side of the queue as seen from this machine: the parts decided by their inputs. Every value is invented.
@@ -34,6 +34,11 @@ test('priority: a session starts at its runner\'s priority class, and at the def
 test('status: the session list reads the runner\'s sessions folder, or one session by name', () => {
   assert.match(statusScript('D:/runner'), /^Get-ChildItem 'D:\/runner\/sessions' -Directory  -ErrorAction/);
   assert.match(statusScript('D:/runner', "it's"), /-Filter 'it''s'/);
+});
+
+test('finished sessions: each session folder with out/DONE and when DONE was written', () => {
+  assert.match(doneScript('D:/runner'), /^Get-ChildItem 'D:\/runner\/sessions' -Directory .*'out\/DONE'.*LastWriteTimeUtc\.ToString\('o'\)/);
+  assert.deepEqual(parseDone('alpha 2026-01-02T03:04:05.0000000Z\r\nnot a line\r\nbeta 2026-01-02T03:05:00Z\r\n'), [{ name: 'alpha', doneAt: Date.parse('2026-01-02T03:04:05Z') }, { name: 'beta', doneAt: Date.parse('2026-01-02T03:05:00Z') }]);
 });
 
 test('origin: a session clone names the public repository, with any user or token in the remote left out', () => {

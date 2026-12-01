@@ -44,6 +44,7 @@ Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--s
 | `promptNotes`, `promptReplace` | Notes appended to every launched prompt, and `[from, to]` pairs replaced once | none |
 | `skipFolders` | Input folder names never copied, beside `node_modules`, `.git` and any `*.local` | none |
 | `preflight` | `{ command: [...] }`: your dispatch check, run for each unit about to take a slot (below) | none |
+| `sweep`, `alertFile` | `{ hours, skip }`: how far back a pass looks for finished sessions nobody brought home, and name patterns of sessions another pipeline brings home; the file each found result is written to | 24 and none; `queue-alerts.md` beside the state |
 | `models` | The model rule's files, below | below |
 
 ## The queue file and the state
@@ -76,6 +77,7 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Prompt | A retry's branch follows its run name, your replacements apply, your notes are appended | prompt |
 | Ended units | A unit no live wrapper holds and whose status is not running is fetched home and recorded; a 429, rate limit or overload marks its model throttled | pass: an ended unit |
 | Name taken | A session folder of the unit's name that this state never recorded is kept; with no live wrapper the unit runs next as `<name>-r<n>`, with a live one the session is recorded as the unit's | cut session, live session |
+| Results nobody fetched | A finished session (`out/DONE`) on a runner that no launch here recorded, no results folder here holds and no `sweep.skip` pattern names, finished within `sweep.hours`, is fetched home (three a pass), kept under `found` in the state and written as a line to the alert file; a shadow pass only names it | results |
 | Launch | Each pick gets its model, then its session; a failed start is not recorded and the unit waits | pass: an ended unit, pass: a unit whose session start fails |
 | Shadow | A shadow pass reports its picks and starts, writes, fetches and lowers nothing | shadow pass (two) |
 | Watch | A pass one minute after each pass ends; state options apply at the first | watch |

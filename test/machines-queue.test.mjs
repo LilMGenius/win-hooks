@@ -224,6 +224,7 @@ function world(t) {
     readLoads: async () => ({ 'RUNNER-A': load(5), 'RUNNER-B': load(6) }),
     roster: () => ({ names: new Set(), spaces: new Set() }),
     sessionStatus: async (fleet, runner, name) => name + ' | done exit 0, 3 turns, 9 s',
+    doneSessions: async () => [],
     fetchEnded: async (fleet, runner, name) => { calls.fetched.push(name); return { fetch: 'git fetch x refs/heads/fleet/' + name, tip: 'c'.repeat(40), last: 'DONE ' + name }; },
     gatherInputs: async (fleet, u) => ({ dir: path.join(base, 'inputs', u.name), bytes: 0, skipped: 0, shared: [] }),
     ensureShared: async () => { throw new Error('no shared input expected'); },
@@ -282,6 +283,32 @@ test('shadow pass: it reads the runners without lowering any priority', async (t
   await fillPass({ fleet: w.fleet(), queueFile: w.queueFile, shadow: true, io });
   await fillPass({ fleet: w.fleet(), queueFile: w.queueFile, io });
   assert.deepEqual(asked, [{ lower: false }, { lower: true }]);
+});
+
+// A session started on a runner by hand ran DONE there, and nobody fetched it because nothing recorded the launch.
+test('results: a finished session no launch here recorded and nobody fetched is brought home once and raised as an alert', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'x' }, sweep: { skip: ['^nightly-'] } }));
+  const fleet = w.fleet();
+  mkdirSync(path.join(fleet.resultsDir, 'fetched-before', 'out'), { recursive: true });
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U0: { name: 'u0', host: 'RUNNER-A', ended: 'earlier' } } }));
+  const now = Date.now();
+  const done = { 'RUNNER-A': [{ name: 'u0', doneAt: now - 60000 }, { name: 'nightly-0130', doneAt: now - 60000 }, { name: 'fetched-before', doneAt: now - 60000 }, { name: 'last-week', doneAt: now - 8 * 86400000 }], 'RUNNER-B': [{ name: 'hand-launch-0102', doneAt: now - 1800000 }] };
+  const io = w.io({ doneSessions: async (f, runner) => done[runner.id], readLoads: async () => ({ 'RUNNER-A': load(6), 'RUNNER-B': load(6) }) });
+  const lines = [];
+  await fillPass({ fleet, queueFile: w.queueFile, shadow: true, io, onLine: (l) => lines.push(l) });
+  assert.ok(lines.some((l) => /shadow would fetch result hand-launch-0102 on RUNNER-B$/.test(l)), lines.join('\n'));
+  assert.deepEqual(w.calls.fetched, [], 'a shadow pass fetches nothing');
+  await fillPass({ fleet, queueFile: w.queueFile, io });
+  assert.deepEqual(w.calls.fetched, ['hand-launch-0102'], 'the queue\'s own unit, another pipeline\'s session, a result already here and an old one are left alone');
+  const found = JSON.parse(readFileSync(fleet.state, 'utf8')).found['hand-launch-0102'];
+  assert.deepEqual([found.host, found.last, found.tip], ['RUNNER-B', 'DONE hand-launch-0102', 'c'.repeat(40)]);
+  const alert = readFileSync(fleet.alertFile, 'utf8');
+  assert.match(alert, /^- \S+ \S+ found result hand-launch-0102 on RUNNER-B, done \S+ \S+, that nobody brought home: DONE hand-launch-0102 \| git fetch x refs\/heads\/fleet\/hand-launch-0102 \(tip c{40}\)$/m);
+  assert.equal(fleet.alertFile, path.join(path.dirname(fleet.state), 'queue-alerts.md'));
+  await fillPass({ fleet, queueFile: w.queueFile, io });
+  assert.deepEqual(w.calls.fetched, ['hand-launch-0102'], 'a result found once is not fetched again');
 });
 
 test('settings: the fleet file must name runners, the runner folder, the workspace, the agent CLI and a model route; the rest has defaults', (t) => {

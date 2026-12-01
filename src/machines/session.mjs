@@ -103,6 +103,15 @@ export async function sessionStatus(fleet, tools, runner, name) {
   return r.out || '(no session)\n';
 }
 
+// The finished sessions of a runner: each folder of <root>/sessions with out/DONE, and when DONE was written. [{ name, doneAt }]
+export function doneScript(root) {
+  return 'Get-ChildItem ' + q(root + '/sessions') + " -Directory -ErrorAction SilentlyContinue | ForEach-Object { $f = Join-Path $_.FullName 'out/DONE'; if (Test-Path $f) { $_.Name + ' ' + (Get-Item $f).LastWriteTimeUtc.ToString('o') } }";
+}
+export const parseDone = (text) => String(text).split(/\r?\n/).map((l) => /^(\S+) (\S+)$/.exec(l.trim())).filter(Boolean).map((m) => ({ name: m[1], doneAt: Date.parse(m[2]) })).filter((s) => Number.isFinite(s.doneAt));
+export async function doneSessions(fleet, tools, runner) {
+  return parseDone((await ps(tools, runner.host, doneScript(fleet.root))).out);
+}
+
 // https://<host>/<owner>/<name>.git from a remote URL, with any user or token in it left out, so no credential can reach a runner.
 export function publicRemote(url) {
   const s = String(url ?? '').trim();
@@ -362,6 +371,7 @@ export async function runnerIo(env = process.env, home = os.homedir()) {
     readLoads: (fleet, opts) => readLoads(fleet, tools, opts),
     roster: () => localRoster(home),
     sessionStatus: (fleet, runner, name) => sessionStatus(fleet, tools, runner, name),
+    doneSessions: (fleet, runner) => doneSessions(fleet, tools, runner),
     fetchEnded: (fleet, runner, name) => fetchEnded(fleet, tools, runner, name),
     gatherInputs: (fleet, unit) => gatherInputs(fleet, tools, unit),
     ensureShared: (fleet, runner, rel) => ensureShared(fleet, tools, runner, rel),
