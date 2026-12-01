@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.81.0",
+      "tag": "v0.81.0",
+      "at": "2026-12-02T00:04:41+09:00",
+      "through": "0d93e4f0ed878ff9525b81e86fe964e3931ff9ab",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "runner skill folders follow the sources every hour",
+          "breaking": false,
+          "sha": "0d93e4f0ed878ff9525b81e86fe964e3931ff9ab"
+        }
+      ]
+    },
+    {
       "version": "0.80.0",
       "tag": "v0.80.0",
       "at": "2026-12-01T09:04:46+09:00",
