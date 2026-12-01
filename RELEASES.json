@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.82.0",
+      "tag": "v0.82.0",
+      "at": "2026-12-02T01:45:20+09:00",
+      "through": "38e3efc4110595ba58c356555ce28247b92e24aa",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "agenv run --queue starts queued sessions on runners",
+          "breaking": false,
+          "sha": "38e3efc4110595ba58c356555ce28247b92e24aa"
+        }
+      ]
+    },
+    {
       "version": "0.81.0",
       "tag": "v0.81.0",
       "at": "2026-12-02T00:04:41+09:00",
