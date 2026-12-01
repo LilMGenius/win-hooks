@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.82.1",
+      "tag": "v0.82.1",
+      "at": "2026-12-02T01:59:51+09:00",
+      "through": "e73f073448829b7522d5749db3045cbd414f6359",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "a runner keeps its own cap, memory floor and priority",
+          "breaking": false,
+          "sha": "e73f073448829b7522d5749db3045cbd414f6359"
+        }
+      ]
+    },
+    {
       "version": "0.82.0",
       "tag": "v0.82.0",
       "at": "2026-12-02T01:45:20+09:00",
