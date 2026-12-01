@@ -37,6 +37,14 @@
       "taskPath": "\\",
       "runner": "{HOME}/.local/share/show-me-the-env/link-skills.mjs",
       "log": "{HOME}/.local/share/show-me-the-env/skill-links.log"
+    },
+    "runnerSkills": {
+      "taskName": "agenv-runner-skills",
+      "taskPath": "\\",
+      "runner": "{HOME}/.local/share/show-me-the-env/runner-skills.mjs",
+      "log": "{HOME}/.local/share/show-me-the-env/runner-skills.log",
+      "minute": 5,
+      "note": "Hourly at minute 5, five minutes after agenv-skill-links refreshes this machine's links at minute 0, so each runner follows the same commits within the hour."
     }
   },
   "desktopLaunchers": [
