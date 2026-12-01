@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.80.0",
+      "tag": "v0.80.0",
+      "at": "2026-12-01T09:04:46+09:00",
+      "through": "f570d47c2a13064e7c861aa4d134faaf08ae6ce8",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "verify",
+          "subject": "fail a local plugin checkout behind its release",
+          "breaking": false,
+          "sha": "f570d47c2a13064e7c861aa4d134faaf08ae6ce8"
+        },
+        {
+          "type": "feat",
+          "scope": "verify",
+          "subject": "fail a checkout whose skills reach no agent",
+          "breaking": false,
+          "sha": "dfed1842df435b87e1231f00d68372b7d1e9ac19"
+        },
+        {
+          "type": "feat",
+          "scope": "maintain",
+          "subject": "bun's global tree is updated and trusted beside npm",
+          "breaking": false,
+          "sha": "230963f1a546bc14d2f50a18ce3db733072b1e48"
+        }
+      ]
+    },
+    {
       "version": "0.79.0",
       "tag": "v0.79.0",
       "at": "2026-12-01T08:54:32+09:00",
