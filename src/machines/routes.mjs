@@ -144,6 +144,14 @@ async function keepTunnel(t, s, { io, log, signal }) {
   }
 }
 
+// Ends the ssh that holds a tunnel only while that process number still runs the tunnel's ssh: a number is reused once its process
+// ends, and an adopted ssh is only polled by number. A number that runs something else now is let go, and keepTunnel starts a new ssh.
+async function endTunnel(t, s, io) {
+  const holder = adoptTunnels(await io.processes(), [t])[tunnelName(t)];
+  if (holder === s.pid) io.kill(s.pid);
+  else s.pid = null;
+}
+
 // Every checkMs each runner is asked which tunnel ports listen there; a port closed for two readings while its ssh runs gets that ssh
 // ended, and keepTunnel starts it again.
 async function checkPorts(tunnels, state, { io, log, signal, checkMs }) {
@@ -168,7 +176,7 @@ async function checkPorts(tunnels, state, { io, log, signal, checkMs }) {
         s.closed += 1;
         if (s.closed < 2) continue;
         log(tunnelName(t) + ': port ' + t.remote + ' does not listen on ' + host + ' while ssh ' + s.pid + ' runs; restarting it');
-        io.kill(s.pid);
+        await endTunnel(t, s, io);
         s.closed = 0;
       }
     }

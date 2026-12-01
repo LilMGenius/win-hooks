@@ -163,6 +163,21 @@ test('tunnels: a port closed on its runner for two readings while its ssh runs g
   assert.deepEqual(io.started[0], tunnelArgs(TUNNEL));
 });
 
+test('tunnels: a closed port never ends a process that took the number of a tunnel\'s ssh after it ended; a new ssh starts instead', async () => {
+  const procs = [{ pid: 60, args: 'ssh ' + tunnelArgs(TUNNEL).join(' ') }];
+  const io = fakeIo({ procs, listening: '' });
+  const lines = [];
+  const stop = new AbortController();
+  const keeping = keepTunnels({ tunnels: [TUNNEL], io, log: (l) => lines.push(l), signal: stop.signal, checkMs: 60_000 });
+  await settle(() => lines.length > 0);
+  procs[0] = { pid: 60, args: 'C:/Program Files/editor/editor.exe notes.txt' };
+  await settle(() => io.started.length === 1);
+  stop.abort();
+  await keeping;
+  assert.deepEqual(io.killed, [], 'the process now holding number 60 is left alone');
+  assert.deepEqual(io.started[0], tunnelArgs(TUNNEL));
+});
+
 test('settings: relays and tunnels come from the fleet file with their defaults, and a relay to another machine or a tunnel to an unknown runner is refused', (t) => {
   const dir = temp(t, 'fleet-');
   const file = path.join(dir, 'fleet.json');
