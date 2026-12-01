@@ -20,6 +20,7 @@ Each job is weighed from the lightest rung up, and the verdict names what the ru
 | Command | What it does | State |
 | --- | --- | --- |
 | `agenv run` | Sends the commit, runs a command in a free lane, keeps a receipt | shipped |
+| `agenv run --queue` | Starts queued agent sessions on the runners whenever a slot is free there, and starts, lists and fetches one by hand; see [QUEUE.md](./QUEUE.md) | shipped |
 | `agenv machine serve` | Serves the one-line bootstrap on the local subnet for a bounded time, to that subnet only | shipped |
 | `agenv machine bootstrap` | Writes the script the new machine runs: SSH server, a firewall rule limited to the subnet, one public key | shipped |
 | `agenv machine specs` and `register` | Reads the machine's specification (no serial number, no user name) and writes its row in the private register, changing only that row | shipped |
@@ -43,6 +44,10 @@ One module owns each operation, so a second place that needs it asks the owner.
 | BrowserSkill on a machine: the steps and their pinned values (`machineKit.browserSkill` in [manifest.json](../manifest.json)) | [src/machines/browserskill.mjs](../src/machines/browserskill.mjs) |
 | Taking a write session's commits home, and reading the last line of its `STATUS.md` (`DONE`, `BLOCKED` or still open) | [src/machines/handback.mjs](../src/machines/handback.mjs) |
 | Sending, streaming and the receipt | [src/machines/remote-run.mjs](../src/machines/remote-run.mjs) |
+| Which queued unit starts where, a pass and the watch | [src/machines/queue.mjs](../src/machines/queue.mjs) |
+| The model and effort a queued unit runs on | [src/machines/model-pick.mjs](../src/machines/model-pick.mjs) |
+| A runner's load, starting, listing and fetching an agent session, and its inputs | [src/machines/session.mjs](../src/machines/session.mjs) |
+| The agent session on the runner and its continuations | [src/machines/session-run.mjs](../src/machines/session-run.mjs) |
 | The command a person types | [src/commands/run.mjs](../src/commands/run.mjs) |
 
 ## Rules

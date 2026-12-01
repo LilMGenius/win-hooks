@@ -1,0 +1,312 @@
+// agenv run --queue: starts queued units on the runners whenever a session slot is free there, and keeps the queue's state. A pass reads
+// every runner's load over SSH, notices the units that ended and brings their results home, picks in queue order every unit that fits a
+// free slot, then starts the picks a few seconds apart; --watch runs a pass again one minute after each pass ends, so a slot an ended
+// unit freed pulls the next unit within about a minute. The decisions are the plain functions below (a test calls each one); the runner
+// side of a session is session.mjs, the model a unit gets is model-pick.mjs. --shadow runs the same pass and launches, writes and
+// fetches nothing, so a new dispatcher can be compared with the one it replaces before it takes over.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { modelSettings, pick as pickModel, shareLeft } from './model-pick.mjs';
+
+// One minute between the end of a pass and the next: a pass reads the runners over SSH in a few seconds, and a free slot is filled within
+// about a minute of the unit before it ending.
+export const WATCH_GAP_MS = 60_000;
+// Launches picked in one pass start this far apart, so their runner-side steps (push, clone, copy) do not all land at once.
+const STAGGER_MS = 3000;
+
+const stamp = () => new Date().toLocaleString('sv-SE');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const list = (v) => String(v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+// The fleet settings, from the person's own file: their runners, the folders on this machine and on the runners, the model routes and
+// what every launched prompt carries. Everything a household or company would recognise lives there, never in this code.
+export function readFleet(file, { queueFile, home = os.homedir() } = {}) {
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error('The fleet settings ' + file + ' could not be read (' + (e.code ?? e.message) + '). Its shape is in docs/MACHINES.md.'); }
+  const need = (ok, what) => { if (!ok) throw new Error('The fleet settings ' + file + ' need ' + what + '. Its shape is in docs/MACHINES.md.'); };
+  need(Array.isArray(raw.runners) && raw.runners.length && raw.runners.every((r) => /^[\w.-]+$/.test(r?.id ?? '') && /^[\w][\w@.-]*$/.test(r?.host ?? '')), 'runners, each with an id and an ssh host');
+  need(typeof raw.runnerRoot === 'string' && raw.runnerRoot, 'runnerRoot, the folder on each runner that holds sessions');
+  need(typeof raw.workspace === 'string' && raw.workspace, 'workspace, the folder on this machine that holds repository checkouts by name');
+  need(typeof raw.agentCli === 'string' && raw.agentCli, 'agentCli, the agent CLI on the runners');
+  need(typeof raw.routes?.claude === 'string', 'routes.claude, the model route a runner session reaches');
+  const dir = path.dirname(path.resolve(queueFile ?? file));
+  const root = raw.runnerRoot.replaceAll('\\', '/').replace(/\/$/, '');
+  return {
+    runners: raw.runners.map((r) => ({ id: r.id, host: r.host, machine: r.machine ?? r.id, gpu: r.gpu === true })),
+    root,
+    cap: raw.cap ?? 6,
+    minFreeGB: raw.minFreeGB ?? 3,
+    workspace: raw.workspace,
+    inputsRoot: raw.inputsRoot ?? raw.workspace,
+    state: raw.state ?? path.join(dir, 'queue-state.json'),
+    log: raw.log ?? path.join(dir, 'queue-launch.log'),
+    inputsDir: raw.inputsDir ?? path.join(dir, 'session-inputs'),
+    promptsDir: raw.promptsDir ?? path.join(dir, 'launched-prompts'),
+    resultsDir: raw.resultsDir ?? path.join(dir, 'sessions'),
+    agentCli: /^[A-Za-z]:[\\/]/.test(raw.agentCli) ? raw.agentCli.replaceAll('\\', '/') : root + '/' + raw.agentCli.replaceAll('\\', '/'),
+    cliVersion: raw.cliVersion ?? null,
+    runnerNode: raw.runnerNode ?? 'C:/Program Files/nodejs/node.exe',
+    routes: raw.routes,
+    token: raw.routeToken ?? 'relay',
+    sessionEnv: raw.sessionEnv ?? {},
+    sessionPath: raw.sessionPath ?? [],
+    sessionPrompts: raw.sessionPrompts ?? {},
+    promptNotes: raw.promptNotes ?? [],
+    promptReplace: raw.promptReplace ?? [],
+    skipFolders: raw.skipFolders ?? [],
+    models: modelSettings(raw.models ?? {}, home),
+  };
+}
+
+// A unit's touched files as comparable prefixes: "dir/name*" and "dir/name" both become "dir/name"; a prose entry keeps its first path.
+export const touched = (u) => (u.files ?? []).map((f) => String(f).split(' ')[0].replace(/\*.*$/, '').replace(/,$/, '')).filter(Boolean);
+export const isBatch = (u) => (u.files ?? []).some((f) => /\(batch;/.test(f));
+export const ledgerFile = (u) => (String(u.ledgerEntry ?? '').match(/TODO[A-Za-z0-9._-]*\.local\.md/) ?? [null])[0];
+
+// Two units collide when they could edit the same files of one repository. Units marked parallelSafe on both sides work disjoint rows
+// and write their own records. Two batch units collide only when they work the same ledger file, or either names none: with every two
+// batches of a repository counted as colliding, 55 units once waited behind three running batches while four slots sat free.
+export function overlaps(a, b) {
+  if (a.repository !== b.repository) return false;
+  if (a.parallelSafe && b.parallelSafe) return false;
+  if (isBatch(a) && isBatch(b)) return !ledgerFile(a) || !ledgerFile(b) || ledgerFile(a) === ledgerFile(b);
+  const ta = touched(a), tb = touched(b);
+  return ta.some((x) => !x.startsWith('out/') && tb.some((y) => !y.startsWith('out/') && (x.startsWith(y) || y.startsWith(x))));
+}
+
+// A unit the queue keeps for the person's own machine (its class is leader, or it starts in the leader lane) never goes to a runner.
+export const forRunners = (u) => u.machineClass !== 'leader' && !/leader lane/.test(u.startNow ?? '');
+
+// A retried unit runs under <name>-r<n>, since a runner refuses a second session of one name.
+export const runNameOf = (u, state) => u.name + (state.retry?.[u.id] ? '-r' + state.retry[u.id] : '');
+
+// --skip and --hold add to the lists the state keeps for later passes, --release takes from the hold list, and --retry counts a retry and
+// forgets the launch so the unit is picked again.
+export function applyOptions(state, { skip = [], hold = [], release = [], retry = [] } = {}) {
+  state.launched ??= {};
+  state.retry ??= {};
+  for (const id of retry) { state.retry[id] = (state.retry[id] ?? 0) + 1; delete state.launched[id]; }
+  if (skip.length) state.skip = [...new Set([...(state.skip ?? []), ...skip])];
+  if (hold.length) state.hold = [...new Set([...(state.hold ?? []), ...hold])];
+  if (release.length) state.hold = (state.hold ?? []).filter((x) => !release.includes(x));
+  return state;
+}
+
+// The skills this machine has, by name, and the namespaces a prompt writes before them (a linked checkout's plugin name, a Codex plugin's
+// folder), so a word that only looks like a skill (node:test, C:/...) is never demanded of a runner.
+export function localRoster(home = os.homedir()) {
+  const names = new Set(), spaces = new Set();
+  const dirs = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() || e.isSymbolicLink()).map((e) => e.name); } catch { return []; } };
+  const pluginOf = (dir) => { for (let d = dir; d !== path.dirname(d); d = path.dirname(d)) { const f = path.join(d, '.claude-plugin', 'plugin.json'); if (fs.existsSync(f)) { try { return JSON.parse(fs.readFileSync(f, 'utf8')).name; } catch { return null; } } } return null; };
+  const skills = path.join(home, '.agents', 'skills');
+  for (const n of dirs(skills)) if (fs.existsSync(path.join(skills, n, 'SKILL.md'))) { names.add(n); try { const ns = pluginOf(fs.realpathSync(path.join(skills, n))); if (ns) spaces.add(ns); } catch {} }
+  const cache = path.join(home, '.codex', 'plugins', 'cache');
+  for (const market of dirs(cache)) for (const plugin of dirs(path.join(cache, market))) for (const version of dirs(path.join(cache, market, plugin))) {
+    for (const n of dirs(path.join(cache, market, plugin, version, 'skills'))) if (fs.existsSync(path.join(cache, market, plugin, version, 'skills', n, 'SKILL.md'))) { names.add(n); spaces.add(plugin); }
+  }
+  return { names, spaces };
+}
+
+// The skills a prompt names, as $name or namespace:name, among those this machine has.
+export function namedSkills(text, roster) {
+  const out = new Set();
+  for (const m of text.matchAll(/(?<![\w./\\-])\$?([A-Za-z][\w-]*):([a-z0-9][a-z0-9-]*)/g)) if (roster.spaces.has(m[1]) && roster.names.has(m[2])) out.add(m[2]);
+  for (const m of text.matchAll(/\$([a-z0-9][a-z0-9-]*)(?![\w:-])/g)) if (roster.names.has(m[1])) out.add(m[1]);
+  return [...out];
+}
+
+// The runners a unit may start on, best first: the one --place names; the GPU runners for a unit whose class asks for a GPU or names a GPU
+// runner; the runner its start note names while that one has a free slot; else every runner, most free slots first.
+export function candidatesFor(u, runners, free, place = {}) {
+  if (place[u.id]) return [place[u.id]];
+  const cls = u.machineClass ?? '';
+  if (/GPU/.test(cls) || runners.some((r) => r.gpu && cls.includes(r.id))) return runners.filter((r) => r.gpu).map((r) => r.id);
+  const named = runners.find((r) => (u.startNow ?? '').includes(r.machine));
+  if (named && free[named.id] > 0) return [named.id];
+  return runners.map((r) => r.id).sort((a, b) => free[b] - free[a]);
+}
+
+// The units of one pass, in queue order. Each unit that is not started, skipped or held, belongs to a runner, has a checkout and collides
+// with no running or picked unit takes the first candidate runner with a free slot whose sessions can load every skill its prompt names.
+// Skill preflight: a runner lacking a named skill does not take the unit, since a session there would follow only the prompt's paraphrase
+// of the skill. Every unit starts from its repository's current main (commitOf), whatever base the queue pinned, since a pinned base met
+// checks main had already fixed. Returns the picks, the free slots left, the skill holds and the units with no checkout, and the lines
+// to log in order.
+export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB, only = null, place = {}, running = [], hasCheckout, commitOf, wantsOf }) {
+  const byId = Object.fromEntries(units.map((u) => [u.id, u]));
+  const free = Object.fromEntries(runners.map((r) => [r.id, loads[r.id] && loads[r.id].freeGB >= minFreeGB ? Math.max(0, cap - loads[r.id].running) : 0]));
+  const picks = [], notes = [];
+  const skillHeld = { ...(state.skillHeld ?? {}) }, noCheckout = [...(state.noCheckout ?? [])];
+  for (const u of units) {
+    if (only && !only.includes(u.id)) continue;
+    if (state.launched[u.id] || (state.skip ?? []).includes(u.id) || (state.hold ?? []).includes(u.id)) continue;
+    if (!forRunners(u)) continue;
+    const [repo, ref] = String(u.base).split('@');
+    if (!hasCheckout(repo)) {
+      if (!noCheckout.includes(u.id)) { notes.push('skip ' + u.id + ': repository ' + repo + ' has no checkout in the workspace'); noCheckout.push(u.id); }
+      continue;
+    }
+    const live = [...running, ...picks.map((p) => p.unit.id)].map((id) => byId[id]).filter(Boolean);
+    if (live.some((x) => overlaps(x, u))) continue;
+    const candidates = candidatesFor(u, runners, free, place);
+    const wants = wantsOf(u);
+    const lacks = (id) => (loads[id]?.skills ? wants.filter((n) => !loads[id].skills.has(n)) : wants);
+    const runner = candidates.find((id) => free[id] > 0 && !lacks(id).length);
+    if (!runner) {
+      const short = candidates.filter((id) => free[id] > 0 && lacks(id).length);
+      if (short.length) {
+        const why = short.map((id) => id + ' lacks ' + lacks(id).join(',')).join('; ');
+        if (skillHeld[u.id] !== why) notes.push('skill preflight held ' + u.id + ': ' + why);
+        skillHeld[u.id] = why;
+      }
+      continue;
+    }
+    delete skillHeld[u.id];
+    const sha = await commitOf(repo, ref);
+    if (!sha) { notes.push('skip ' + u.id + ': ' + u.base + ' resolves to no commit'); continue; }
+    picks.push({ unit: u, runner, repo, sha });
+    free[runner] -= 1;
+  }
+  return { picks, free, skillHeld, noCheckout, notes };
+}
+
+// The units still waiting for a runner: not started, skipped, held, kept for the person's machine or without a checkout.
+export const waitingUnits = (units, state) => units.filter((u) => !state.launched[u.id] && !(state.skip ?? []).includes(u.id) && !(state.hold ?? []).includes(u.id) && forRunners(u) && !(state.noCheckout ?? []).includes(u.id));
+
+// For each runner, how many waiting units could start there once it had a free slot: placement allows it, its sessions have the named
+// skills, and no running unit collides with the unit. A board that shows a runner's free slots reads this beside them.
+export function runnableBy(waiting, { runners, loads, running, units, place = {}, wantsOf }) {
+  const byId = Object.fromEntries(units.map((u) => [u.id, u]));
+  const live = running.map((id) => byId[id]).filter(Boolean);
+  const anywhere = Object.fromEntries(runners.map((r) => [r.id, 1]));
+  const counts = Object.fromEntries(runners.map((r) => [r.id, 0]));
+  for (const u of waiting) {
+    if (live.some((x) => overlaps(x, u))) continue;
+    const wants = wantsOf(u);
+    for (const id of candidatesFor(u, runners, anywhere, place)) if (!loads[id]?.skills || wants.every((n) => loads[id].skills.has(n))) counts[id] += 1;
+  }
+  return counts;
+}
+
+// The prompt a session gets: a retry's branch follows its run name, the person's replacements apply, and their notes are appended.
+export function promptText(text, { unit, runName, notes = [], replace = [] }) {
+  let t = runName !== unit.name ? text.split('fleet/' + unit.name).join('fleet/' + runName) : text;
+  for (const [from, to] of replace) t = t.replace(from, to);
+  if (notes.length) t += '\n' + notes.join('\n') + '\n';
+  return t;
+}
+
+function loadState(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { launched: {}, skip: [], hold: [] }; throw new Error('The queue state ' + file + ' could not be read: ' + e.message); }
+}
+function saveState(file, state) {
+  const tmp = file + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 1) + '\n');
+  fs.renameSync(tmp, file);
+}
+
+// One pass. io is the runner side (session.mjs) and git; a test passes its own. Returns what the pass did, or in shadow mode what it would.
+export async function fillPass({ fleet, queueFile, options = {}, shadow = false, io, onLine = () => {} }) {
+  const say = (s) => { const line = stamp() + ' ' + (shadow ? 'shadow ' : '') + s; if (!shadow) fs.appendFileSync(fleet.log, line + '\n'); onLine(line); };
+  const q = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
+  const st = applyOptions(loadState(fleet.state), { skip: list(options.skip), hold: list(options.hold), release: list(options.release), retry: list(options.retry) });
+  const save = () => { if (!shadow) saveState(fleet.state, st); };
+  const names = Object.fromEntries(q.units.map((u) => [u.id, runNameOf(u, st)]));
+  const runnerOf = (id) => fleet.runners.find((r) => r.id === id);
+  const place = Object.fromEntries(list(options.place).map((x) => x.split('=')));
+  for (const [id, runner] of Object.entries(place)) if (!runnerOf(runner)) throw new Error('--place ' + id + '=' + runner + ': no runner ' + runner + ' in the fleet settings');
+  const pins = Object.fromEntries(list(options.effort).map((x) => x.split('=')));
+  const cap = options.cap ? Number(options.cap) : fleet.cap;
+  const loads = await io.readLoads(fleet);
+  const roster = io.roster();
+  const wantsOf = (u) => { try { return namedSkills(fs.readFileSync(path.resolve(fleet.inputsRoot, u.prompt), 'utf8'), roster); } catch { return []; } };
+
+  // Which launched units still run: a session wrapper holding its folder, confirmed by the session status when it is gone.
+  const running = [];
+  for (const [id, l] of Object.entries(st.launched)) {
+    if (l.ended) continue;
+    if (loads[l.host]?.names.includes(l.name)) { running.push(id); continue; }
+    const runner = runnerOf(l.host);
+    const s = runner ? (await io.sessionStatus(fleet, runner, l.name)).trim() : 'no runner ' + l.host + ' in the fleet settings';
+    if (/running since/.test(s)) { running.push(id); continue; }
+    if (shadow) continue;
+    Object.assign(l, { ended: stamp(), endStatus: s.slice(0, 300) }, runner ? await io.fetchEnded(fleet, runner, l.name) : {});
+    // A session that ended on a 429 marks its model throttled; the model pick moves new units off it for a while.
+    if (/\b429\b|rate.?limit|overloaded/i.test(l.endStatus + ' ' + (l.last ?? ''))) { (st.throttled ??= {})[l.model] = Date.now(); say('throttled ' + l.model + ': ' + id + ' ended on a 429'); }
+    say('ended ' + id + ' ' + l.name + ' on ' + l.host + ': ' + (l.last || s.slice(0, 160)) + (l.fetch ? ' | ' + l.fetch + ' (tip ' + l.tip + ')' : ''));
+    save();
+  }
+  say('pass: running ' + (running.join(',') || 'none') + ' | ' + fleet.runners.map((r) => { const l = loads[r.id]; return r.id + ' ' + (l ? l.running + '/' + cap + ' sessions (' + (l.names.join(',') || '-') + '), ' + l.freeGB + ' GB free' : 'unread'); }).join(' | '));
+  const fetched = new Set();
+  const commitOf = async (repo, ref) => {
+    if (!shadow && !fetched.has(repo)) { await io.git(path.join(fleet.workspace, repo), ['fetch', '-q', 'origin']); fetched.add(repo); }
+    return (await io.git(path.join(fleet.workspace, repo), ['rev-parse', 'origin/main'])).trim() || ref;
+  };
+  const hasCheckout = (repo) => /^[A-Za-z0-9._-]+$/.test(repo) && fs.existsSync(path.join(fleet.workspace, repo, '.git'));
+  const choice = await chooseUnits({ units: q.units, state: st, runners: fleet.runners, loads, cap, minFreeGB: fleet.minFreeGB, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf });
+  for (const n of choice.notes) say(n);
+  st.skillHeld = choice.skillHeld;
+  st.noCheckout = choice.noCheckout;
+  if (shadow) {
+    for (const p of choice.picks) say('would launch ' + p.unit.id + ' ' + names[p.unit.id] + ' on ' + p.runner);
+    say('pass done: would launch ' + (choice.picks.map((p) => p.unit.id).join(',') || 'none') + ', ' + waitingUnits(q.units, st).length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
+    return { picks: choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner })), running, free: choice.free };
+  }
+
+  // Inputs, and the shared copies the picks need (once per runner and folder, before any launch).
+  for (const p of choice.picks) {
+    p.inputs = await io.gatherInputs(fleet, p.unit);
+    const text = fs.readFileSync(path.resolve(fleet.inputsRoot, p.unit.prompt), 'utf8');
+    p.prompt = path.join(fleet.promptsDir, names[p.unit.id] + '.md');
+    fs.mkdirSync(fleet.promptsDir, { recursive: true });
+    fs.writeFileSync(p.prompt, promptText(text, { unit: p.unit, runName: names[p.unit.id], notes: fleet.promptNotes, replace: fleet.promptReplace }));
+  }
+  const sharedAt = {};
+  for (const p of choice.picks) for (const rel of p.inputs.shared) {
+    const key = p.runner + ' ' + rel;
+    if (sharedAt[key] !== undefined) continue;
+    try { const s = await io.ensureShared(fleet, runnerOf(p.runner), rel); sharedAt[key] = s.remote; say('shared ' + rel + ' on ' + p.runner + (s.copied ? ' copied (' + Math.round(s.bytes / 1048576) + ' MB)' : ' already there')); }
+    catch (e) { sharedAt[key] = null; say('shared ' + rel + ' on ' + p.runner + ' FAILED: ' + e.message); }
+  }
+  const launchedNow = [];
+  await Promise.all(choice.picks.map((p, i) => sleep(i * STAGGER_MS).then(async () => {
+    const { unit: u, runner } = p;
+    const name = names[u.id], minutes = u.minutes ?? 60;
+    if (p.inputs.shared.some((rel) => !sharedAt[runner + ' ' + rel])) { say('launch HELD ' + u.id + ': its shared input could not be placed on ' + runner); return; }
+    const chosen = pickModel(u, fleet.models, { claudeShareLeft: shareLeft(fleet.models.shareFile), effortPin: pins[u.id] ?? u.effort ?? null, throttled: st.throttled ?? {} });
+    say('pick ' + u.id + ' -> ' + chosen.model + ' ' + chosen.effort + ': ' + chosen.basis);
+    if (chosen.held) { say('launch HELD ' + u.id + ': a visual unit would start on ' + chosen.model + ', not Fable'); return; }
+    const started = await io.startSession(fleet, runnerOf(runner), {
+      name, promptFile: p.prompt, repoDir: path.join(fleet.workspace, p.repo), sha: p.sha, mode: 'write', model: chosen.model, effort: chosen.effort, minutes,
+      branch: 'fleet/' + name, inputsDir: p.inputs.bytes > 0 || p.inputs.skipped || p.inputs.shared.length ? p.inputs.dir : null,
+      links: p.inputs.shared.map((rel) => ({ rel, target: sharedAt[runner + ' ' + rel] })),
+    });
+    say((started.ok ? 'launched ' : 'launch FAILED ') + u.id + ' ' + name + ' on ' + runner + ' (' + chosen.model + ', ' + minutes + ' min, inputs ' + Math.round(p.inputs.bytes / 1048576) + ' MB' + (p.inputs.shared.length ? ' + shared ' + p.inputs.shared.join(',') : '') + ', ' + p.inputs.skipped + ' left out)' + (started.ok ? '' : ': ' + started.message.slice(-300)));
+    if (!started.ok) return;
+    st.launched[u.id] = { name, host: runner, at: stamp(), model: chosen.model, minutes, effort: chosen.effort };
+    launchedNow.push(u.id);
+    save();
+  })));
+  const waiting = waitingUnits(q.units, st);
+  const stillRunning = [...running, ...launchedNow];
+  const waitingFor = runnableBy(waiting, { runners: fleet.runners, loads, running: stillRunning, units: q.units, place, wantsOf });
+  delete st.stall;
+  st.lastPass = { at: stamp(), launched: launchedNow, waiting: waiting.length, free: choice.free, waitingFor };
+  save();
+  say('pass done: launched ' + (launchedNow.join(',') || 'none') + ', ' + Object.keys(st.launched).length + ' started so far, ' + waiting.length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
+  return { picks: choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner })), launched: launchedNow, running, free: choice.free };
+}
+
+// --watch: a pass now and again one minute after each pass ends, until the process is stopped. A pass that fails is logged and the next
+// one runs on time, since one bad input once aborted a whole pass. --skip, --hold, --release and --retry change the kept state once, at
+// the first pass; --only, --place, --cap and --effort hold for every pass.
+export async function watchQueue(ctx, { gapMs = WATCH_GAP_MS, signal } = {}) {
+  let pass = ctx;
+  while (!signal?.aborted) {
+    try { await fillPass(pass); } catch (e) { const line = stamp() + ' pass error: ' + e.message; if (!ctx.shadow) fs.appendFileSync(ctx.fleet.log, line + '\n'); ctx.onLine?.(line); }
+    const { skip, hold, release, retry, ...each } = ctx.options ?? {};
+    pass = { ...ctx, options: each };
+    await sleep(gapMs);
+  }
+}

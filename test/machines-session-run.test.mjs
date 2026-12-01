@@ -1,0 +1,212 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// The session wrapper that runs on a runner, against a test double of the agent CLI: a write session that ends its turn with no DONE or
+// BLOCKED line in STATUS.md runs again on the same conversation until it writes one, and the guards stop the chain. Windows only: the
+// wrapper finds what a CLI left running through Windows' process table.
+const windowsOnly = { skip: process.platform !== 'win32' && 'the wrapper reads the Windows process table' };
+const here = path.dirname(fileURLToPath(import.meta.url));
+const RUN = path.join(here, '..', 'src', 'machines', 'session-run.mjs');
+const FAKE = path.join(here, 'fixtures', 'fake-agent-cli.mjs');
+const ASKS = 'Write STATUS.md at the root of your work folder; its last line is DONE x <sha> or BLOCKED x <reason>.';
+// The model route the wrapper probes before a continuation: a server in its own process, since spawnSync blocks this one.
+async function server(script) {
+  const p = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const port = await new Promise((r) => p.stdout.once('data', (d) => r(Number(String(d).trim()))));
+  return { base: 'http://127.0.0.1:' + port, stop: () => p.kill() };
+}
+const listen = '.listen(0, "127.0.0.1", function () { console.log(this.address().port); })';
+const up = process.platform === 'win32' ? await server('require("http").createServer((q, s) => { s.writeHead(200); s.end(); })' + listen) : null;
+after(() => up?.stop());
+
+function session({ prompt = ASKS, mode = 'write', effort = null, route = up.base, more = {} } = {}) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'agenv-session-run-'));
+  fs.mkdirSync(path.join(d, 'work'));
+  fs.writeFileSync(path.join(d, 'prompt.txt'), prompt);
+  fs.writeFileSync(path.join(d, 'launch.json'), JSON.stringify({ mode, model: 'fake', minutes: 30, effort, cli: FAKE, routes: { claude: route }, token: 'placeholder', env: { FAKE_EXTRA: 'from launch.json' }, ...more }));
+  return d;
+}
+const env = (plan, more = {}) => ({ ...process.env, SESSION_RUN_POLL_MS: '1000', SESSION_RUN_AFTER_ANSWER_MS: '2000', SESSION_RUN_GRACE_MS: '2000', FAKE_WORK_MS: '3000', FAKE_PLAN: plan, ...more });
+const run = (args, plan, more = {}) => spawnSync(process.execPath, [RUN, ...args], { env: env(plan, more), encoding: 'utf8', timeout: 180000 });
+const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
+const json = (d, f) => JSON.parse(read(d, f));
+const lastLine = (d) => read(d, 'work/STATUS.md').trim().split(/\r?\n/).at(-1);
+// Answers only: a resumed run also prints an empty result of no turn first.
+const results = (d) => read(d, 'out/stream.jsonl').split('\n').filter((l) => l.includes('"type":"result"') && !l.includes('"num_turns":0')).length;
+const calls = (d) => read(d, 'work/calls.jsonl').trim().split('\n').map((l) => JSON.parse(l));
+
+test('continuation: with no DONE or BLOCKED line it waits for the background child, continues the conversation once and ends on DONE', windowsOnly, () => {
+  const d = session();
+  const r = run([d], 'background');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(lastLine(d), /^DONE fake-session/);
+  const c = calls(d);
+  assert.equal(c.length, 2);
+  assert.deepEqual([c[0].resume, c[1].resume], [null, 'fake-conversation-1']);
+  assert.match(c[1].prompt, /Do not end your turn until the last line of STATUS\.md is DONE or BLOCKED/);
+  assert.deepEqual([c[0].background, c[0].maxTimeout, c[0].gitPrompt, c[0].baseUrl, c[0].extra, c[0].model], ['1', '2700000', '0', up.base, 'from launch.json', 'fake']);
+  assert.equal(results(d), 2);
+  const st = json(d, 'out/status.json');
+  assert.deepEqual([st.continues, st.continueStop], [1, 'STATUS.md ends with DONE']);
+  assert.equal(json(d, 'out/continues.json').count, 1);
+  assert.ok(fs.existsSync(path.join(d, 'out/DONE')));
+  assert.match(read(d, 'out/runner.log'), /waiting for \d+ left-over processes before continuing: .*node\.exe/);
+  assert.match(read(d, 'out/runner.log'), /the left-over processes ended by themselves/);
+  assert.equal(read(d, 'out/result.md').trim(), 'continued answer');
+});
+
+test('continuation prompts: launch.json may carry the person\'s own wording', windowsOnly, () => {
+  const d = session({ more: { continuePrompt: 'Finish what you started; write DONE or BLOCKED in STATUS.md.' } });
+  assert.equal(run([d], 'background').status, 0);
+  assert.equal(calls(d)[1].prompt, 'Finish what you started; write DONE or BLOCKED in STATUS.md.');
+});
+
+test('effort: an effort reaches the CLI and the records, and one the CLI lacks is refused before any call', windowsOnly, () => {
+  const d = session({ effort: 'high' });
+  assert.equal(run([d], 'blocked').status, 0);
+  assert.equal(calls(d)[0].effort, 'high');
+  assert.deepEqual([json(d, 'out/session.json').effort, json(d, 'out/status.json').effort], ['high', 'high']);
+  const e = session({ effort: 'turbo' });
+  assert.notEqual(run([e], 'blocked').status, 0);
+  assert.ok(!fs.existsSync(path.join(e, 'work', 'calls.jsonl')), 'no CLI call with an effort it does not take');
+  assert.match(read(e, 'out/runner.log'), /effort turbo is not one the CLI takes/);
+});
+
+test('blocked: a BLOCKED line ends the session without a continuation', windowsOnly, () => {
+  const d = session();
+  assert.equal(run([d], 'blocked').status, 0);
+  assert.equal(calls(d).length, 1);
+  assert.equal(json(d, 'out/status.json').continueStop, 'STATUS.md ends with BLOCKED');
+});
+
+test('cap: a session that never writes DONE stops after three continuations', windowsOnly, () => {
+  const d = session();
+  assert.equal(run([d], 'never').status, 0);
+  assert.equal(calls(d).length, 4);
+  const st = json(d, 'out/status.json');
+  assert.equal(st.continues, 3);
+  assert.match(st.continueStop, /^continued 3 times/);
+});
+
+test('no continuation: a prompt without STATUS.md, or a read session, runs once', windowsOnly, () => {
+  const a = session({ prompt: 'Answer in result.md.' });
+  assert.equal(run([a], 'never').status, 0);
+  assert.equal(json(a, 'out/status.json').continueStop, 'its prompt keeps no STATUS.md');
+  const b = session({ mode: 'read' });
+  assert.equal(run([b], 'never').status, 0);
+  assert.equal(json(b, 'out/status.json').continueStop, 'a read session is not continued');
+  assert.ok(!calls(b)[0].allowed.split(',').includes('Edit'));
+});
+
+// A session an earlier wrapper ran: its settings, its conversation and a STATUS.md that says it is still working.
+function olderSession() {
+  const d = session();
+  fs.mkdirSync(path.join(d, 'out'));
+  const began = new Date(Date.now() - 600000).toISOString();
+  fs.writeFileSync(path.join(d, 'out/session.json'), JSON.stringify({ mode: 'write', model: 'fake', minutes: 30, startedAt: began }));
+  fs.writeFileSync(path.join(d, 'out/stream.jsonl'), JSON.stringify({ type: 'system', subtype: 'init', model: 'fake-model', session_id: 'older-7' }) + '\n' + JSON.stringify({ type: 'result', subtype: 'success', is_error: false, num_turns: 9, duration_ms: 300000, total_cost_usd: 1, session_id: 'older-7', result: 'the check runs in the background' }) + '\n');
+  fs.writeFileSync(path.join(d, 'work/STATUS.md'), '- running: the full check on 8ae5ed7.\n');
+  return d;
+}
+
+test('--resume: continues a session an earlier wrapper ended, on its conversation, within what is left of its budget', windowsOnly, () => {
+  const d = olderSession();
+  fs.writeFileSync(path.join(d, 'out/DONE'), 'x\n');
+  fs.writeFileSync(path.join(d, 'pid.txt'), '999991 999992\n');
+  assert.equal(run(['--resume', d], 'background').status, 0);
+  assert.equal(calls(d)[0].resume, 'older-7');
+  assert.match(lastLine(d), /^DONE /);
+  const st = json(d, 'out/status.json');
+  assert.equal(st.continues, 1);
+  assert.ok(st.durationMs >= 300000, 'the first run counts against the budget');
+  assert.equal(st.costUsdByCli, 1.01);
+});
+
+function isAlive(pid) { try { process.kill(pid, 0); return true; } catch { return false; } }
+
+test('--after: waits for a running wrapper, ends it when it outlives its answer, then continues', windowsOnly, () => {
+  const d = olderSession();
+  const older = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(d, 'pid.txt'), older.pid + ' 999993\n');
+  const r = run(['--after', d], 'background');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(read(d, 'out/runner.log'), /running wrapper: it still waited after the answer, so it was ended/);
+  assert.equal(isAlive(older.pid), false);
+  assert.match(lastLine(d), /^DONE /);
+  assert.equal(json(d, 'out/status.json').continues, 1);
+});
+
+test('model route: a run that ends on the route failing waits until the route answers and continues, outside the continuation cap', windowsOnly, async () => {
+  const down = await server('let n = 0; require("http").createServer((q, s) => { n++; s.writeHead(n <= 2 ? 503 : 200); s.end(); })' + listen);
+  try {
+    const d = session({ route: down.base });
+    const r = run([d], 'route', { SESSION_RUN_ROUTE_POLL_MS: '300' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(calls(d).length, 3);
+    assert.match(lastLine(d), /^DONE fake-session/);
+    assert.match(calls(d)[1].prompt, /The model connection dropped/);
+    const log = read(d, 'out/runner.log');
+    assert.match(log, /the model route does not answer \(HTTP 503\), waiting up to 20 min/);
+    assert.match(log, /the model route answers again after \d+ s/);
+    assert.match(log, /continuation after the model route failed, 2 of 4/);
+    const st = json(d, 'out/status.json');
+    assert.equal(st.continueStop, 'STATUS.md ends with DONE');
+    assert.deepEqual([st.continues, st.routeContinues], [0, 2]);
+  } finally { down.stop(); }
+});
+
+test('model route: a route that does not come back ends the session with that reason', windowsOnly, async () => {
+  const dead = await server('require("http").createServer((q, s) => { s.writeHead(502); s.end(); })' + listen);
+  try {
+    const d = session({ route: dead.base });
+    assert.equal(run([d], 'route', { SESSION_RUN_ROUTE_POLL_MS: '200', SESSION_RUN_ROUTE_WAIT_MS: '1500' }).status, 0);
+    assert.equal(calls(d).length, 1);
+    assert.match(json(d, 'out/status.json').continueStop, /^the model route did not answer for \d+ min \(HTTP 502\)$/);
+  } finally { dead.stop(); }
+});
+
+test('--resume by hand: runs once more a session whose last continuation left STATUS.md as it was', windowsOnly, () => {
+  const d = session();
+  assert.equal(run([d], 'still').status, 0);
+  assert.equal(json(d, 'out/status.json').continueStop, 'the last continuation left STATUS.md as it was');
+  assert.equal(run(['--resume', d], 'background').status, 0);
+  assert.equal(calls(d).length, 3);
+  assert.match(lastLine(d), /^DONE /);
+  assert.equal(json(d, 'out/status.json').continues, 2);
+});
+
+test('note: --resume with --note gives the note word for word as one turn on the conversation, even after DONE', windowsOnly, () => {
+  const d = olderSession();
+  fs.writeFileSync(path.join(d, 'work/STATUS.md'), 'DONE x 1234abcd\n');
+  fs.writeFileSync(path.join(d, 'out/DONE'), 'x\n');
+  fs.writeFileSync(path.join(d, 'pid.txt'), '999991 999992\n');
+  const file = path.join(d, 'note.md');
+  const words = 'ADDENDUM, binding for out/SCRIPT.md.\nThe owner adds: "cut it to about 5 seconds".\n';
+  fs.writeFileSync(file, words);
+  assert.equal(run(['--resume', d, '--note', file], 'still').status, 0);
+  const c = calls(d);
+  assert.equal(c.length, 1);
+  assert.deepEqual([c[0].resume, c[0].prompt], ['older-7', words]);
+  assert.equal(json(d, 'out/status.json').continueStop, 'STATUS.md ends with DONE');
+  assert.equal(json(d, 'out/continues.json').notes[0].chars, words.length);
+  assert.match(read(d, 'out/runner.log'), /note 1 delivered as a resumed turn/);
+});
+
+test('note: --after with --note waits for the running wrapper to end by itself, never ends it, then gives the note', windowsOnly, () => {
+  const d = olderSession();
+  const older = spawn(process.execPath, ['-e', 'setTimeout(() => require("fs").writeFileSync(process.argv[1], "x"), 6000)', path.join(d, 'out/DONE')], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(d, 'pid.txt'), older.pid + ' 999993\n');
+  const file = path.join(d, 'note.md');
+  fs.writeFileSync(file, 'NOTE: revise SCRIPT.md.\n');
+  const r = run(['--after', d, '--note', file], 'background');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(read(d, 'out/runner.log'), /running wrapper: it ended by itself/);
+  const c = calls(d);
+  assert.deepEqual([c[0].resume, c[0].prompt], ['older-7', 'NOTE: revise SCRIPT.md.\n']);
+  assert.match(lastLine(d), /^DONE /);
+});

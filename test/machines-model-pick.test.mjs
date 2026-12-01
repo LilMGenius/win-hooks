@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { heldVisual, isVisual, modelSettings, pick, shareLeft, THROTTLE_MS } from '../src/machines/model-pick.mjs';
+
+// The model rule of the queue: the omo file first and never written, then paperthin:modelchk and LilMSkills:model-ladder as hard
+// dependencies, and a visual unit forced to the newest Fable. Every model id below is invented.
+function home(t, { ladderDue = 0, decisions = null } = {}) {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'agenv-model-pick-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const skills = path.join(base, '.agents', 'skills');
+  mkdirSync(path.join(skills, 'model-ladder', 'scripts'), { recursive: true });
+  mkdirSync(path.join(skills, 'modelchk'), { recursive: true });
+  mkdirSync(path.join(base, '.omo'));
+  mkdirSync(path.join(base, '.opencodex'));
+  // The ladder's --due answer: 0 when no decision is past its re-judge date, 1 with the past tasks named.
+  writeFileSync(path.join(skills, 'model-ladder', 'scripts', 'ladder.mjs'), 'console.log(' + JSON.stringify(ladderDue ? 'runner-coding' : '') + '); process.exit(' + ladderDue + ');\n');
+  writeFileSync(path.join(skills, 'modelchk', 'SKILL.md'), '# modelchk\n');
+  writeFileSync(path.join(base, '.omo', 'omo.jsonc'), '// the person\'s own file\n' + JSON.stringify({ '[codex]': { agents: {
+    'lazycodex-worker-low': { model: 'claude-sonnet-9-9', reasoning: 'low' },
+    'lazycodex-worker-medium': { model: 'claude-opus-9-9', reasoning: 'medium' },
+    'lazycodex-worker-high': { model: 'claude-opus-9-9', reasoning: 'high' },
+    explorer: { model: 'gpt-9-fast', reasoning: 'medium' },
+  } } }, null, 1));
+  writeFileSync(path.join(base, '.opencodex', 'config.json'), JSON.stringify({ modelDiscovery: { knownModels: { one: { ids: ['claude-fable-9-1', 'claude-fable-9-2', 'claude-opus-9-9'] }, two: { ids: ['claude-fable-9-3'] } } }, disabledModels: ['two/claude-fable-9-3'] }));
+  const files = [];
+  if (decisions) { const f = path.join(base, 'eval', 'decision.json'); mkdirSync(path.dirname(f)); writeFileSync(f, JSON.stringify(decisions)); files.push(f); }
+  return { base, settings: modelSettings({ decisions: files, whenThrottled: { opus: 'gpt-9-fast' } }, base) };
+}
+const visual = { id: 'V', model: 'opus', visual: true, files: ['app/src/a.tsx'], minutes: 90 };
+const bySkill = { id: 'S', model: 'opus', skills: ['studio:uiux'], files: ['app/src/a.tsx'] };
+const coding = { id: 'C', model: 'opus', skills: ['kit:todo-split'], files: ['tools/x.mjs'] };
+const docs = { id: 'D', model: 'opus', files: ['GLOSSARY.md'], minutes: 30 };
+
+test('visual: a visual unit, or one naming a uiux skill, runs on the newest Fable the routes enable, at high effort or above', (t) => {
+  const { settings } = home(t);
+  assert.equal(isVisual(bySkill), true);
+  assert.equal(pick(visual, settings).model, 'claude-fable-9-2', 'the disabled route is passed over');
+  assert.equal(pick(bySkill, settings).model, 'claude-fable-9-2');
+  assert.ok(['high', 'xhigh', 'max'].includes(pick(visual, settings).effort));
+  assert.equal(pick(visual, settings).held, false);
+});
+
+test('visual preflight: a visual unit that would start on another model is held', () => {
+  assert.equal(heldVisual(visual, 'opus'), true);
+  assert.equal(heldVisual(visual, 'claude-fable-9-2'), false);
+  assert.equal(heldVisual(coding, 'opus'), false);
+});
+
+test('omo rungs: a coding unit takes the standard rung and a short markdown unit the fast rung at low effort, each with its basis', (t) => {
+  const { settings } = home(t);
+  const c = pick(coding, settings), d = pick(docs, settings);
+  assert.deepEqual([c.model, c.held], ['opus', false]);
+  assert.deepEqual([d.model, d.effort], ['sonnet', 'low']);
+  for (const p of [c, d, pick(visual, settings)]) assert.match(p.basis, /^omo\.jsonc \[codex\]\.agents\.lazycodex-worker-\w+ = .*; model-ladder: .*; modelchk: /);
+});
+
+test('omo file: it is read and never written', (t) => {
+  const { base, settings } = home(t);
+  const file = path.join(base, '.omo', 'omo.jsonc');
+  const [before, mtime] = [readFileSync(file, 'utf8'), statSync(file).mtimeMs];
+  for (const u of [visual, coding, docs]) pick(u, settings);
+  assert.deepEqual([readFileSync(file, 'utf8'), statSync(file).mtimeMs], [before, mtime]);
+});
+
+test('dependencies: a pick fails when paperthin:modelchk or LilMSkills:model-ladder is missing', (t) => {
+  const { base, settings } = home(t);
+  rmSync(path.join(base, '.agents', 'skills', 'modelchk'), { recursive: true });
+  assert.throws(() => pick(coding, settings), /paperthin:modelchk is missing/);
+  const other = home(t);
+  rmSync(path.join(other.base, '.agents', 'skills', 'model-ladder'), { recursive: true });
+  assert.throws(() => pick(coding, other.settings), /LilMSkills:model-ladder is missing/);
+});
+
+test('ladder: a decision for runner-<domain> replaces the omo rung with a model the omo file names, unless it is past its re-judge date', (t) => {
+  const decisions = { tasks: { 'runner-coding': { ladder: ['claude-unlisted-1', 'claude-sonnet-9-9'], rejudgeBy: '2099-01-01' } } };
+  const fresh = home(t, { decisions });
+  assert.equal(pick(coding, fresh.settings).model, 'sonnet');
+  assert.match(pick(coding, fresh.settings).basis, /runner-coding ladder picks claude-sonnet-9-9/);
+  const past = home(t, { decisions, ladderDue: 1 });
+  assert.equal(pick(coding, past.settings).model, 'opus');
+  assert.match(pick(coding, past.settings).basis, /past its re-judge date/);
+});
+
+test('429: a coding unit whose model hit a 429 within 30 minutes moves to the model named for it, and a visual unit on that Fable is held', (t) => {
+  const { settings } = home(t);
+  assert.equal(pick(coding, settings, { throttled: { opus: Date.now() } }).model, 'gpt-9-fast');
+  assert.equal(pick(coding, settings, { throttled: { opus: Date.now() - THROTTLE_MS - 60000 } }).model, 'opus');
+  assert.equal(pick(visual, settings, { throttled: { 'claude-fable-9-2': Date.now() } }).held, true);
+});
+
+test('account share: with no Claude share left a coding unit moves to the model named for it; an unreadable share file counts as none', (t) => {
+  const { base, settings } = home(t);
+  assert.equal(pick(coding, settings, { claudeShareLeft: 0 }).model, 'gpt-9-fast');
+  assert.equal(pick(coding, settings, { claudeShareLeft: 12 }).model, 'opus');
+  const file = path.join(base, 'share.json');
+  writeFileSync(file, JSON.stringify({ hist: [{ w: { a: 50, b: 50 } }, { w: { a: 3, b: 0 } }] }));
+  assert.equal(shareLeft(file), 3);
+  assert.equal(shareLeft(path.join(base, 'missing.json')), 0);
+  assert.equal(shareLeft(null), Infinity);
+});
+
+test('effort pin: a pinned effort replaces the picked one and says so', (t) => {
+  const { settings } = home(t);
+  const p = pick(coding, settings, { effortPin: 'xhigh' });
+  assert.equal(p.effort, 'xhigh');
+  assert.match(p.basis, /effort pinned xhigh$/);
+});

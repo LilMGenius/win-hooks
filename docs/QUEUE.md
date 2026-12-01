@@ -1,0 +1,81 @@
+# The queue: agent sessions on your runners
+
+`agenv run --queue <queue file>` starts queued agent sessions on your runners whenever a session slot is free there. A pass reads every runner's load over SSH, notices the units that ended and brings their results home, picks in queue order every unit that fits a free slot, and starts the picks a few seconds apart. `--watch` runs a pass again one minute after each pass ends, so a slot an ended unit freed pulls the next unit within about a minute. `--shadow` runs the same pass and launches, writes and fetches nothing, so a new dispatcher can be compared with the one it replaces before it takes over. Attaching a runner and what it may hold is [MACHINES.md](./MACHINES.md).
+
+A runner session holds no sign-in, key or token. Its agent CLI reaches the model through a route on the runner that answers a placeholder token (a relay or tunnel you run), and its commits stay on the branch `fleet/<name>` of its own clone there until you fetch, read and sign them: `agenv run --fetch` prints the fetch line, and `agenv machine fetch` keeps the commit under a ref of its own.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `agenv run --queue <file> [--watch \| --shadow]` | One pass, a pass every minute, or a pass that starts nothing |
+| `--skip`, `--hold`, `--release`, `--retry <ids>` | Change the kept state: skipped and held units wait, a released one may start, a retried one starts again as `<name>-r<n>`; under `--watch` they apply at the first pass |
+| `--only <ids>`, `--place <id>=<runner>`, `--cap <n>`, `--effort <id>=<level>` | Every pass of this command: only these units, this runner, this many sessions a runner, this effort |
+| `agenv run --session <name> --runner <id or auto> --prompt <file> [<checkout>@<commit>]` | Starts one session by hand, with `--write`, `--model`, `--effort`, `--minutes`, `--branch` and `--inputs <folder>` |
+| `agenv run --sessions [--runner <id>] [--session <name>]` | One line a session: done, or running since when and how long silent, and how often it was continued |
+| `agenv run --fetch <name> --runner <id> [--also <path>[=<name>]]` | Brings a session's results home and prints the branch to fetch |
+
+A pass exits 0; a pass that could not read the queue or the state exits 1, and `--watch` logs the failure and runs the next pass on time. `--session` and `--fetch` exit 70 when the runner could not take or give the session, and `--session --runner auto` exits 75 when every runner is full.
+
+## The fleet settings
+
+Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--state-root`). It holds every value of your machines; the product holds none.
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| `runners` | `[{ id, host, machine, gpu }]`: `id` names the runner in the state and the log, `host` is its ssh host, `machine` is the name a unit's start note may give, `gpu: true` takes the GPU units | required |
+| `runnerRoot` | The folder on each runner that holds `sessions/`, `bin/`, `shared/` and the bare repositories | required |
+| `workspace` | The folder here that holds your repository checkouts by name | required |
+| `agentCli` | The agent CLI on the runners, absolute or under `runnerRoot`; its sessions count as its processes under `<runnerRoot>/agents` | required |
+| `routes` | `{ claude, gpt }`: the model routes a session reaches on its runner; a `gpt-` model takes `gpt` | `claude` required |
+| `routeToken` | The placeholder token the routes take | `relay` |
+| `cap`, `minFreeGB` | Sessions a runner takes, and the free memory under which it takes none | 6, 3 |
+| `inputsRoot` | The folder a unit's `prompt` and input paths are read under | `workspace` |
+| `state`, `log` | The queue state and the pass log | `queue-state.json`, `queue-launch.log` beside the queue file |
+| `inputsDir`, `promptsDir`, `resultsDir` | Staged inputs, copies of the launched prompts, the results brought home | `session-inputs`, `launched-prompts`, `sessions` beside the queue file |
+| `cliVersion`, `runnerNode` | The CLI version a session records; node on the runners | none, `C:/Program Files/nodejs/node.exe` |
+| `sessionEnv`, `sessionPath` | Environment every session gets, and folders put first on its PATH | none |
+| `sessionPrompts` | `{ continuePrompt, routePrompt }`: your wording of the turns that continue a session | English wording |
+| `promptNotes`, `promptReplace` | Notes appended to every launched prompt, and `[from, to]` pairs replaced once | none |
+| `skipFolders` | Input folder names never copied, beside `node_modules`, `.git` and any `*.local` | none |
+| `models` | The model rule's files, below | below |
+
+## The queue file and the state
+
+The queue is `{ units: [...] }`, other keys kept for you. A unit has `id`, `name` (the session's name: lowercase letters, digits and dashes), `repository` and `base` (`<repository>@<ref>`), `prompt`, `files` (the paths it may edit, or `<repository> (batch; ...)`), `inputs`, `minutes`, `machineClass`, `startNow` and `ledgerEntry`, and may have `parallelSafe`, `visual`, `skills`, `effort`, `tier` and `title`. An input `inputs/<file>` is that file at the root of the unit's repository; any other input is a path under `inputsRoot`, copied when that folder's repository does not track it, and a folder over 50 MB is copied once per runner, read-only, and linked into each session.
+
+The state keeps `launched` (id to `{ name, host, at, model, minutes, effort }`, and once ended `ended, endStatus, fetch, tip, last`), `skip`, `hold`, `retry`, `noCheckout`, `skillHeld`, `throttled` (model to the time a session of it ended on a 429) and `lastPass` (`at, launched, waiting, free`, and `waitingFor`: per runner, the waiting units it could start once it had a slot). A board that shows your runners' free slots reads `lastPass` beside them. A key is added, never renamed.
+
+## Decisions
+
+Each decision a pass makes, and the test that holds it (`test/machines-queue.test.mjs` unless named).
+
+| Decision | Rule | Test |
+| --- | --- | --- |
+| Free slots | A runner has `cap` minus its running sessions, none under `minFreeGB` or unread; each pick takes one, in queue order | slots |
+| Who waits | Launched, skipped and held units, units outside `--only`, and units for your own machine (class `leader`, or a start note saying leader lane) are passed over | selection, runner units |
+| Collisions | Two units of one repository collide when one's files are a prefix of the other's, `out/` aside; both `parallelSafe` never collide; two batch units collide only on one ledger file or when either names none; a unit colliding with a running or picked unit waits | overlap (three), selection |
+| Placement | `--place`, else the GPU runners for a GPU unit, else the runner its start note names while that one has a slot, else the most free slots first, ties in settings order | placement |
+| Skill preflight | A runner whose sessions lack a skill the prompt names (`$name` or `namespace:name`, among the skills this machine has) does not take the unit; the hold is logged once | skill preflight, skill names |
+| Checkout | A unit whose repository has no checkout in the workspace is logged once and leaves the waiting count | checkout |
+| Commit | A pick starts from its repository's current `origin/main`, fetched once a pass, whatever base the queue pinned; none keeps the slot free | commit |
+| Run names | `--retry` counts and forgets the launch, and the unit runs as `<name>-r<n>` | state options |
+| Prompt | A retry's branch follows its run name, your replacements apply, your notes are appended | prompt |
+| Ended units | A unit no live wrapper holds and whose status is not running is fetched home and recorded; a 429, rate limit or overload marks its model throttled | pass: an ended unit |
+| Launch | Each pick gets its model, then its session; a failed start is not recorded and the unit waits | pass: an ended unit, pass: a unit whose session start fails |
+| Shadow | A shadow pass reports its picks and starts, writes and fetches nothing | shadow pass |
+| Watch | A pass one minute after each pass ends; state options apply at the first | watch |
+| Waiting by runner | Per runner, the waiting units it could take once it had a slot | runnable by runner |
+| Settings | The settings must name runners, the runner folder, the workspace, the CLI and a route | settings |
+
+## The model a unit runs on
+
+`src/machines/model-pick.mjs` decides it in one place, highest first. Your omo settings (`models.omo`, `~/.omo/omo.jsonc` by default) decide which models and efforts a unit may get, and are only ever read. paperthin:modelchk sizes the unit (tier, effort, domain), and its tier names the omo agent the unit runs as (`models.tiers`). LilMSkills:model-ladder may replace that rung, through each decision file in `models.decisions` that `ladder.mjs --due` does not report past its re-judge date, with a model your omo settings name. A visual unit (`visual: true`, model `fable`, or a skill naming uiux, frontend, video, brand or design) runs on the newest Fable your model routes enable (`models.routes`, `~/.opencodex/config.json` by default) at high effort or above, and is held rather than started on another model. A model whose session ended on a 429 within 30 minutes, or a Claude model when the account share file (`models.shareFile`) reads none left, gives way to the model `models.whenThrottled` names for it. Both skills are hard dependencies, read from `models.skills` (`~/.agents/skills`): a pick fails when either is missing. Tests: `test/machines-model-pick.test.mjs`.
+
+## A session on the runner
+
+`<runnerRoot>/sessions/<name>` holds `prompt.txt`, `launch.json` (mode, model, minutes, effort, CLI, routes, environment), `work/` (the clone on `fleet/<name>`, with `inputs/`), `config/` (the CLI's config, its skills linked to the runner user's `~/.claude/skills`), `out/` (`stream.jsonl`, `result.md`, `continues.json`, `session.json`, `status.json`, `DONE`, `runner.log`), `pid.txt` and `branch.txt`. The wrapper `<runnerRoot>/bin/agenv-session-run.mjs` (`src/machines/session-run.mjs`, copied when it differs) runs the CLI with background tasks off and long foreground limits. A write session whose prompt keeps a STATUS.md and ends its turn without a last line starting DONE or BLOCKED is continued on its conversation: at most three times, never after a continuation that left STATUS.md as it was, only with five minutes of budget left, after what it left running ends (at most 30 minutes), and after its model route answers again (a run the route ended counts apart, at most four). `--resume <dir> [--note <file>]` and `--after <dir> [--note <file>]` on the runner continue a session by hand or deliver a note as one turn. Tests: `test/machines-session-run.test.mjs`, `test/machines-session.test.mjs`.
+
+## What the earlier launcher did that this does not
+
+Moving the launcher here dropped what nothing used any more: a hold file from the account guard (it holds at 0%), copying the renamechk skill to runners (the runner skill sync links every skill), a local folder or extra refs as a session's work, the rea MCP files, finishing wrappers from before continuation existed, and the stall line in the log (a board reads the state's free slots and waiting units instead).

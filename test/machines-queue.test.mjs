@@ -1,0 +1,253 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { applyOptions, candidatesFor, chooseUnits, fillPass, forRunners, namedSkills, overlaps, promptText, readFleet, runNameOf, runnableBy, waitingUnits, watchQueue } from '../src/machines/queue.mjs';
+
+// The queue's decisions, one test per decision point (docs/MACHINES.md, the queue). Every value is invented: runner ids, hosts and folders.
+const RUNNERS = [{ id: 'RUNNER-A', host: 'runner-a.example', machine: 'MACHINE-A', gpu: true }, { id: 'RUNNER-B', host: 'runner-b.example', machine: 'MACHINE-B', gpu: false }];
+const unit = (id, more = {}) => ({ id, name: id.toLowerCase(), repository: 'project', base: 'project@origin/main', machineClass: 'any runner', startNow: 'queued', files: ['src/' + id + '.mjs'], prompt: 'prompts/' + id + '.md', minutes: 30, ...more });
+const load = (running, more = {}) => ({ running, freeGB: 20, names: [], skills: new Set(['known-skill']), ...more });
+const choose = (units, more = {}) => chooseUnits({ units, state: { launched: {}, skip: [], hold: [] }, runners: RUNNERS, loads: { 'RUNNER-A': load(0), 'RUNNER-B': load(0) }, cap: 6, minFreeGB: 3, hasCheckout: () => true, commitOf: async () => 'a'.repeat(40), wantsOf: () => [], ...more });
+
+test('overlap: two units of one repository collide when one touches a prefix of the other, out/ aside', () => {
+  assert.equal(overlaps(unit('U1', { files: ['src/a/*'] }), unit('U2', { files: ['src/a/b.mjs'] })), true);
+  assert.equal(overlaps(unit('U1', { files: ['out/report.md'] }), unit('U2', { files: ['out/report.md'] })), false);
+  assert.equal(overlaps(unit('U1', { files: ['src/a.mjs'] }), unit('U2', { repository: 'other', files: ['src/a.mjs'] })), false);
+});
+
+test('overlap: units marked parallelSafe on both sides never collide', () => {
+  assert.equal(overlaps(unit('U1', { files: ['docs/x.md'], parallelSafe: true }), unit('U2', { files: ['docs/x.md'], parallelSafe: true })), false);
+  assert.equal(overlaps(unit('U1', { files: ['docs/x.md'], parallelSafe: true }), unit('U2', { files: ['docs/x.md'] })), true);
+});
+
+test('overlap: two batch units collide only on the same ledger file or when either names none', () => {
+  const batch = (id, ledger) => unit(id, { files: ['project (batch; one batch per repository at a time)'], ledgerEntry: ledger });
+  assert.equal(overlaps(batch('U1', 'project TODO.a.local.md lines 3'), batch('U2', 'project TODO.b.local.md lines 9')), false);
+  assert.equal(overlaps(batch('U1', 'project TODO.a.local.md lines 3'), batch('U2', 'project TODO.a.local.md lines 9')), true);
+  assert.equal(overlaps(batch('U1', 'project lines 3'), batch('U2', 'project TODO.b.local.md lines 9')), true);
+});
+
+test('runner units: a unit kept for the person\'s own machine never goes to a runner', () => {
+  assert.equal(forRunners(unit('U1', { machineClass: 'leader' })), false);
+  assert.equal(forRunners(unit('U1', { startNow: 'leader lane, after the login unit' })), false);
+  assert.equal(forRunners(unit('U1')), true);
+});
+
+test('state options: skip and hold persist, release frees a hold, retry counts and forgets the launch under a new run name', () => {
+  const state = { launched: { U3: { name: 'u3' } }, skip: ['U9'], hold: ['U4', 'U5'] };
+  applyOptions(state, { skip: ['U1'], hold: ['U2'], release: ['U4'], retry: ['U3'] });
+  assert.deepEqual(state.skip, ['U9', 'U1']);
+  assert.deepEqual(state.hold, ['U5', 'U2']);
+  assert.equal(state.launched.U3, undefined);
+  assert.equal(runNameOf(unit('U3'), state), 'u3-r1');
+  applyOptions(state, { retry: ['U3'] });
+  assert.equal(runNameOf(unit('U3'), state), 'u3-r2');
+  assert.equal(runNameOf(unit('U1'), state), 'u1');
+});
+
+test('skill names: a prompt names a skill as $name or namespace:name, and only skills this machine has count', () => {
+  const roster = { names: new Set(['todo-split', 'uiux', 'test']), spaces: new Set(['kit', 'studio']) };
+  const text = 'Use $todo-split and studio:uiux. Run node:test and read C:/kit:test, kit:unknown, $missing.';
+  assert.deepEqual(namedSkills(text, roster).sort(), ['todo-split', 'uiux']);
+});
+
+test('placement: --place wins, a GPU unit goes to the GPU runners, a named runner while it has room, else the most free slots first', () => {
+  const free = { 'RUNNER-A': 1, 'RUNNER-B': 4 };
+  assert.deepEqual(candidatesFor(unit('U1'), RUNNERS, free, { U1: 'RUNNER-A' }), ['RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1', { machineClass: 'GPU runner' }), RUNNERS, free), ['RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1', { machineClass: 'runner with RUNNER-A' }), RUNNERS, free), ['RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1', { startNow: 'start on MACHINE-A' }), RUNNERS, free), ['RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1', { startNow: 'start on MACHINE-A' }), RUNNERS, { ...free, 'RUNNER-A': 0 }), ['RUNNER-B', 'RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1'), RUNNERS, free), ['RUNNER-B', 'RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1'), RUNNERS, { 'RUNNER-A': 2, 'RUNNER-B': 2 }), ['RUNNER-A', 'RUNNER-B'], 'a tie keeps the settings order');
+});
+
+test('slots: a pass fills free slots in queue order, each pick takes one, and a runner under its free memory floor or unread has none', async () => {
+  const units = ['U1', 'U2', 'U3', 'U4'].map((id) => unit(id));
+  const two = await choose(units, { loads: { 'RUNNER-A': load(5), 'RUNNER-B': load(5) } });
+  assert.deepEqual(two.picks.map((p) => p.unit.id + '@' + p.runner), ['U1@RUNNER-A', 'U2@RUNNER-B']);
+  assert.deepEqual(two.free, { 'RUNNER-A': 0, 'RUNNER-B': 0 });
+  const low = await choose(units, { loads: { 'RUNNER-A': load(0, { freeGB: 2 }), 'RUNNER-B': null } });
+  assert.deepEqual(low.picks, []);
+  const capped = await choose(units, { loads: { 'RUNNER-A': load(0), 'RUNNER-B': load(0) }, cap: 1 });
+  assert.deepEqual(capped.picks.map((p) => p.runner), ['RUNNER-A', 'RUNNER-B']);
+});
+
+test('selection: launched, skipped and held units, units for the person\'s machine and units outside --only are passed over', async () => {
+  const units = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6'].map((id) => unit(id));
+  units[4].machineClass = 'leader';
+  const state = { launched: { U1: { name: 'u1', host: 'RUNNER-A' } }, skip: ['U2'], hold: ['U3'] };
+  const r = await choose(units, { state });
+  assert.deepEqual(r.picks.map((p) => p.unit.id), ['U4', 'U6']);
+  const only = await choose(units, { only: ['U6'] });
+  assert.deepEqual(only.picks.map((p) => p.unit.id), ['U6']);
+});
+
+test('selection: a unit colliding with a running or an already picked unit waits', async () => {
+  const units = [unit('U1', { files: ['src/a.mjs'] }), unit('U2', { files: ['src/a.mjs'] }), unit('U3', { files: ['src/b.mjs'] })];
+  const r = await choose(units);
+  assert.deepEqual(r.picks.map((p) => p.unit.id), ['U1', 'U3']);
+  const running = await choose([unit('U7', { files: ['src/b.mjs'] }), ...units.slice(2)], { running: ['U7'], state: { launched: { U7: { name: 'u7' } } } });
+  assert.deepEqual(running.picks.map((p) => p.unit.id), []);
+});
+
+test('checkout: a unit whose repository has no checkout is noted once and kept out of the waiting count', async () => {
+  const units = [unit('U1', { base: 'elsewhere@main' }), unit('U2')];
+  const r = await choose(units, { hasCheckout: (repo) => repo === 'project' });
+  assert.deepEqual(r.noCheckout, ['U1']);
+  assert.deepEqual(r.notes, ['skip U1: repository elsewhere has no checkout in the workspace']);
+  const again = await choose(units, { hasCheckout: (repo) => repo === 'project', state: { launched: {}, noCheckout: ['U1'] } });
+  assert.deepEqual(again.notes, []);
+  assert.equal(waitingUnits(units, { launched: {}, noCheckout: ['U1'] }).length, 1);
+});
+
+test('commit: every pick starts from the commit its repository resolves now, and a unit whose base resolves to none keeps its slot free', async () => {
+  const r = await choose([unit('U1'), unit('U2')], { commitOf: async (repo, ref) => (ref === 'origin/main' ? null : 'b'.repeat(40)), loads: { 'RUNNER-A': load(5), 'RUNNER-B': load(6) } });
+  assert.deepEqual(r.picks, []);
+  assert.deepEqual(r.free, { 'RUNNER-A': 1, 'RUNNER-B': 0 });
+  assert.match(r.notes[0], /^skip U1: project@origin\/main resolves to no commit$/);
+});
+
+test('skill preflight: a runner whose sessions lack a skill the prompt names does not take the unit, and the hold is noted once', async () => {
+  const wantsOf = (u) => (u.id === 'U1' ? ['rare-skill'] : []);
+  const loads = { 'RUNNER-A': load(0, { skills: new Set(['rare-skill']) }), 'RUNNER-B': load(0, { skills: new Set() }) };
+  const placed = await choose([unit('U1')], { wantsOf, loads: { ...loads, 'RUNNER-A': load(5, { skills: new Set(['rare-skill']) }) } });
+  assert.deepEqual(placed.picks.map((p) => p.runner), ['RUNNER-A'], 'the runner with the skill takes it even with fewer free slots');
+  const held = await choose([unit('U1'), unit('U2')], { wantsOf, loads: { 'RUNNER-A': load(6, { skills: new Set(['rare-skill']) }), 'RUNNER-B': load(0, { skills: new Set() }) } });
+  assert.deepEqual(held.picks.map((p) => p.unit.id), ['U2']);
+  assert.deepEqual(held.skillHeld, { U1: 'RUNNER-B lacks rare-skill' });
+  assert.deepEqual(held.notes, ['skill preflight held U1: RUNNER-B lacks rare-skill']);
+  const quiet = await choose([unit('U1')], { wantsOf, loads: { 'RUNNER-A': load(6), 'RUNNER-B': load(0, { skills: new Set() }) }, state: { launched: {}, skillHeld: { U1: 'RUNNER-B lacks rare-skill' } } });
+  assert.deepEqual(quiet.notes, []);
+  const freed = await choose([unit('U1')], { wantsOf, loads, state: { launched: {}, skillHeld: { U1: 'RUNNER-B lacks rare-skill' } } });
+  assert.deepEqual(freed.skillHeld, {});
+});
+
+test('runnable by runner: each runner counts the waiting units it could start once it had a slot', () => {
+  const units = [unit('U1'), unit('U2', { machineClass: 'GPU' }), unit('U3', { files: ['src/U9.mjs'] }), unit('U9')];
+  const loads = { 'RUNNER-A': load(6), 'RUNNER-B': load(6, { skills: new Set() }) };
+  const counts = runnableBy(units.slice(0, 3), { runners: RUNNERS, loads, running: ['U9'], units, wantsOf: (u) => (u.id === 'U1' ? ['known-skill'] : []) });
+  assert.deepEqual(counts, { 'RUNNER-A': 2, 'RUNNER-B': 0 });
+});
+
+test('prompt: a retry\'s branch follows its run name, the person\'s replacements apply and their notes are appended', () => {
+  const text = 'Commit on fleet/u1 with --signoff; then stop.';
+  const out = promptText(text, { unit: unit('U1'), runName: 'u1-r2', replace: [['with --signoff;', 'without --signoff;']], notes: ['Note one.', 'Note two.'] });
+  assert.equal(out, 'Commit on fleet/u1-r2 without --signoff; then stop.\nNote one.\nNote two.\n');
+  assert.equal(promptText('plain', { unit: unit('U1'), runName: 'u1' }), 'plain');
+});
+
+function world(t) {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'agenv-queue-test-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = path.join(base, 'home');
+  const skills = path.join(home, '.agents', 'skills');
+  mkdirSync(path.join(skills, 'model-ladder', 'scripts'), { recursive: true });
+  mkdirSync(path.join(skills, 'modelchk'), { recursive: true });
+  mkdirSync(path.join(home, '.omo'), { recursive: true });
+  mkdirSync(path.join(home, '.opencodex'), { recursive: true });
+  writeFileSync(path.join(skills, 'model-ladder', 'scripts', 'ladder.mjs'), 'process.exit(0);\n');
+  writeFileSync(path.join(skills, 'modelchk', 'SKILL.md'), '# modelchk\n');
+  writeFileSync(path.join(home, '.omo', 'omo.jsonc'), '// invented\n' + JSON.stringify({ '[codex]': { agents: { 'lazycodex-worker-low': { model: 'claude-sonnet-9-9', reasoning: 'low' }, 'lazycodex-worker-medium': { model: 'claude-opus-9-9', reasoning: 'medium' }, 'lazycodex-worker-high': { model: 'claude-opus-9-9', reasoning: 'high' } } } }));
+  writeFileSync(path.join(home, '.opencodex', 'config.json'), JSON.stringify({ modelDiscovery: { knownModels: { route: { ids: ['claude-fable-9-1', 'claude-fable-9-2'] } } } }));
+  const workspace = path.join(base, 'work');
+  mkdirSync(path.join(workspace, 'project', '.git'), { recursive: true });
+  mkdirSync(path.join(workspace, 'prompts'), { recursive: true });
+  const queueDir = path.join(base, 'queue');
+  mkdirSync(queueDir);
+  const queueFile = path.join(queueDir, 'QUEUE.json');
+  const fleetFile = path.join(base, 'fleet.json');
+  writeFileSync(fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'http://127.0.0.1:9' }, promptNotes: ['Launcher note.'] }));
+  const units = (list) => { for (const u of list) writeFileSync(path.join(workspace, u.prompt), 'Do ' + u.id + '.\n'); writeFileSync(queueFile, JSON.stringify({ units: list })); };
+  const calls = { started: [], fetched: [] };
+  const io = (more = {}) => ({
+    readLoads: async () => ({ 'RUNNER-A': load(5), 'RUNNER-B': load(6) }),
+    roster: () => ({ names: new Set(), spaces: new Set() }),
+    sessionStatus: async (fleet, runner, name) => name + ' | done exit 0, 3 turns, 9 s',
+    fetchEnded: async (fleet, runner, name) => { calls.fetched.push(name); return { fetch: 'git fetch x refs/heads/fleet/' + name, tip: 'c'.repeat(40), last: 'DONE ' + name }; },
+    gatherInputs: async (fleet, u) => ({ dir: path.join(base, 'inputs', u.name), bytes: 0, skipped: 0, shared: [] }),
+    ensureShared: async () => { throw new Error('no shared input expected'); },
+    startSession: async (fleet, runner, opts) => { calls.started.push({ runner: runner.id, ...opts }); return { ok: true, message: 'started' }; },
+    git: async () => 'd'.repeat(40) + '\n',
+    ...more,
+  });
+  return { base, home, workspace, queueFile, fleetFile, units, io, calls, fleet: () => readFleet(fleetFile, { queueFile, home }) };
+}
+
+test('settings: the fleet file must name runners, the runner folder, the workspace, the agent CLI and a model route; the rest has defaults', (t) => {
+  const w = world(t);
+  const fleet = w.fleet();
+  assert.equal(fleet.state, path.join(path.dirname(w.queueFile), 'queue-state.json'));
+  assert.equal(fleet.log, path.join(path.dirname(w.queueFile), 'queue-launch.log'));
+  assert.equal(fleet.agentCli, 'C:/runner/agents/cli/agent.exe');
+  assert.deepEqual([fleet.cap, fleet.minFreeGB, fleet.inputsRoot], [6, 3, w.workspace]);
+  writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace: w.workspace, routes: { claude: 'x' } }));
+  assert.throws(() => w.fleet(), /need agentCli/);
+});
+
+test('shadow pass: picks what a pass would launch and launches, writes and fetches nothing', async (t) => {
+  const w = world(t);
+  w.units([unit('U1'), unit('U2')]);
+  const fleet = w.fleet();
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U0: { name: 'u0', host: 'RUNNER-A', model: 'opus' } }, skip: [], hold: [] }));
+  const before = readFileSync(fleet.state, 'utf8');
+  const lines = [];
+  const r = await fillPass({ fleet, queueFile: w.queueFile, shadow: true, io: w.io(), onLine: (l) => lines.push(l) });
+  assert.deepEqual(r.picks, [{ id: 'U1', runner: 'RUNNER-A' }]);
+  assert.equal(readFileSync(fleet.state, 'utf8'), before);
+  assert.equal(existsSync(fleet.log), false);
+  assert.deepEqual([w.calls.started, w.calls.fetched], [[], []]);
+  assert.ok(lines.some((l) => /shadow would launch U1 u1 on RUNNER-A$/.test(l)), lines.join('\n'));
+});
+
+test('pass: an ended unit is fetched and recorded, a 429 marks its model throttled, and each pick launches with its model and the launch is kept', async (t) => {
+  const w = world(t);
+  w.units([unit('U1'), unit('U2', { files: ['README.md'], visual: true })]);
+  const fleet = w.fleet();
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U0: { name: 'u0', host: 'RUNNER-A', model: 'opus' } }, skip: [], hold: [] }));
+  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(4), 'RUNNER-B': load(6) }), sessionStatus: async (f, r, name) => name + ' | stopped without DONE: API Error 429 rate limit' });
+  const r = await fillPass({ fleet, queueFile: w.queueFile, io });
+  const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.equal(state.launched.U0.tip, 'c'.repeat(40));
+  assert.match(state.launched.U0.ended, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+  assert.ok(state.throttled.opus > 0);
+  assert.deepEqual(r.launched, ['U1', 'U2']);
+  assert.deepEqual(w.calls.started.map((c) => [c.runner, c.name, c.model, c.mode, c.branch, c.sha]), [['RUNNER-A', 'u1', 'opus', 'write', 'fleet/u1', 'd'.repeat(40)], ['RUNNER-A', 'u2', 'claude-fable-9-2', 'write', 'fleet/u2', 'd'.repeat(40)]]);
+  assert.equal(w.calls.started[1].effort, 'high');
+  assert.equal(readFileSync(w.calls.started[0].promptFile, 'utf8'), 'Do U1.\n\nLauncher note.\n');
+  assert.deepEqual(state.launched.U1, { ...state.launched.U1, name: 'u1', host: 'RUNNER-A', model: 'opus', minutes: 30 });
+  assert.deepEqual(state.lastPass.launched, ['U1', 'U2']);
+  assert.deepEqual([state.lastPass.waiting, state.lastPass.free], [0, { 'RUNNER-A': 0, 'RUNNER-B': 0 }]);
+  const log = readFileSync(fleet.log, 'utf8');
+  assert.match(log, /throttled opus: U0 ended on a 429/);
+  assert.match(log, /ended U0 u0 on RUNNER-A: DONE u0 \| git fetch x refs\/heads\/fleet\/u0 \(tip c{40}\)/);
+  assert.match(log, /pick U2 -> claude-fable-9-2 high: .*visual unit, forced to claude-fable-9-2/);
+  assert.match(log, /launched U1 u1 on RUNNER-A \(opus, 30 min, inputs 0 MB, 0 left out\)/);
+  assert.match(log, /pass done: launched U1,U2, 3 started so far, 0 waiting, free RUNNER-A 0 RUNNER-B 0/);
+});
+
+test('pass: a unit whose session start fails is not recorded and waits for the next pass', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  const fleet = w.fleet();
+  const r = await fillPass({ fleet, queueFile: w.queueFile, io: w.io({ startSession: async () => ({ ok: false, message: 'RUNNER-A cannot reach the model route' }) }) });
+  assert.deepEqual(r.launched, []);
+  const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.deepEqual([state.launched, state.lastPass.waiting], [{}, 1]);
+  assert.match(readFileSync(fleet.log, 'utf8'), /launch FAILED U1 u1 on RUNNER-A .*cannot reach the model route/);
+});
+
+test('watch: the state options apply at the first pass only, and passes repeat until stopped', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  const fleet = w.fleet();
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U1: { name: 'u1', host: 'RUNNER-A', model: 'opus', ended: 'earlier' } } }));
+  const stop = new AbortController();
+  let passes = 0;
+  const io = w.io({ readLoads: async () => { passes += 1; if (passes === 3) stop.abort(); return { 'RUNNER-A': load(6), 'RUNNER-B': load(6) }; } });
+  await watchQueue({ fleet, queueFile: w.queueFile, options: { retry: 'U1' }, io }, { gapMs: 10, signal: stop.signal });
+  assert.equal(passes, 3);
+  assert.deepEqual(JSON.parse(readFileSync(fleet.state, 'utf8')).retry, { U1: 1 });
+});
