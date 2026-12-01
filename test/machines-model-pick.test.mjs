@@ -91,12 +91,14 @@ test('429: a coding unit whose model hit a 429 within 30 minutes moves to the mo
   assert.equal(pick(visual, settings, { throttled: { 'claude-fable-9-2': Date.now() } }).held, true);
 });
 
-test('account share: with no Claude share left a coding unit moves to the model named for it; an unreadable share file counts as none', (t) => {
+test('account share: with no Claude share left a coding unit moves to the model named for it; an unreadable share file and an account held out of the rotation count as none', (t) => {
   const { base, settings } = home(t);
   assert.equal(pick(coding, settings, { claudeShareLeft: 0 }).model, 'gpt-9-fast');
   assert.equal(pick(coding, settings, { claudeShareLeft: 12 }).model, 'opus');
   const file = path.join(base, 'share.json');
   writeFileSync(file, JSON.stringify({ hist: [{ w: { a: 50, b: 50 } }, { w: { a: 3, b: 0 } }] }));
+  assert.equal(shareLeft(file), 3);
+  writeFileSync(file, JSON.stringify({ hist: [{ w: { a: 3, b: 40 } }], held: { b: { at: '2026-01-01T00:00:00.000Z', was: 100 } } }));
   assert.equal(shareLeft(file), 3);
   assert.equal(shareLeft(path.join(base, 'missing.json')), 0);
   assert.equal(shareLeft(null), Infinity);

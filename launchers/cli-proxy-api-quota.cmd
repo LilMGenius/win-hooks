@@ -1,9 +1,9 @@
 @echo off
 title cli-proxy-api-quota
 rem Prints a table of each Claude account CPA holds: weekly limits left, which one blocks, when it
-rem resets and the reset tickets left. Read-only: it asks Anthropic's usage endpoint with each auth
-rem file's token and never prints a token. The PowerShell after the marker line below runs from
-rem this file's own bytes, so a Desktop hardlink needs no second file.
+rem resets, the reset tickets left and an account hold. Read-only: it asks Anthropic's usage endpoint
+rem and token count with each auth file's token and never prints a token. The PowerShell after the
+rem marker line below runs from this file's own bytes, so a Desktop hardlink needs no second file.
 set "PS=powershell"
 where pwsh >nul 2>&1 && set "PS=pwsh"
 %PS% -NoProfile -ExecutionPolicy Bypass -Command "$s = [IO.File]::ReadAllText('%~f0'); Invoke-Expression $s.Substring($s.LastIndexOf('#' + 'PS') + 3)"
@@ -25,12 +25,17 @@ if (-not $files.Count) { Write-Host ('No auth files in ' + $authDir); exit 1 }
 # The same request CPA's management panel sends for its Claude quota page.
 $url = 'https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1'
 $local = { param($t) if ($t) { ([DateTimeOffset]::Parse($t)).ToLocalTime().ToString('MM-dd HH:mm') } else { '' } }
+# The error code an Anthropic error answer names in error.details.error_code (organization_on_hold for an account hold), or nothing.
+# PowerShell 7 keeps the answer in ErrorDetails; Windows PowerShell 5.1 leaves it empty, so there no code is named.
+$errorCode = { param($failure) if ($failure.ErrorDetails.Message) { try { ($failure.ErrorDetails.Message | ConvertFrom-Json -ErrorAction Stop).error.details.error_code } catch { $null } } }
+$tokenCount = '{"model":"claude-haiku-4-5","messages":[{"role":"user","content":"hi"}]}'
 $rows = foreach ($f in $files) {
     $a = Get-Content -Raw -LiteralPath $f.FullName | ConvertFrom-Json
     if ($a.type -ne 'claude') { continue }
     $row = [ordered]@{ Account = $a.email; CPA = $(if ($a.disabled) { 'off' } else { 'on' }); 'Weekly left' = ''; 'Model left' = ''; Blocked = ''; Resets = ''; Tickets = ''; 'Usable ticket' = '' }
+    $headers = @{ Authorization = 'Bearer ' + $a.access_token; 'anthropic-beta' = 'oauth-2025-04-20'; 'User-Agent' = 'claude-cli/2.1.280 (external, cli)' }
     try {
-        $j = Invoke-RestMethod -Uri $url -TimeoutSec 20 -Headers @{ Authorization = 'Bearer ' + $a.access_token; 'anthropic-beta' = 'oauth-2025-04-20'; 'User-Agent' = 'claude-cli/2.1.280 (external, cli)' }
+        $j = Invoke-RestMethod -Uri $url -TimeoutSec 20 -Headers $headers
         $limits = @($j.limits)
         $all = $limits | Where-Object kind -eq 'weekly_all' | Select-Object -First 1
         if ($all) { $row['Weekly left'] = [string](100 - $all.percent) + '%'; $row.Resets = & $local $all.resets_at }
@@ -44,8 +49,17 @@ $rows = foreach ($f in $files) {
         }
     } catch {
         $code = $_.Exception.Response.StatusCode.value__
+        $named = & $errorCode $_
         $row['Weekly left'] = $(if ($code) { 'HTTP ' + $code } else { 'error' })
-        $row.Blocked = $(if ($code -eq 401) { 'login expired' } elseif ($code -eq 403) { 'no permission' } else { $_.Exception.Message.Substring(0, [Math]::Min(60, $_.Exception.Message.Length)) })
+        $row.Blocked = $(if ($named) { $named } elseif ($code -eq 401) { 'login expired' } elseif ($code -eq 403) { 'no permission' } else { $_.Exception.Message.Substring(0, [Math]::Min(60, $_.Exception.Message.Length)) })
+    }
+    # An account hold is an answer of the model API (error code organization_on_hold), which the usage endpoint above need not show.
+    # Counting the tokens of one word generates nothing and spends no share; the error code a refusal names goes first in Blocked.
+    try {
+        $null = Invoke-RestMethod -Method Post -Uri 'https://api.anthropic.com/v1/messages/count_tokens' -TimeoutSec 20 -Headers ($headers + @{ 'anthropic-version' = '2023-06-01' }) -ContentType 'application/json' -Body $tokenCount
+    } catch {
+        $named = & $errorCode $_
+        if ($named -and $row.Blocked -notlike ('*' + $named + '*')) { $row.Blocked = (@($named, $row.Blocked) | Where-Object { $_ }) -join ', ' }
     }
     [pscustomobject]$row
 }

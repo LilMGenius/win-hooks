@@ -51,11 +51,15 @@ function readOmo(file) {
   return JSON.parse(text)['[codex]'].agents;
 }
 
-// The Claude share left at the last reading of the account guard: the sum of the weekly shares in the last history row. A file that is
-// named but cannot be read counts as no share, so a unit is never sent to a route whose accounts may be spent.
+// The Claude share left at the last reading of the account guard: the sum of the weekly shares in the last history row, leaving out
+// each account the guard holds out of the proxy rotation (held), since no session reaches its share. A file that is named but cannot
+// be read counts as no share, so a unit is never sent to a route whose accounts may be spent.
 export function shareLeft(file) {
   if (!file) return Infinity;
-  try { return Object.values(JSON.parse(fs.readFileSync(file, 'utf8')).hist.at(-1).w).reduce((sum, weekly) => sum + weekly, 0); }
+  try {
+    const { hist, held = {} } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Object.entries(hist.at(-1).w).filter(([email]) => !held[email]).reduce((sum, [, weekly]) => sum + weekly, 0);
+  }
   catch { return 0; }
 }
 

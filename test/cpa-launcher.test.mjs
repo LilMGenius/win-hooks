@@ -43,7 +43,8 @@ test('the CPA restart launcher stops only its own releases and starts it through
 });
 
 // The quota launcher only reads: it sends each auth file's token to Anthropic's usage endpoint and
-// prints limits and reset tickets, so it must never print a token, write a file, or stop or start CPA.
+// token count (which generates nothing) and prints limits, reset tickets and an account hold, so it
+// must never print a token, write a file, stop or start CPA, or send any other POST.
 test('the CPA quota launcher only reads and never prints a token', () => {
   const pair = read('manifest.json').desktopLaunchers.find((p) => p.windows.endsWith('cli-proxy-api-quota.cmd'));
   assert.ok(pair, 'manifest.json desktopLaunchers lacks the quota launcher');
@@ -51,6 +52,7 @@ test('the CPA quota launcher only reads and never prints a token', () => {
     const text = readFileSync(path.join(app, file), 'utf8');
     assert.match(text, /api\/oauth\/usage\?cedar_ember=1/, file + ' must read the usage endpoint with reset grants');
     assert.doesNotMatch(text, /(Write-Host|console\.(log|table))\([^)\n]*access_token/, file + ' prints a token');
-    assert.doesNotMatch(text, /Stop-Process|schtasks|Set-Content|Out-File|writeFileSync|\bkill\b|-Method\s+Post|method:\s*'POST'/i, file + ' must only read');
+    const reads = text.replace(/-Method Post -Uri 'https:\/\/api\.anthropic\.com\/v1\/messages\/count_tokens'/, '');
+    assert.doesNotMatch(reads, /Stop-Process|schtasks|Set-Content|Out-File|writeFileSync|\bkill\b|-Method\s+Post|method:\s*'POST'/i, file + ' must only read');
   }
 });

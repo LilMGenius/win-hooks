@@ -4,10 +4,11 @@
   Registers the hidden task that reads the proxy's Claude account shares every 15 minutes and raises the alerts.
 .DESCRIPTION
   scripts/quota-guard.mjs reads each Claude account the proxy serves (weekly share, Fable share, reset tickets) through the quota
-  launcher, appends one log line and warns before the accounts run dry; it never turns an account off. The task runs an installed
-  copy with launchers/cli-proxy-api-quota.cmd copied beside it, hidden, on the quarter hours, keeping its state in the folder
-  tasks.quotaGuard.dir names and reading the auth folder the profile's cliProxyApi.authDir names. -Check verifies the task and the
-  installed copies without writing.
+  launcher, appends one log line and warns before the accounts run dry; on an account hold it moves that account to the bottom of the
+  proxy's priorities, except an account the profile's cliProxyApi.keepInRotation names, and it never turns an account off. The task
+  runs an installed copy with launchers/cli-proxy-api-quota.cmd copied beside it, hidden, on the quarter hours, keeping its state in
+  the folder tasks.quotaGuard.dir names, reading the auth folder the profile's cliProxyApi.authDir names and passing one --keep per
+  keepInRotation account. -Check verifies the task and the installed copies without writing.
 #>
 [CmdletBinding()]
 param([switch]$Check, [string]$DataRoot)
@@ -26,10 +27,13 @@ if (-not $manifest.cliProxyApi) { Write-Output 'PASS: the profile runs no proxy,
 $authDir = [string]$manifest.cliProxyApi.authDir
 if (-not $authDir) { $authDir = '~/.cli-proxy-api' }
 if ($authDir.StartsWith('~')) { $authDir = Join-Path (Get-LocalHome) $authDir.Substring(1).TrimStart('/', '\') }
+# The accounts a hold never takes out of the proxy rotation, from the profile, so the task's own arguments carry them.
+$keepProperty = $manifest.cliProxyApi.PSObject.Properties['keepInRotation']
+$keep = if ($keepProperty) { (@($keepProperty.Value) | ForEach-Object { " --keep '" + $_ + "'" }) -join '' } else { '' }
 $conhost = Join-Path $env:WINDIR 'System32\conhost.exe'
 $pwsh = Join-Path $PSHOME 'pwsh.exe'
 $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
-$command = "& '" + $node + "' '" + $runner + "' --dir '" + $dir + "' --auth-dir '" + $authDir + "' *> '" + $log + "'"
+$command = "& '" + $node + "' '" + $runner + "' --dir '" + $dir + "' --auth-dir '" + $authDir + "'" + $keep + " *> '" + $log + "'"
 $arguments = '--headless "' + $pwsh + '" -NoProfile -NonInteractive -Command "' + $command + '"'
 $source = Join-Path $PSScriptRoot 'quota-guard.mjs'
 $launcherSource = Join-Path (Split-Path -Parent $PSScriptRoot) 'launchers\cli-proxy-api-quota.cmd'
@@ -62,7 +66,7 @@ if (-not $Check) {
 }
 $task = Get-ScheduledTask -TaskName $spec.taskName -TaskPath $spec.taskPath -ErrorAction SilentlyContinue
 if (-not $task) { throw 'quota guard task is not registered; run scripts/repair-quota-guard-task.ps1' }
-if (-not (Test-QuotaGuardTask $task)) { throw ('quota guard task differs from its contract (hidden, every ' + $step + ' minutes on the quarter hours, installed guard, the profile auth folder)') }
+if (-not (Test-QuotaGuardTask $task)) { throw ('quota guard task differs from its contract (hidden, every ' + $step + ' minutes on the quarter hours, installed guard, the profile auth folder and keepInRotation accounts)') }
 foreach ($pair in @(@($runner, $source), @($launcher, $launcherSource))) {
     if (-not (Test-Path -LiteralPath $pair[0])) { throw ('not installed: ' + $pair[0]) }
     if ((Get-FileHash -LiteralPath $pair[0]).Hash -ne (Get-FileHash -LiteralPath $pair[1]).Hash) { throw ('installed copy differs from its source: ' + $pair[0]) }

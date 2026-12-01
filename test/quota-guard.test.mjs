@@ -11,14 +11,15 @@ import { shareLeft } from '../src/machines/model-pick.mjs';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../scripts/quota-guard.mjs');
 const HEAD = ['Account              CPA Weekly left Model left Blocked Resets      Tickets Usable ticket', '-------              --- ----------- ---------- ------- ------      ------- -------------'];
-const row = (email, weekly, fable, tickets = '0/2') => email.padEnd(21) + 'on  ' + (String(weekly) + (/^\d+$/.test(String(weekly)) ? '%' : '')).padEnd(12) + ('Fable ' + fable + '%').padEnd(11) + '        12-03 13:00 ' + tickets;
+const row = (email, weekly, fable, tickets = '0/2', blocked = '') => email.padEnd(21) + 'on  ' + (String(weekly) + (/^\d+$/.test(String(weekly)) ? '%' : '')).padEnd(12) + ('Fable ' + fable + '%').padEnd(11) + (blocked + ' ').padEnd(8) + '12-03 13:00 ' + tickets;
 const table = (...rows) => [...HEAD, ...rows].join('\n');
 const at = (minutes) => new Date(Date.UTC(2026, 0, 1, 0, minutes));
 
-test('a reading gives each account its proxy switch, weekly and Fable share and tickets, and an account the endpoint refused has no share', () => {
-  const rows = parseTable(table(row('a@example.com', 12, 48, '3/4'), row('b@example.com', 'HTTP 429', 0)));
-  assert.deepEqual(rows['a@example.com'], { cpa: 'on', weekly: 12, fable: 48, error: null, ticketsLeft: 3 });
+test('a reading gives each account its proxy switch, weekly and Fable share, tickets and hold, and an account the endpoint refused has no share', () => {
+  const rows = parseTable(table(row('a@example.com', 12, 48, '3/4'), row('b@example.com', 'HTTP 429', 0), row('c@example.com', 100, 100, '0/2', 'organization_on_hold')));
+  assert.deepEqual(rows['a@example.com'], { cpa: 'on', weekly: 12, fable: 48, error: null, ticketsLeft: 3, hold: false });
   assert.deepEqual([rows['b@example.com'].weekly, rows['b@example.com'].error], [null, 'HTTP 429']);
+  assert.deepEqual([rows['c@example.com'].weekly, rows['c@example.com'].hold], [100, true]);
 });
 
 test('an account under the low mark is warned once with its time to 0, and again only after it rose above the mark', () => {
@@ -65,6 +66,22 @@ test('a Fable share under its floor warns only for an account the proxy serves F
   assert.deepEqual(r.alerts, ['WARN a@example.com Fable 10% passed below ' + LIMITS.fable + ' while the proxy serves Fable sessions from it']);
 });
 
+test('a hold takes the account under every other priority once, and a share read without the hold puts its own priority back', () => {
+  const reading = (blocked) => parseTable(table(row('a@example.com', 100, 50, '0/2', blocked), row('b@example.com', 40, 50), row('c@example.com', 30, 50)));
+  const priorities = { 'a@example.com': 100, 'b@example.com': null, 'c@example.com': 50 };
+  const held = pass({ rows: reading('organization_on_hold'), now: at(0), priorities });
+  assert.deepEqual(held.moves, [{ email: 'a@example.com', priority: -1 }]);
+  assert.deepEqual(held.alerts, ['HOLD a@example.com answered organization_on_hold: taking it out of the proxy rotation (priority 100 -> -1); its login and auth file stay as they are']);
+  assert.match(held.line, /a@ 100% F50 on held \| b@ 40% F50 on \| c@ 30% F50 on \| sum 70 \| pool 70 \|/);
+  const moved = { ...priorities, 'a@example.com': -1 };
+  const still = pass({ rows: reading('organization_on_hold'), state: held.state, now: at(15), priorities: moved });
+  assert.deepEqual([still.moves, still.alerts], [[], []]);
+  const back = pass({ rows: reading(''), state: still.state, now: at(30), priorities: moved });
+  assert.deepEqual(back.moves, [{ email: 'a@example.com', priority: 100 }]);
+  assert.deepEqual(back.alerts, ['INFO a@example.com reads a share without the hold again: back in the proxy rotation at priority 100']);
+  assert.deepEqual(back.state.held, {});
+});
+
 test('the state keeps two hours of readings, and agenv run reads the last one as the share left', (t) => {
   let state;
   for (let i = 0; i < 12; i++) state = pass({ rows: parseTable(table(row('a@example.com', 60 - i, 50), row('b@example.com', 30, 50))), state, now: at(i * 15) }).state;
@@ -83,6 +100,23 @@ test('one pass from a saved table writes the log line, each alert and the state,
   assert.equal(r.status, 0, r.stderr);
   assert.match(readFileSync(path.join(dir, 'guard', 'quota-guard.log'), 'utf8'), /a@ 5% F50 on \| b@ 60% F50 on \| sum 65 \| pool 65 \| alerts 1\n/);
   assert.match(readFileSync(path.join(dir, 'guard', 'alerts.md'), 'utf8'), /^- \S+ \S+ \[replay\] WARN a@example\.com weekly 5%/);
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(dir, 'guard', 'state.json'), 'utf8'))).sort(), ['fired', 'hist', 'last']);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(dir, 'guard', 'state.json'), 'utf8'))).sort(), ['fired', 'held', 'hist', 'last']);
   assert.equal(spawnSync(process.execPath, [SCRIPT, '--bogus'], { encoding: 'utf8' }).status, 2);
+});
+
+test('one pass moves a held account through its auth file priority alone and leaves an account --keep names byte for byte', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-quota-hold-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const auth = path.join(dir, 'auth');
+  mkdirSync(auth);
+  const held = { type: 'claude', email: 'a@example.com', access_token: 'token-a', refresh_token: 'refresh-a', disabled: false, priority: 100 };
+  const kept = JSON.stringify({ type: 'claude', email: 'keep@example.com', access_token: 'token-k', refresh_token: 'refresh-k', disabled: false });
+  writeFileSync(path.join(auth, 'claude-1-a@example.com.json'), JSON.stringify(held));
+  writeFileSync(path.join(auth, 'claude-2-keep@example.com.json'), kept);
+  writeFileSync(path.join(dir, 'reading.txt'), table(row('a@example.com', 100, 50, '0/2', 'organization_on_hold'), row('keep@example.com', 60, 50, '0/2', 'organization_on_hold')));
+  const r = spawnSync(process.execPath, [SCRIPT, '--table', path.join(dir, 'reading.txt'), '--dir', path.join(dir, 'guard'), '--auth-dir', auth, '--keep', 'keep@example.com', '--no-toast', '--now', '2026-01-01T00:00:00Z'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(auth, 'claude-1-a@example.com.json'), 'utf8')), { ...held, priority: -1 });
+  assert.equal(readFileSync(path.join(auth, 'claude-2-keep@example.com.json'), 'utf8'), kept);
+  assert.match(readFileSync(path.join(dir, 'guard', 'alerts.md'), 'utf8'), /\[replay\] HOLD keep@example\.com answered organization_on_hold; --keep names it, so it stays in the proxy rotation and only this alert is raised\n/);
 });

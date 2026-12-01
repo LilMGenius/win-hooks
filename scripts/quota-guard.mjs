@@ -1,15 +1,21 @@
 #!/usr/bin/env node
-// Reads every Claude account the proxy (CLIProxyAPI) serves once a pass: weekly share left, Fable share left and reset tickets.
-// It writes one log line and raises the alerts a person needs to add an account or press a reset before the accounts run dry,
-// and it never turns an account off or on or stops any work. The hidden agenv-quota-guard task (the product manifest's
-// tasks.quotaGuard) runs one pass every 15 minutes from an installed copy, with the quota launcher cli-proxy-api-quota.cmd copied
-// beside it; that launcher only reads (it asks the usage endpoint with each auth file's token and never prints one). state.json in
-// --dir keeps the readings, and agenv run reads it as models.shareFile (docs/QUEUE.md).
-//   node quota-guard.mjs [--dir <folder>] [--alerts <file>] [--auth-dir <folder>] [--table <file>] [--no-toast] [--now <ISO time>]
+// Reads every Claude account the proxy (CLIProxyAPI) serves once a pass: weekly share left, Fable share left, reset tickets and
+// whether the model API answers it with an account hold (organization_on_hold). It writes one log line and raises the alerts a
+// person needs to add an account or press a reset before the accounts run dry. On a hold it takes that account out of the proxy's
+// rotation by giving its auth file a priority under every other account's, so new sessions go to the others, and puts the old
+// priority back the first pass the account reads a share without the hold; an account --keep names gets the alert only. It never
+// turns an account off or on, signs it out, removes its auth file or stops any work. The hidden agenv-quota-guard task (the product
+// manifest's tasks.quotaGuard) runs one pass every 15 minutes from an installed copy, with the quota launcher cli-proxy-api-quota.cmd
+// copied beside it; that launcher only reads (it asks the usage endpoint and the token count with each auth file's token and never
+// prints one). state.json in --dir keeps the readings and the held accounts, and agenv run reads it as models.shareFile
+// (docs/QUEUE.md).
+//   node quota-guard.mjs [--dir <folder>] [--alerts <file>] [--auth-dir <folder>] [--keep <email>]... [--table <file>] [--no-toast] [--now <ISO time>]
 //   --dir       the folder of state.json and quota-guard.log; default the folder this copy is in
 //   --alerts    the file each alert line is appended to; default alerts.md in --dir
-//   --auth-dir  the proxy's auth files, read to tell which accounts serve Fable; default ~/.cli-proxy-api
-//   --table     a saved quota table read instead of asking the accounts (a replay or a test)
+//   --auth-dir  the proxy's auth files: read to tell which accounts serve Fable, and a held account's priority written there;
+//               default ~/.cli-proxy-api
+//   --keep      an account a hold never takes out of the rotation (the profile's cliProxyApi.keepInRotation); repeat for more
+//   --table     a saved quota table read instead of asking the accounts (a replay or a test, with a --dir and --auth-dir of its own)
 //   --no-toast  write the alerts without a desktop notification
 //   --now       the time of the pass (a replay or a test)
 // Exits 0 after a pass, 1 when the reading fails, 2 on a usage error.
@@ -36,8 +42,9 @@ export const LIMITS = {
   history: 8,
 };
 
-// One row per account the quota table prints: { cpa, weekly, fable, error, ticketsLeft }; weekly is null when the usage endpoint
-// answered with an error instead of a share.
+// One row per account the quota table prints: { cpa, weekly, fable, error, ticketsLeft, hold }; weekly is null when the usage
+// endpoint answered with an error instead of a share, and hold is true when the row names organization_on_hold, the error code of an
+// account hold.
 export function parseTable(text) {
   const rows = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -46,7 +53,7 @@ export function parseTable(text) {
     if (!m) continue;
     const fable = /Fable (\d+)%/.exec(line);
     const tickets = /\s(\d+)\/(\d+)(\s|$)/.exec(line.slice(m[0].length));
-    rows[m[1]] = { cpa: m[2], weekly: m[3] === undefined ? null : Number(m[3]), fable: fable ? Number(fable[1]) : null, error: m[4] ?? null, ticketsLeft: tickets ? Number(tickets[1]) : null };
+    rows[m[1]] = { cpa: m[2], weekly: m[3] === undefined ? null : Number(m[3]), fable: fable ? Number(fable[1]) : null, error: m[4] ?? null, ticketsLeft: tickets ? Number(tickets[1]) : null, hold: /\borganization_on_hold\b/.test(line) };
   }
   return rows;
 }
@@ -54,13 +61,35 @@ export function parseTable(text) {
 const stamp = (now) => now.toLocaleString('sv-SE');
 const short = (email) => email.split('@')[0];
 
-// One pass over a reading: { alerts, line, state }. state is { fired, last, hist }: fired holds each alert raised and not yet cleared,
-// so an alert is raised once each time its value crosses the mark; last is each account's last share; hist the recent readings.
-export function pass({ rows, state: before = {}, now, servesFable = () => false, limits = LIMITS }) {
-  const state = { fired: { ...(before.fired ?? {}) }, last: { ...(before.last ?? {}) }, hist: [...(before.hist ?? [])] };
+// One pass over a reading: { alerts, line, state, moves }. state is { fired, last, hist, held }: fired holds each alert raised and not
+// yet cleared, so an alert is raised once each time its value crosses the mark; last is each account's last share; hist the recent
+// readings; held each account taken out of the rotation, with its priority before. moves are the priorities to write: { email,
+// priority }, null taking the field out. priorities is each account's priority now (null when its auth file sets none).
+export function pass({ rows, state: before = {}, now, servesFable = () => false, keep = [], priorities = {}, limits = LIMITS }) {
+  const state = { fired: { ...(before.fired ?? {}) }, last: { ...(before.last ?? {}) }, hist: [...(before.hist ?? [])], held: { ...(before.held ?? {}) } };
   const alerts = [];
   const fire = (key, level, text) => { if (!state.fired[key]) { state.fired[key] = stamp(now); alerts.push(level + ' ' + text); } };
   const clear = (key) => { delete state.fired[key]; };
+
+  // A hold takes the account under every other account's priority (the proxy reads a file without one as 0), so new sessions go to
+  // the others, unless --keep names it; it comes back at its own priority the first pass it reads a share without the hold.
+  const moves = [];
+  const bottom = Math.min(0, ...Object.values(priorities).filter((p) => typeof p === 'number')) - 1;
+  for (const [email, r] of Object.entries(rows)) {
+    const held = state.held[email];
+    if (r.hold && keep.includes(email)) fire('hold-' + email, 'HOLD', email + ' answered organization_on_hold; --keep names it, so it stays in the proxy rotation and only this alert is raised');
+    else if (r.hold && !held) {
+      const was = priorities[email] ?? null;
+      state.held[email] = { at: now.toISOString(), was };
+      moves.push({ email, priority: bottom });
+      fire('hold-' + email, 'HOLD', email + ' answered organization_on_hold: taking it out of the proxy rotation (priority ' + (was ?? 'unset') + ' -> ' + bottom + '); its login and auth file stay as they are');
+    } else if (!r.hold && held && typeof r.weekly === 'number') {
+      delete state.held[email];
+      moves.push({ email, priority: held.was });
+      clear('hold-' + email);
+      alerts.push('INFO ' + email + ' reads a share without the hold again: back in the proxy rotation at priority ' + (held.was ?? 'unset'));
+    } else if (!r.hold && !held) clear('hold-' + email);
+  }
 
   // Each account: its share, or its last share marked ~ when the endpoint answered with an error.
   let sum = 0, known = 0;
@@ -85,10 +114,10 @@ export function pass({ rows, state: before = {}, now, servesFable = () => false,
       } else clear('low-' + email);
       state.last[email] = { weekly: w, at: now.toISOString() };
     }
-    if (w !== null) { sum += w; known++; }
+    if (w !== null && !state.held[email]) { sum += w; known++; }
     parts.push(short(email) + ' ' + (w === null ? '?' : mark + w));
   }
-  const all = known > 0 && known === Object.keys(rows).length;
+  const all = known > 0 && known === Object.keys(rows).filter((email) => !state.held[email]).length;
   if (all && sum < limits.sum) fire('sum', 'WARN', 'SUM the ' + known + ' accounts together ' + sum + '% < ' + limits.sum + ' (' + parts.join(', ') + '): add an account or press a reset');
   else if (all) clear('sum');
 
@@ -98,11 +127,11 @@ export function pass({ rows, state: before = {}, now, servesFable = () => false,
     else if (r.fable >= limits.fable) clear('fable-' + email);
   }
 
-  // The pool is every account the proxy serves with share left. Its use is each account's fall since the reading about 30 minutes
-  // back (the oldest kept when none is that old), scaled to 30 minutes; when the pool is short of that use, one RESET NOW line names
-  // the account to reset: of the accounts with a reset ticket left, the one with the least share.
+  // The pool is every account the proxy serves with share left and no hold. Its use is each account's fall since the reading about
+  // 30 minutes back (the oldest kept when none is that old), scaled to 30 minutes; when the pool is short of that use, one RESET NOW
+  // line names the account to reset: of the accounts with a reset ticket left, the one with the least share.
   state.hist = [...state.hist, { at: now.toISOString(), w: Object.fromEntries(Object.entries(rows).filter(([, r]) => typeof r.weekly === 'number').map(([e, r]) => [e, r.weekly])) }].slice(-limits.history);
-  const pool = Object.entries(rows).filter(([, r]) => r.cpa === 'on' && typeof r.weekly === 'number' && r.weekly > 0);
+  const pool = Object.entries(rows).filter(([e, r]) => r.cpa === 'on' && typeof r.weekly === 'number' && r.weekly > 0 && !state.held[e]);
   const poolLeft = pool.reduce((s, [, r]) => s + r.weekly, 0);
   const back = [...state.hist].reverse().find((h) => now - Date.parse(h.at) >= 25 * 60000) ?? state.hist[0];
   let use30 = null;
@@ -121,19 +150,49 @@ export function pass({ rows, state: before = {}, now, servesFable = () => false,
   // Which accounts carried the load since the reading before.
   const prevHist = state.hist.length > 1 ? state.hist.at(-2) : null;
   const load = prevHist ? Object.entries(rows).filter(([e, r]) => typeof r.weekly === 'number' && typeof prevHist.w[e] === 'number' && prevHist.w[e] !== r.weekly).map(([e, r]) => short(e) + ' ' + (r.weekly > prevHist.w[e] ? '+' : '') + (r.weekly - prevHist.w[e])).join(', ') : '';
-  const cells = Object.entries(rows).map(([e, r]) => short(e) + '@ ' + (r.error ?? r.weekly + '%') + (r.fable === null ? '' : ' F' + r.fable) + ' ' + r.cpa).join(' | ');
+  const cells = Object.entries(rows).map(([e, r]) => short(e) + '@ ' + (r.error ?? r.weekly + '%') + (r.fable === null ? '' : ' F' + r.fable) + ' ' + r.cpa + (state.held[e] ? ' held' : '')).join(' | ');
   const sumText = all ? String(sum) : known ? sum + '+?' : '?';
   const line = stamp(now) + ' ' + cells + ' | sum ' + sumText + ' | pool ' + poolLeft + (use30 === null ? '' : ' | 30-min use ' + use30.toFixed(1)) + (load ? ' | load ' + load : '') + ' | alerts ' + alerts.length;
-  return { alerts, line, state };
+  return { alerts, line, state, moves };
 }
+
+// The proxy's auth file of an account, or null; the proxy names each one <type>-<id>-<email>.json.
+function authFile(authDir, email) {
+  let names;
+  try { names = fs.readdirSync(authDir); } catch { return null; }
+  const name = names.find((f) => f.endsWith('-' + email + '.json'));
+  return name ? path.join(authDir, name) : null;
+}
+
+const readAuth = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 // Whether the proxy serves Fable from an account: its auth file is enabled and excludes no Fable model.
 function servesFable(authDir, email) {
-  let name;
-  try { name = fs.readdirSync(authDir).find((f) => f.endsWith('-' + email + '.json')); } catch { return false; }
-  if (!name) return false;
-  const auth = JSON.parse(fs.readFileSync(path.join(authDir, name), 'utf8'));
+  const file = authFile(authDir, email);
+  if (!file) return false;
+  const auth = readAuth(file);
   return !auth.disabled && !(auth.excluded_models ?? []).some((m) => /^claude-fable-/.test(m));
+}
+
+// An account's priority in the proxy's rotation: its auth file's, or null when the file sets none or is missing.
+function priorityOf(authDir, email) {
+  const file = authFile(authDir, email);
+  return file ? (readAuth(file).priority ?? null) : null;
+}
+
+// Moves an account in the proxy's rotation through its auth file's priority alone (null takes the field out again), writing
+// nothing when the file already says so; the proxy reloads a changed auth file. Every other field stays as the proxy wrote it, so
+// the account is never turned off or signed out.
+function setPriority(authDir, email, priority) {
+  const file = authFile(authDir, email);
+  if (!file) return 'not moved: no auth file';
+  const auth = readAuth(file);
+  if ((auth.priority ?? null) === priority) return 'already at priority ' + (priority ?? 'unset');
+  if (priority === null) delete auth.priority;
+  else auth.priority = priority;
+  fs.writeFileSync(file + '.tmp', JSON.stringify(auth));
+  fs.renameSync(file + '.tmp', file);
+  return 'moved to priority ' + (priority ?? 'unset');
 }
 
 // The table the quota launcher prints, run from the launcher's own bytes after its #PS marker the way the launcher runs itself.
@@ -161,12 +220,12 @@ function toast(title, body) {
   return r.status === 0 ? 'shown' : 'failed: ' + (r.stderr ?? '').trim().slice(0, 120);
 }
 
-const USAGE = 'usage: node quota-guard.mjs [--dir <folder>] [--alerts <file>] [--auth-dir <folder>] [--table <file>] [--no-toast] [--now <ISO time>]';
+const USAGE = 'usage: node quota-guard.mjs [--dir <folder>] [--alerts <file>] [--auth-dir <folder>] [--keep <email>]... [--table <file>] [--no-toast] [--now <ISO time>]';
 
 function main() {
   let values;
   try {
-    ({ values } = parseArgs({ options: { dir: { type: 'string' }, alerts: { type: 'string' }, 'auth-dir': { type: 'string' }, table: { type: 'string' }, 'no-toast': { type: 'boolean' }, now: { type: 'string' } } }));
+    ({ values } = parseArgs({ options: { dir: { type: 'string' }, alerts: { type: 'string' }, 'auth-dir': { type: 'string' }, keep: { type: 'string', multiple: true }, table: { type: 'string' }, 'no-toast': { type: 'boolean' }, now: { type: 'string' } } }));
   } catch (e) { console.error(e.message + '\n' + USAGE); return 2; }
   const here = path.dirname(fileURLToPath(import.meta.url));
   const dir = path.resolve(values.dir ?? here);
@@ -180,7 +239,9 @@ function main() {
   fs.mkdirSync(dir, { recursive: true });
   const statePath = path.join(dir, 'state.json');
   const before = fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : {};
-  const out = pass({ rows: parseTable(table), state: before, now, servesFable: (email) => servesFable(authDir, email) });
+  const rows = parseTable(table);
+  const priorities = Object.fromEntries(Object.keys(rows).map((email) => [email, priorityOf(authDir, email)]));
+  const out = pass({ rows, state: before, now, servesFable: (email) => servesFable(authDir, email), keep: values.keep ?? [], priorities });
   const log = path.join(dir, 'quota-guard.log');
   fs.appendFileSync(log, out.line + '\n');
   if (out.alerts.length) fs.mkdirSync(path.dirname(alertFile), { recursive: true });
@@ -189,6 +250,8 @@ function main() {
     const shown = values['no-toast'] ? 'skipped' : toast('Claude quota ' + alert.split(' ')[0], alert.slice(alert.indexOf(' ') + 1));
     fs.appendFileSync(log, stamp(now) + ' toast ' + shown + '\n');
   }
+  // A move that fails throws before the state is kept, so the next pass reads the hold as new and tries again.
+  for (const move of out.moves) fs.appendFileSync(log, stamp(now) + ' ' + move.email + ' ' + setPriority(authDir, move.email, move.priority) + '\n');
   // agenv run reads this file between passes, so it is replaced whole.
   fs.writeFileSync(statePath + '.tmp', JSON.stringify(out.state, null, 1));
   fs.renameSync(statePath + '.tmp', statePath);
