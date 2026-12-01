@@ -178,7 +178,8 @@ export function candidatesFor(u, runners, free, place = {}) {
 // to log in order. A runner's own cap and free memory floor count, and --cap (capOverride) replaces every runner's cap for the pass.
 // One ledger entry has one live dispatch: a unit whose ledger entry a running or picked unit already serves waits until that one ends.
 // preflightOf, when the settings name a dispatch check, runs for a unit that has a runner, before it takes the slot: a unit it holds
-// keeps the slot free for the next unit, and its reason is logged once.
+// keeps the slot free for the next unit, and its reason is logged once. A batch whose files name no path gives the check no surface to
+// compare, so it is passed over with a log line and the batch rule of overlaps decides what runs beside it (leader, 2026-12-02).
 export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB, capOverride = null, only = null, place = {}, running = [], hasCheckout, commitOf, wantsOf, preflightOf = null }) {
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
   const free = Object.fromEntries(runners.map((r) => [r.id, loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
@@ -212,7 +213,8 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
     }
     delete skillHeld[u.id];
     let block = null;
-    if (preflightOf) {
+    if (preflightOf && isBatch(u) && !touched(u).length) notes.push('dispatch check passed over ' + u.id + ': a batch whose files name no path, so the batch rule decides what runs beside it');
+    else if (preflightOf) {
       const check = await preflightOf(u);
       if (!check.ok) {
         if (preflightHeld[u.id] !== check.why) notes.push('dispatch check held ' + u.id + ': ' + check.why);

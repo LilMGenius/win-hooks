@@ -55,7 +55,7 @@ The state keeps `launched` (id to `{ name, host, at, model, minutes, effort }`, 
 
 ## The dispatch check
 
-`preflight.command` is a program and its arguments, run on this machine for each unit that has a runner with a free slot, before it takes the slot; its first word is `node` or an absolute path, and `{ledgerEntry}`, `{repository}`, `{workspace}`, `{files}` (the unit's paths joined by `, `), `{id}` and `{name}` take the unit's values. An argument that is only a placeholder with no value is left out together with the flag before it. Exit 0 lets the unit start, and the `block` of its JSON answer is appended to the prompt; any other exit holds the unit, logs the answer's `faults` (or what it printed) once, and leaves the slot to the next unit. A shadow pass runs the check too, so it shows what would be held.
+`preflight.command` is a program and its arguments, run on this machine for each unit that has a runner with a free slot, before it takes the slot; its first word is `node` or an absolute path, and `{ledgerEntry}`, `{repository}`, `{workspace}`, `{files}` (the unit's paths joined by `, `), `{id}` and `{name}` take the unit's values. An argument that is only a placeholder with no value is left out together with the flag before it. Exit 0 lets the unit start, and the `block` of its JSON answer is appended to the prompt; any other exit holds the unit, logs the answer's `faults` (or what it printed) once, and leaves the slot to the next unit. A batch whose `files` name no path gives the check nothing to compare, so it starts without the check, with a log line saying so, and the batch rule under Collisions decides what runs beside it. A shadow pass runs the check too, so it shows what would be held.
 
 ## Decisions
 
@@ -68,7 +68,7 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Collisions | Two units of one repository collide when one's files are a prefix of the other's, `out/` aside; both `parallelSafe` never collide; two batch units collide only on one ledger file or when either names none; a unit colliding with a running or picked unit waits | overlap (three), selection |
 | Surface | A files word that is no path (no slash, no file name, no glob) names no surface and collides with nothing | surface |
 | One entry, one dispatch | A unit whose `ledgerEntry` a running or picked unit already serves waits until that one ends | ledger entry |
-| Dispatch check | With `preflight` set, a unit it holds waits with its reason logged once, and one it lets go carries its block | dispatch check (two) |
+| Dispatch check | With `preflight` set, a unit it holds waits with its reason logged once, and one it lets go carries its block; a batch whose files name no path starts without it, logged | dispatch check (three) |
 | Placement | `--place`, else the GPU runners for a GPU unit, else the runner its start note names while that one has a slot, else the most free slots first, ties in settings order; a runner that avoids visual work takes no visual or GPU unit unless `--place` names it | placement, visual reserve |
 | Skill preflight | A runner whose sessions lack a skill the prompt names (`$name` or `namespace:name`, among the skills this machine has) does not take the unit; the hold is logged once | skill preflight, skill names |
 | Checkout | A unit whose repository has no checkout in the workspace is logged once and leaves the waiting count | checkout |

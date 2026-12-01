@@ -58,6 +58,18 @@ test('dispatch check: a unit it lets go carries the check\'s block, and a unit i
   assert.deepEqual(again.notes, []);
 });
 
+test('dispatch check: a batch whose files name no path starts without it and the log says so, while any other unit naming no path is checked', async () => {
+  const batch = unit('B1', { files: ['project (batch; one batch per repository at a time, files named in STATUS.md before the first edit)'], ledgerEntry: 'project TODO.rows.local.md lines 3, 5' });
+  const prose = unit('U2', { files: ['the screen'], ledgerEntry: 'project TODO.screens.local.md P1-01' });
+  const asked = [];
+  const preflightOf = async (u) => { asked.push(u.id); return { ok: false, why: 'exit 1, no surface' }; };
+  const r = await choose([batch, prose], { preflightOf });
+  assert.deepEqual(r.picks.map((p) => [p.unit.id, p.block]), [['B1', null]]);
+  assert.deepEqual(asked, ['U2']);
+  assert.deepEqual(r.notes, ['dispatch check passed over B1: a batch whose files name no path, so the batch rule decides what runs beside it', 'dispatch check held U2: exit 1, no surface']);
+  assert.deepEqual((await choose([batch], {})).notes, [], 'without a dispatch check there is nothing to pass over');
+});
+
 test('state options: skip and hold persist, release frees a hold, retry counts and forgets the launch under a new run name', () => {
   const state = { launched: { U3: { name: 'u3' } }, skip: ['U9'], hold: ['U4', 'U5'] };
   applyOptions(state, { skip: ['U1'], hold: ['U2'], release: ['U4'], retry: ['U3'] });
