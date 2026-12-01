@@ -3,10 +3,10 @@
 // commands from the Git marketplace pinned to a release tag, the route the README documents as
 // "Install from the Codex marketplace": codex plugin marketplace add <repo> --ref v<version>, then
 // codex plugin add omo@sisyphuslabs. A pinned ref keeps a later marketplace refresh on that release
-// (Arcadia 43419a2). Install, update and uninstall touch only the sisyphuslabs marketplace and the
+// (Arcadea 43419a2). Install, update and uninstall touch only the sisyphuslabs marketplace and the
 // omo plugin; Codex itself, its sign-in and the rest of config.toml belong to the codex adapter.
 // Repair repoints the helper shims omo's installer left in ~/.local/bin at a version directory the
-// cache no longer holds to the newest one it does (Arcadia 3953190), through startup.mjs's
+// cache no longer holds to the newest one it does (Arcadea 3953190), through startup.mjs's
 // reconcileVersion; it rewrites only the version segment of a shim that names a missing target.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';

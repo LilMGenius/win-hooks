@@ -2,14 +2,14 @@
 // README.md and references/*.md and requires that every speed or timing claim sits beside the
 // measurement it came from (a packaging/*-decision.json), that no endorsement is claimed, that every
 // privacy claim names the case or test proving it, that every link stays inside this repository
-// (so a clean runner needs no private checkout, arcadia f83c2bc), that the platform rows say Windows
+// (so a clean runner needs no private checkout, Arcadea f83c2bc), that the platform rows say Windows
 // and Linux verified and macOS unverified with its reason, that the milestones are gates without
 // forecast numbers or star counts, that the five adoption counts stay apart, and that
 // references/support.md is what scripts/support-doc.mjs renders. It then follows the README
 // quickstart in an empty home (the package bin, or a release candidate's binary with --param
 // rc=<folder>), and checks the README capture against the running window: its recorded Secrets
 // state is the default configuration's and the window shows it, and shows the other state when
-// configured (arcadia PR #8). --param write-screenshot=1 retakes references/window.jpg first.
+// configured (Arcadea PR #8). --param write-screenshot=1 retakes references/window.jpg first.
 // failure injects an unmeasured speed claim, an endorsement and an unbacked privacy claim into a
 // copy of the README and requires each to be caught. live follows the quickstart on a clean guest.
 import { spawn, spawnSync } from "node:child_process"
@@ -85,7 +85,7 @@ function checkStructure(ctx, docs) {
   const bad = []
   for (const d of docs) for (const m of d.text.matchAll(/\]\(([^)\s]+)\)/g)) {
     const target = m[1].split("#")[0]
-    if (/vibeghost|daedal-games|arcadia/i.test(m[1])) bad.push({ file: d.rel, link: m[1], why: "a private repository" })
+    if (/vibeghost|daedal-games|arcadia|arcadea/i.test(m[1])) bad.push({ file: d.rel, link: m[1], why: "a private repository" })
     else if (!target || /^[a-z]+:/i.test(target)) continue
     else {
       const abs = path.resolve(ROOT, path.dirname(d.rel), target)

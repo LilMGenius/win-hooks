@@ -2,8 +2,8 @@
 // user unit, a launchd agent) always names one owned shim that never moves; the shim reads a
 // pointer file at launch time and starts that version, so an upgrade changes only the pointer and
 // the next launch, never the registration. Every registered name carries the agenv- prefix
-// (Arcadia 74f646e), a pointer left on a removed version is repointed to the newest version that
-// still has its executable (Arcadia 3953190), and stopping ends only the processes the owned entry
+// (Arcadea 74f646e), a pointer left on a removed version is repointed to the newest version that
+// still has its executable (Arcadea 3953190), and stopping ends only the processes the owned entry
 // started: another session running the same program is a conflict, never killed.
 // Functions return argument arrays rather than running them, so the same definitions run on this
 // machine through the runtime or inside a lab guest.

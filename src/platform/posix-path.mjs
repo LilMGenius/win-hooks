@@ -3,7 +3,7 @@
 // Linux is the systemd user manager's (environment.d) and on macOS is launchd's. Each branch owns
 // its own files; the Linux branch never reads or writes macOS files and the reverse.
 // The startup file is never rewritten: one marked block is appended, found anywhere in the file
-// (Arcadia PR #1: a read capped at 8 KiB missed content further in), and a guard keeps PATH free
+// (Arcadea PR #1: a read capped at 8 KiB missed content further in), and a guard keeps PATH free
 // of duplicates when several files source each other.
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -19,7 +19,7 @@ function block(dir) {
 }
 
 // bash reads the first of these that exists for a login shell; creating ~/.bash_profile beside an
-// existing ~/.profile would silently stop ~/.profile from being read (Arcadia PR #2).
+// existing ~/.profile would silently stop ~/.profile from being read (Arcadea PR #2).
 function bashLoginFile(home, platform) {
   for (const f of [".bash_profile", ".bash_login", ".profile"]) if (existsSync(path.join(home, f))) return path.join(home, f)
   return path.join(home, platform === "darwin" ? ".bash_profile" : ".profile")

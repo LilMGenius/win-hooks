@@ -172,7 +172,7 @@ function judgeHappy(ctx, out, configDigest, { live = false } = {}) {
   ctx.check("update-survives-next-start", out.update?.status === "changed" && out.versionAfterUpdate === "8.0.53" && (mac || out.http2 === 200), { update: out.update, version: out.versionAfterUpdate, http: out.http2 })
   if (live) ctx.check("registered-then-removed", out.registeredBeforeUninstall === true && out.registeredAfterUninstall === false, { before: out.registeredBeforeUninstall, after: out.registeredAfterUninstall })
   if (!mac) ctx.check("update-keeps-registration", (live || out.registers === 1) && out.definition1 !== null && out.definition1 === out.definition2, { registers: out.registers })
-  ctx.notRun("account-kept-after-idle", "Arcadia a35aba2 needs a signed-in provider account in the proxy; agenv never signs in for the person (needs-auth)")
+  ctx.notRun("account-kept-after-idle", "Arcadea a35aba2 needs a signed-in provider account in the proxy; agenv never signs in for the person (needs-auth)")
 }
 
 export async function happy(ctx) {

@@ -55,7 +55,7 @@ export async function happy(ctx) {
   const d = decide([[serial, parallel]])
   ctx.check("decision-computed", typeof d.adopt === "boolean" && [1, 4].includes(d.defaultJobs), d)
   ctx.check("operator-home-untouched", operatorState() === before, null)
-  ctx.notRun("second-inspection-parses-zero-records", "the engine keeps no inspection cache yet, so a second inspection re-reads every record by design (Arcadia PR #7 waits for one)")
+  ctx.notRun("second-inspection-parses-zero-records", "the engine keeps no inspection cache yet, so a second inspection re-reads every record by design (Arcadea PR #7 waits for one)")
 }
 
 export async function failure(ctx) {

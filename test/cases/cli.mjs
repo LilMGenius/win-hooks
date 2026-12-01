@@ -61,7 +61,7 @@ export async function failure(ctx) {
 // Tier G: the same commands on a clean Windows guest restored from its base snapshot. The
 // host stages the package (bin, src, schemas, adapters and its runtime dependencies) and an
 // official Node zip whose sha256 is pinned below, then in the guest: a saved profile loads,
-// approval applies it, a second load has nothing to do and doctor passes (arcadia 022ab1d);
+// approval applies it, a second load has nothing to do and doctor passes (Arcadea 022ab1d);
 // and a setting saved from the guest's own home survives deletion and a load (9a6a5df).
 const NODE = { version: "v22.11.0", file: "node-v22.11.0-win-x64.zip", sha256: "905373a059aecaf7f48c1ce10ffbd5334457ca00f678747f19db5ea7d256c236" }
 const POWERSHELL = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
