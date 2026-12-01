@@ -1,6 +1,6 @@
 {
   "name": "@lilmgenius/win-hooks",
-  "version": "1.15.2",
+  "version": "1.15.3",
   "publishConfig": {
     "access": "public"
   },
@@ -39,5 +39,15 @@
   "bugs": {
     "url": "https://github.com/LilMGenius/win-hooks/issues"
   },
-  "keywords": ["windows","hooks","claude-code","codex","plugin","compatibility","patch","cli","winux"]
+  "keywords": [
+    "windows",
+    "hooks",
+    "claude-code",
+    "codex",
+    "plugin",
+    "compatibility",
+    "patch",
+    "cli",
+    "winux"
+  ]
 }
