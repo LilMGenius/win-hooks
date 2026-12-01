@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.84.1",
+      "tag": "v0.84.1",
+      "at": "2026-12-02T03:51:28+09:00",
+      "through": "de47d1c763506fbd70a3cda396a070922760dda3",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "one big results folder held a whole pass for minutes",
+          "breaking": false,
+          "sha": "de47d1c763506fbd70a3cda396a070922760dda3"
+        },
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "the dispatch check held batches it had no path to judge",
+          "breaking": false,
+          "sha": "e805c3ae1c8ea38d5967fb99f63c3f5e14e38f74"
+        }
+      ]
+    },
+    {
       "version": "0.84.0",
       "tag": "v0.84.0",
       "at": "2026-12-02T02:52:44+09:00",
