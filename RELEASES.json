@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.86.1",
+      "tag": "v0.86.1",
+      "at": "2026-12-02T06:07:51+09:00",
+      "through": "827935a5aa3ed43a01ab8c9038b3885d17afa913",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "a tunnel restart could end an unrelated process",
+          "breaking": false,
+          "sha": "827935a5aa3ed43a01ab8c9038b3885d17afa913"
+        }
+      ]
+    },
+    {
       "version": "0.86.0",
       "tag": "v0.86.0",
       "at": "2026-12-02T05:34:48+09:00",
