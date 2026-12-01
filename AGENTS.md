@@ -10,6 +10,7 @@ show-me-the-env (command `agenv`) saves and restores a whole agent and coding en
 | Restore, snapshot and verification procedure, failure gates, platform coverage | [`docs/CONTRACT.md`](./docs/CONTRACT.md) |
 | Every program the product knows and its support level | [`support.json`](./support.json), rendered into [`docs/SUPPORT-MATRIX.md`](./docs/SUPPORT-MATRIX.md) |
 | Restore levels and planned work | [`docs/ROADMAP.md`](./docs/ROADMAP.md) |
+| Names the product retired, which `scripts/verify.ps1 -Mode Repo` fails wherever a tracked file still uses one | [`docs/NAMES.md`](./docs/NAMES.md) |
 | Keeping ignored ledgers, evidence and notes in the profile | [`docs/IGNORED.md`](./docs/IGNORED.md) |
 | Attaching another machine, what a runner may hold, and `agenv run` | [`docs/MACHINES.md`](./docs/MACHINES.md) |
 | Queued agent sessions on the runners: the fleet settings, the queue and state files, each decision and its test, the model rule and the model routes | [`docs/QUEUE.md`](./docs/QUEUE.md) |

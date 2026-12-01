@@ -97,6 +97,14 @@ Test-Check (@($profileKeys).Count -eq 0) ('the product manifest holds no profile
 & node (Join-Path $PSScriptRoot 'package-check.mjs') | ForEach-Object { Write-Info $_ }
 Test-Check ($LASTEXITCODE -eq 0) 'the package payload equals packaging/allowlist.json and carries no private data'
 
+# A name the product retired fails wherever a tracked file still types it: docs/NAMES.md lists each one, and
+# tools/names/check.mjs runs LilMSkills:renamechk over every tracked file against it.
+Write-Step 'Retired names'
+$namesOut = & node (Join-Path $app 'tools/names/check.mjs') 2>&1
+$namesExit = $LASTEXITCODE
+Test-Check ($namesExit -eq 0) 'no tracked file uses a name docs/NAMES.md retired'
+if ($namesExit -ne 0) { $namesOut | ForEach-Object { Write-Info "$_" } }
+
 Write-Step 'Product manifest'
 # Everything the product registers is named with its prefix, so one query lists all of it.
 $tasks = @($product.tasks.PSObject.Properties.Value)
