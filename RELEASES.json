@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.85.0",
+      "tag": "v0.85.0",
+      "at": "2026-12-02T04:32:36+09:00",
+      "through": "dfab3f31b4ec945eb1362555031fb476e1aa170a",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "quota",
+          "subject": "a guard warns before the proxy's Claude accounts run dry",
+          "breaking": false,
+          "sha": "dfab3f31b4ec945eb1362555031fb476e1aa170a"
+        }
+      ]
+    },
+    {
       "version": "0.84.1",
       "tag": "v0.84.1",
       "at": "2026-12-02T03:51:28+09:00",
