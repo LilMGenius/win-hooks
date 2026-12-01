@@ -62,8 +62,9 @@ export async function runCommand(values, m) {
 }
 
 // The fleet settings live in the person's own file: --fleet, else fleet.json under agenv's state folder on this machine.
+const fleetFileOf = (values, m) => path.resolve(values.fleet ?? path.join(m.stateRoot, 'fleet.json'));
 function fleetOf(values, m, queueFile) {
-  try { return readFleet(path.resolve(values.fleet ?? path.join(m.stateRoot, 'fleet.json')), { queueFile, home: m.home }); } catch (e) { throw new UsageError(e.message + '\n' + FLEET_USAGE); }
+  try { return readFleet(fleetFileOf(values, m), { queueFile, home: m.home }); } catch (e) { throw new UsageError(e.message + '\n' + FLEET_USAGE); }
 }
 
 async function fleetCommand(values, m) {
@@ -75,7 +76,7 @@ async function fleetCommand(values, m) {
     const fleet = fleetOf(values, m, queueFile);
     const options = { skip: values.skip, hold: values.hold, release: values.release, retry: values.retry, only: values.only, place: values.place, cap: values.cap, effort: values.effort };
     if (options.cap !== undefined && !(Number(options.cap) > 0)) throw new UsageError('--cap takes a number above 0, got ' + options.cap);
-    const ctx = { fleet, queueFile, options, shadow: Boolean(values.shadow), io, onLine };
+    const ctx = { fleet, fleetFile: fleetFileOf(values, m), home: m.home, queueFile, options, shadow: Boolean(values.shadow), io, onLine };
     if (values.watch) { await watchQueue(ctx, { signal: m.signal }); return { status: 'cancelled', exitCode: 130, lines }; }
     try {
       const pass = await fillPass(ctx);
@@ -107,8 +108,8 @@ async function fleetCommand(values, m) {
   let runner;
   if (values.runner === 'auto') {
     const loads = await readLoads(fleet, io.tools);
-    const room = fleet.runners.filter((r) => loads[r.id] && loads[r.id].running < fleet.cap && loads[r.id].freeGB >= fleet.minFreeGB).sort((a, b) => loads[a.id].running - loads[b.id].running || loads[b.id].freeGB - loads[a.id].freeGB);
-    if (!room.length) return { status: 'failed', exitCode: 75, lines: ['Every runner is full (' + fleet.cap + ' sessions each, or under ' + fleet.minFreeGB + ' GB free); try again when one ends.'] };
+    const room = fleet.runners.filter((r) => loads[r.id] && loads[r.id].running < r.cap && loads[r.id].freeGB >= r.minFreeGB).sort((a, b) => loads[a.id].running - loads[b.id].running || loads[b.id].freeGB - loads[a.id].freeGB);
+    if (!room.length) return { status: 'failed', exitCode: 75, lines: ['Every runner is full (at its session cap or under its free memory floor); try again when one ends.'] };
     runner = room[0];
   } else runner = runnerNamed(values.runner);
   let repoDir = null, sha = null;

@@ -30,6 +30,8 @@ const SKIP_EXT = new Set(['.webm', '.mp4', '.tgz', '.zip', '.b64', '.wasm', '.gz
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const win = (p) => String(p).replaceAll('/', '\\');
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+// Win32_ProcessStartup priority classes; a process started below Normal passes its class on to what it starts.
+const PRIORITY_CLASS = { Idle: 64, BelowNormal: 16384, Normal: 32, AboveNormal: 32768 };
 
 // The programs a runner is reached with: ssh, the scp beside it, tar and git.
 export async function runnerTools(env = process.env) {
@@ -52,22 +54,33 @@ async function scp(tools, args, timeoutMs = 1_800_000) {
 // a second line names the skills a session there can load, the folders with a SKILL.md in the runner user's ~/.claude/skills.
 // A running session is a running agent CLI under the runner folder, the count the load line and the start check both read.
 const cliCount = (root, cliName) => '@(Get-CimInstance Win32_Process -Filter "Name=' + q(cliName) + '" | Where-Object { $_.ExecutablePath -like ' + q(win(root) + '\\agents\\*') + ' }).Count';
-export function loadScript(root, cliName) {
+// On a runner whose sessions run below Normal, every process of the runner folder still at Normal (a session started before the limit was
+// set, or one started by hand), and every process under it, is lowered to that class; the line after the load says how many.
+function lowerScript(root, priority) {
+  const r = win(root);
+  return '; $all = @(Get-CimInstance Win32_Process); $kids = @{}; foreach ($p in $all) { $k = [int]$p.ParentProcessId; if (-not $kids.ContainsKey($k)) { $kids[$k] = @() }; $kids[$k] += $p }; '
+    + '$todo = New-Object System.Collections.Queue; foreach ($p in $all) { if (($p.ExecutablePath -and $p.ExecutablePath -like ' + q(r + '\\*') + ') -or ($p.CommandLine -and ($p.CommandLine -like ' + q('*' + r + '\\sessions\\*') + ' -or $p.CommandLine -like ' + q('*' + root + '/sessions/*') + '))) { $todo.Enqueue([int]$p.ProcessId) } }; '
+    + '$seen = @{}; $low = 0; while ($todo.Count) { $x = $todo.Dequeue(); if ($seen.ContainsKey($x) -or $x -eq $PID) { continue }; $seen[$x] = 1; try { $g = Get-Process -Id $x -ErrorAction Stop; if ($g.PriorityClass -eq ' + q('Normal') + ') { $g.PriorityClass = ' + q(priority) + '; $low++ } } catch {}; if ($kids.ContainsKey($x)) { foreach ($c in $kids[$x]) { $todo.Enqueue([int]$c.ProcessId) } } }; '
+    + "'LOWERED ' + $low";
+}
+export function loadScript(root, cliName, priority = null) {
   return '$p = ' + cliCount(root, cliName) + '; '
     + '$f = [Math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1); '
     + String.raw`$n = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*session-run.mjs*' } | ForEach-Object { if ($_.CommandLine -match 'sessions[\\/]([^\\/ "]+)') { $matches[1] } } | Sort-Object -Unique); `
     + '"$p $f " + ($n -join \',\'); '
-    + String.raw`'SKILLS ' + (@(Get-ChildItem (Join-Path $HOME '.claude\skills') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'SKILL.md') } | ForEach-Object { $_.Name }) -join ',')`;
+    + String.raw`'SKILLS ' + (@(Get-ChildItem (Join-Path $HOME '.claude\skills') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'SKILL.md') } | ForEach-Object { $_.Name }) -join ',')`
+    + (priority === 'Idle' || priority === 'BelowNormal' ? lowerScript(root, priority) : '');
 }
 
 export function parseLoad(text) {
   const m = String(text).match(/(\d+) ([\d.]+) ?([^\r\n]*)/), s = String(text).match(/^SKILLS ([^\r\n]*)/m);
-  return m ? { running: Number(m[1]), freeGB: Number(m[2]), names: m[3].trim() ? m[3].trim().split(',') : [], skills: s ? new Set(s[1].split(',').filter(Boolean)) : null } : null;
+  const lowered = Number((String(text).match(/^LOWERED (\d+)/m) ?? [, 0])[1]);
+  return m ? { running: Number(m[1]), freeGB: Number(m[2]), names: m[3].trim() ? m[3].trim().split(',') : [], skills: s ? new Set(s[1].split(',').filter(Boolean)) : null, lowered } : null;
 }
 
 export async function readLoads(fleet, tools) {
   const cliName = path.basename(fleet.agentCli);
-  return Object.fromEntries(await Promise.all(fleet.runners.map(async (r) => [r.id, parseLoad((await ps(tools, r.host, loadScript(fleet.root, cliName), 60_000)).out)])));
+  return Object.fromEntries(await Promise.all(fleet.runners.map(async (r) => [r.id, parseLoad((await ps(tools, r.host, loadScript(fleet.root, cliName, r.priority), 60_000)).out)])));
 }
 
 // One line a session: done or running, minutes since its last output, and how often its wrapper continued it.
@@ -116,9 +129,15 @@ export function launchFile(fleet, { mode, model, minutes, effort }) {
   return { mode, model, minutes, effort: effort ?? null, cli: win(fleet.agentCli), cliVersion: fleet.cliVersion, routes: fleet.routes, token: fleet.token, env: fleet.sessionEnv, pathPrefix: fleet.sessionPath, ...fleet.sessionPrompts };
 }
 
+// Starts the wrapper through WMI, so the session outlives the SSH connection, at the runner's priority class when it has one.
+export function startScript(cmd, cwd, priority = null) {
+  const startup = PRIORITY_CLASS[priority] ? '$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ PriorityClass = [uint32]' + PRIORITY_CLASS[priority] + ' }; ' : '';
+  return startup + '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ' + q(cmd) + '; CurrentDirectory = ' + q(cwd) + (startup ? '; ProcessStartupInformation = [ciminstance]$si' : '') + " }; 'rc ' + $r.ReturnValue + ' pid ' + $r.ProcessId";
+}
+
 // Starts one session: checks the runner can take it, makes its folder, sends the prompt, the launch settings and the wrapper, checks the
 // commit out on a branch of its own clone, copies or links its inputs and starts the wrapper detached. { ok, message }.
-export async function startSession(fleet, tools, runner, { name, promptFile, repoDir = null, sha = null, mode = 'write', model, effort = null, minutes = 60, branch = null, inputsDir = null, links = [], cap = fleet.cap }) {
+export async function startSession(fleet, tools, runner, { name, promptFile, repoDir = null, sha = null, mode = 'write', model, effort = null, minutes = 60, branch = null, inputsDir = null, links = [], cap = runner.cap ?? fleet.cap }) {
   const fail = (message) => ({ ok: false, message });
   if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(name)) return fail('a session name is lowercase letters, digits and dashes, at most 48');
   if (!/^[A-Za-z0-9._:-]+$/.test(model ?? '') || !(minutes > 0 && minutes <= 240)) return fail('a session takes a model name and 1 to 240 minutes');
@@ -167,11 +186,10 @@ export async function startSession(fleet, tools, runner, { name, promptFile, rep
     const o = await ps(tools, runner.host, 'if (-not (Test-Path ' + q(target + '/.shared-stamp') + ")) { 'no shared copy' } else { New-Item -ItemType Directory -Force (Split-Path " + q(at) + ') | Out-Null; if (-not (Test-Path ' + q(at) + ')) { New-Item -ItemType Junction -Path ' + q(at) + ' -Target ' + q(win(target)) + ' | Out-Null }; (Get-Item ' + q(at) + ').LinkType }');
     if (o.out.trim() !== 'Junction') return fail('link ' + rel + ' failed: ' + (o.out + o.err).trim().slice(0, 200));
   }
-  // Started through WMI, so the session outlives this SSH connection.
   const cmd = '"' + win(fleet.runnerNode) + '" ' + win(wrapper) + ' ' + win(D);
-  const st = await ps(tools, runner.host, '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ' + q(cmd) + '; CurrentDirectory = ' + q(win(D)) + " }; 'rc ' + $r.ReturnValue + ' pid ' + $r.ProcessId");
+  const st = await ps(tools, runner.host, startScript(cmd, win(D), runner.priority));
   if (!/rc 0 pid \d+/.test(st.out)) return fail('start failed: ' + (st.out + st.err).trim().slice(0, 200));
-  return { ok: true, message: name + ' started on ' + runner.id + ' (' + st.out.trim() + '), ' + mode + ' mode, model ' + model + ', at most ' + minutes + ' min, folder ' + D };
+  return { ok: true, message: name + ' started on ' + runner.id + ' (' + st.out.trim() + (runner.priority ? ', ' + runner.priority : '') + '), ' + mode + ' mode, model ' + model + ', at most ' + minutes + ' min, folder ' + D };
 }
 
 // The commit goes to a bare copy of the repository on the runner under refs/fleet/<name>, and the session's clone checks it out on its own

@@ -3,18 +3,32 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { gatherInputs, launchFile, loadScript, parseLoad, publicRemote, secretFiles, statusScript } from '../src/machines/session.mjs';
+import { gatherInputs, launchFile, loadScript, parseLoad, publicRemote, secretFiles, startScript, statusScript } from '../src/machines/session.mjs';
 import { findGit, gitIn } from '../src/git.mjs';
 
 // The runner side of the queue as seen from this machine: the parts decided by their inputs. Every value is invented.
 test('load: a runner\'s load line gives its agent CLIs, free memory, live sessions and the skills its sessions can load', () => {
-  assert.deepEqual(parseLoad('3 41.5 alpha,beta\r\nSKILLS one,two\r\n'), { running: 3, freeGB: 41.5, names: ['alpha', 'beta'], skills: new Set(['one', 'two']) });
-  assert.deepEqual(parseLoad('0 12 \r\nSKILLS \r\n'), { running: 0, freeGB: 12, names: [], skills: new Set() });
+  assert.deepEqual(parseLoad('3 41.5 alpha,beta\r\nSKILLS one,two\r\n'), { running: 3, freeGB: 41.5, names: ['alpha', 'beta'], skills: new Set(['one', 'two']), lowered: 0 });
+  assert.deepEqual(parseLoad('0 12 \r\nSKILLS \r\nLOWERED 4\r\n'), { running: 0, freeGB: 12, names: [], skills: new Set(), lowered: 4 });
   assert.equal(parseLoad(''), null, 'an unreachable runner reads as unread');
   const script = loadScript('D:/runner', 'agent.exe');
   assert.match(script, /Name='agent\.exe'/);
   assert.match(script, /-like 'D:\\runner\\agents\\\*'/);
   assert.match(script, /'\*session-run\.mjs\*'/, 'both the earlier and the current wrapper name a live session');
+  assert.doesNotMatch(script, /LOWERED/);
+  assert.doesNotMatch(loadScript('D:/runner', 'agent.exe', 'Normal'), /LOWERED/, 'Normal lowers nothing');
+  const lowering = loadScript('D:/runner', 'agent.exe', 'BelowNormal');
+  assert.match(lowering, /-like 'D:\\runner\\\*'/);
+  assert.match(lowering, /if \(\$g\.PriorityClass -eq 'Normal'\) \{ \$g\.PriorityClass = 'BelowNormal'/);
+  assert.match(lowering, /'LOWERED ' \+ \$low$/);
+});
+
+test('priority: a session starts at its runner\'s priority class, and at the default without one', () => {
+  assert.match(startScript('node run.mjs', 'D:\\s', 'BelowNormal'), /PriorityClass = \[uint32\]16384 \}; .*ProcessStartupInformation = \[ciminstance\]\$si/);
+  assert.match(startScript('node run.mjs', 'D:\\s', 'Idle'), /PriorityClass = \[uint32\]64 /);
+  const plain = startScript('node run.mjs', "D:\\it's", null);
+  assert.doesNotMatch(plain, /ProcessStartupInformation/);
+  assert.match(plain, /CurrentDirectory = 'D:\\it''s'/);
 });
 
 test('status: the session list reads the runner\'s sessions folder, or one session by name', () => {

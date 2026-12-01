@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { applyOptions, candidatesFor, chooseUnits, fillPass, forRunners, namedSkills, overlaps, promptText, readFleet, runNameOf, runnableBy, waitingUnits, watchQueue } from '../src/machines/queue.mjs';
+import { applyOptions, candidatesFor, chooseUnits, fillPass, forRunners, namedSkills, overlaps, promptText, readFleet, runnerLimits, runNameOf, runnableBy, waitingUnits, watchQueue } from '../src/machines/queue.mjs';
 
 // The queue's decisions, one test per decision point (docs/MACHINES.md, the queue). Every value is invented: runner ids, hosts and folders.
 const RUNNERS = [{ id: 'RUNNER-A', host: 'runner-a.example', machine: 'MACHINE-A', gpu: true }, { id: 'RUNNER-B', host: 'runner-b.example', machine: 'MACHINE-B', gpu: false }];
@@ -73,6 +73,41 @@ test('slots: a pass fills free slots in queue order, each pick takes one, and a 
   assert.deepEqual(low.picks, []);
   const capped = await choose(units, { loads: { 'RUNNER-A': load(0), 'RUNNER-B': load(0) }, cap: 1 });
   assert.deepEqual(capped.picks.map((p) => p.runner), ['RUNNER-A', 'RUNNER-B']);
+});
+
+test('runner limits: each runner keeps its own session cap and free memory floor, and --cap replaces every cap for the pass', async () => {
+  const runners = [{ ...RUNNERS[0], cap: 1, minFreeGB: 3 }, { ...RUNNERS[1], cap: 4, minFreeGB: 16 }];
+  const units = ['U1', 'U2', 'U3', 'U4', 'U5'].map((id) => unit(id));
+  const own = await choose(units, { runners, loads: { 'RUNNER-A': load(0), 'RUNNER-B': load(1, { freeGB: 20 }) } });
+  assert.deepEqual(own.free, { 'RUNNER-A': 0, 'RUNNER-B': 0 });
+  assert.deepEqual(own.picks.map((p) => p.runner).sort(), ['RUNNER-A', 'RUNNER-B', 'RUNNER-B', 'RUNNER-B']);
+  const floor = await choose(units, { runners, loads: { 'RUNNER-A': load(0), 'RUNNER-B': load(0, { freeGB: 15 }) } });
+  assert.deepEqual(floor.picks.map((p) => p.runner), ['RUNNER-A'], 'under its 16 GB floor RUNNER-B takes nothing');
+  const override = await choose(units, { runners, capOverride: 2, loads: { 'RUNNER-A': load(0), 'RUNNER-B': load(0, { freeGB: 20 }) } });
+  assert.deepEqual(override.free, { 'RUNNER-A': 0, 'RUNNER-B': 0 });
+  assert.equal(override.picks.length, 4);
+});
+
+test('visual reserve: a runner that avoids visual work takes no visual or GPU unit, unless --place names it', async () => {
+  const runners = [{ ...RUNNERS[0], avoidVisual: false }, { ...RUNNERS[1], gpu: true, avoidVisual: true }];
+  const free = { 'RUNNER-A': 0, 'RUNNER-B': 6 };
+  assert.deepEqual(candidatesFor(unit('U1', { visual: true }), runners, free), ['RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1', { skills: ['studio:uiux'] }), runners, free), ['RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1', { machineClass: 'GPU runner' }), runners, free), ['RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1', { visual: true, startNow: 'start on MACHINE-B' }), runners, free), ['RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1'), runners, free), ['RUNNER-B', 'RUNNER-A']);
+  assert.deepEqual(candidatesFor(unit('U1', { visual: true }), runners, free, { U1: 'RUNNER-B' }), ['RUNNER-B']);
+  const waits = await choose([unit('U1', { visual: true })], { runners, loads: { 'RUNNER-A': load(6), 'RUNNER-B': load(0) } });
+  assert.deepEqual(waits.picks, [], 'a visual unit waits for the runner that takes it');
+});
+
+test('register: a runner\'s row in the register of machines sets its limits over the settings, and a bad value is refused', () => {
+  const defaults = { cap: 6, minFreeGB: 3 };
+  assert.deepEqual(runnerLimits({ id: 'A' }, null, defaults), { cap: 6, minFreeGB: 3, priority: null, avoidVisual: false });
+  assert.deepEqual(runnerLimits({ id: 'A', cap: 4, priority: 'Normal' }, { sessionCap: 5, reserveFreeGB: 16, sessionPriority: 'BelowNormal', avoidVisual: true }, defaults), { cap: 5, minFreeGB: 16, priority: 'BelowNormal', avoidVisual: true });
+  assert.deepEqual(runnerLimits({ id: 'A', cap: 4, minFreeGB: 8 }, { sessionCap: 2 }, defaults), { cap: 2, minFreeGB: 8, priority: null, avoidVisual: false });
+  assert.throws(() => runnerLimits({ id: 'A', priority: 'High' }, null, defaults), /priority is one of Idle, BelowNormal, Normal, AboveNormal/);
+  assert.throws(() => runnerLimits({ id: 'A' }, { sessionCap: 2.5 }, defaults), /whole number/);
 });
 
 test('selection: launched, skipped and held units, units for the person\'s machine and units outside --only are passed over', async () => {
@@ -183,6 +218,11 @@ test('settings: the fleet file must name runners, the runner folder, the workspa
   assert.equal(fleet.log, path.join(path.dirname(w.queueFile), 'queue-launch.log'));
   assert.equal(fleet.agentCli, 'C:/runner/agents/cli/agent.exe');
   assert.deepEqual([fleet.cap, fleet.minFreeGB, fleet.inputsRoot], [6, 3, w.workspace]);
+  assert.deepEqual(fleet.runners.map((r) => [r.id, r.cap, r.minFreeGB, r.priority, r.avoidVisual]), [['RUNNER-A', 6, 3, null, false], ['RUNNER-B', 6, 3, null, false]]);
+  const register = path.join(w.base, 'machines.json');
+  writeFileSync(register, JSON.stringify({ machines: [{ id: 'b', host: 'machine-b', sessionCap: 5, reserveFreeGB: 16, sessionPriority: 'BelowNormal', avoidVisual: true }] }));
+  writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'x' }, register }));
+  assert.deepEqual(w.fleet().runners.map((r) => [r.id, r.cap, r.minFreeGB, r.priority, r.avoidVisual]), [['RUNNER-A', 6, 3, null, false], ['RUNNER-B', 5, 16, 'BelowNormal', true]]);
   writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace: w.workspace, routes: { claude: 'x' } }));
   assert.throws(() => w.fleet(), /need agentCli/);
 });
@@ -250,4 +290,14 @@ test('watch: the state options apply at the first pass only, and passes repeat u
   await watchQueue({ fleet, queueFile: w.queueFile, options: { retry: 'U1' }, io }, { gapMs: 10, signal: stop.signal });
   assert.equal(passes, 3);
   assert.deepEqual(JSON.parse(readFileSync(fleet.state, 'utf8')).retry, { U1: 1 });
+});
+
+test('watch: the settings are read again before each pass, so a cap changed there holds from the next pass', async (t) => {
+  const w = world(t);
+  w.units([unit('U1'), unit('U2'), unit('U3')]);
+  const caps = [];
+  const stop = new AbortController();
+  const io = w.io({ readLoads: async (fleet) => { caps.push(fleet.runners.map((r) => r.cap).join('/')); if (caps.length === 1) writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS.map((r) => ({ ...r, cap: 2 })), runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'x' } })); if (caps.length === 2) stop.abort(); return { 'RUNNER-A': load(6), 'RUNNER-B': load(6) }; } });
+  await watchQueue({ fleet: w.fleet(), fleetFile: w.fleetFile, home: w.home, queueFile: w.queueFile, io }, { gapMs: 10, signal: stop.signal });
+  assert.deepEqual(caps, ['6/6', '2/2']);
 });

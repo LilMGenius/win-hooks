@@ -17,19 +17,24 @@ A runner session holds no sign-in, key or token. Its agent CLI reaches the model
 
 A pass exits 0; a pass that could not read the queue or the state exits 1, and `--watch` logs the failure and runs the next pass on time. `--session` and `--fetch` exit 70 when the runner could not take or give the session, and `--session --runner auto` exits 75 when every runner is full.
 
+## A runner's limits
+
+Each runner has a session cap, a free memory floor, a priority class and whether it avoids visual work. Its row in your register wins over its entry in the settings, which wins over the settings' defaults, and `--watch` reads both files again before every pass, so a limit you change holds from the next pass. A runner someone plays or draws on keeps that person's machine responsive: a lower cap, a floor that leaves the memory they need, `priority` `BelowNormal` (or `Idle`) so its sessions start in that class and pass it on to what they run, every process of the runner folder still at Normal lowered to it at each pass, and `avoidVisual` so visual and GPU units go elsewhere. A priority class is one of `Idle`, `BelowNormal`, `Normal` and `AboveNormal`.
+
 ## The fleet settings
 
 Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--state-root`). It holds every value of your machines; the product holds none.
 
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `runners` | `[{ id, host, machine, gpu }]`: `id` names the runner in the state and the log, `host` is its ssh host, `machine` is the name a unit's start note may give, `gpu: true` takes the GPU units | required |
+| `runners` | `[{ id, host, machine, gpu, cap, minFreeGB, priority, avoidVisual }]`: `id` names the runner in the state and the log, `host` is its ssh host, `machine` is its machine name (a unit's start note may give it, and its register row has it as `host`), `gpu: true` takes the GPU units; the last four are the runner's own limits, above | required |
+| `register` | Your register of machines (`agenv machine register`); a runner's row there sets its limits over its entry here: `sessionCap`, `reserveFreeGB`, `sessionPriority`, `avoidVisual` | none |
 | `runnerRoot` | The folder on each runner that holds `sessions/`, `bin/`, `shared/` and the bare repositories | required |
 | `workspace` | The folder here that holds your repository checkouts by name | required |
 | `agentCli` | The agent CLI on the runners, absolute or under `runnerRoot`; its sessions count as its processes under `<runnerRoot>/agents` | required |
 | `routes` | `{ claude, gpt }`: the model routes a session reaches on its runner; a `gpt-` model takes `gpt` | `claude` required |
 | `routeToken` | The placeholder token the routes take | `relay` |
-| `cap`, `minFreeGB` | Sessions a runner takes, and the free memory under which it takes none | 6, 3 |
+| `cap`, `minFreeGB` | Sessions a runner takes, and the free memory under which it takes none, for a runner that sets neither | 6, 3 |
 | `inputsRoot` | The folder a unit's `prompt` and input paths are read under | `workspace` |
 | `state`, `log` | The queue state and the pass log | `queue-state.json`, `queue-launch.log` beside the queue file |
 | `inputsDir`, `promptsDir`, `resultsDir` | Staged inputs, copies of the launched prompts, the results brought home | `session-inputs`, `launched-prompts`, `sessions` beside the queue file |
@@ -52,10 +57,10 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 
 | Decision | Rule | Test |
 | --- | --- | --- |
-| Free slots | A runner has `cap` minus its running sessions, none under `minFreeGB` or unread; each pick takes one, in queue order | slots |
+| Free slots | A runner has its cap minus its running sessions, none under its free memory floor or unread; each pick takes one, in queue order; `--cap` replaces every cap | slots, runner limits |
 | Who waits | Launched, skipped and held units, units outside `--only`, and units for your own machine (class `leader`, or a start note saying leader lane) are passed over | selection, runner units |
 | Collisions | Two units of one repository collide when one's files are a prefix of the other's, `out/` aside; both `parallelSafe` never collide; two batch units collide only on one ledger file or when either names none; a unit colliding with a running or picked unit waits | overlap (three), selection |
-| Placement | `--place`, else the GPU runners for a GPU unit, else the runner its start note names while that one has a slot, else the most free slots first, ties in settings order | placement |
+| Placement | `--place`, else the GPU runners for a GPU unit, else the runner its start note names while that one has a slot, else the most free slots first, ties in settings order; a runner that avoids visual work takes no visual or GPU unit unless `--place` names it | placement, visual reserve |
 | Skill preflight | A runner whose sessions lack a skill the prompt names (`$name` or `namespace:name`, among the skills this machine has) does not take the unit; the hold is logged once | skill preflight, skill names |
 | Checkout | A unit whose repository has no checkout in the workspace is logged once and leaves the waiting count | checkout |
 | Commit | A pick starts from its repository's current `origin/main`, fetched once a pass, whatever base the queue pinned; none keeps the slot free | commit |
@@ -66,7 +71,9 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Shadow | A shadow pass reports its picks and starts, writes and fetches nothing | shadow pass |
 | Watch | A pass one minute after each pass ends; state options apply at the first | watch |
 | Waiting by runner | Per runner, the waiting units it could take once it had a slot | runnable by runner |
-| Settings | The settings must name runners, the runner folder, the workspace, the CLI and a route | settings |
+| Settings | The settings must name runners, the runner folder, the workspace, the CLI and a route; a register row sets its runner's limits, and a cap, floor or priority out of range is refused | settings, register |
+| Priority | A session starts at its runner's priority class, and the runner's processes still at Normal are lowered to it each pass | priority, load (`test/machines-session.test.mjs`) |
+| Live settings | `--watch` reads the settings and the register again before each pass | watch: the settings are read again |
 
 ## The model a unit runs on
 
