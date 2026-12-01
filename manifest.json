@@ -45,6 +45,15 @@
       "log": "{HOME}/.local/share/show-me-the-env/runner-skills.log",
       "minute": 5,
       "note": "Hourly at minute 5, five minutes after agenv-skill-links refreshes this machine's links at minute 0, so each runner follows the same commits within the hour."
+    },
+    "quotaGuard": {
+      "taskName": "agenv-quota-guard",
+      "taskPath": "\\",
+      "runner": "{HOME}/.local/share/show-me-the-env/quota-guard.mjs",
+      "dir": "{HOME}/.local/share/show-me-the-env/quota-guard",
+      "log": "{HOME}/.local/share/show-me-the-env/quota-guard-task.log",
+      "minutes": 15,
+      "note": "Every 15 minutes on the quarter hours: a pass takes about five seconds, and at the fastest fall measured (7 points in 30 minutes, 2026-12-02) an account's last 10 points last about 40 minutes, so at least two readings fall inside that time."
     }
   },
   "desktopLaunchers": [
