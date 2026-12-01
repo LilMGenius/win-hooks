@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.88.0",
+      "tag": "v0.88.0",
+      "at": "2026-12-02T08:33:47+09:00",
+      "through": "f0abe83f09582c889dfa30aaaff0f220c898a404",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "quota",
+          "subject": "the guard takes a held Claude account out of the rotation",
+          "breaking": false,
+          "sha": "f0abe83f09582c889dfa30aaaff0f220c898a404"
+        }
+      ]
+    },
+    {
       "version": "0.87.0",
       "tag": "v0.87.0",
       "at": "2026-12-02T06:19:16+09:00",
