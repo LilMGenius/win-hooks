@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { applyOptions, candidatesFor, chooseUnits, fillPass, forRunners, namedSkills, overlaps, promptText, readFleet, runnerLimits, runNameOf, runnableBy, waitingUnits, watchQueue } from '../src/machines/queue.mjs';
+import { applyOptions, candidatesFor, chooseUnits, fillPass, forRunners, namedSkills, overlaps, promptText, readFleet, runnerLimits, runNameOf, runnableBy, runPreflight, touched, waitingUnits, watchQueue } from '../src/machines/queue.mjs';
 
 // The queue's decisions, one test per decision point (docs/MACHINES.md, the queue). Every value is invented: runner ids, hosts and folders.
 const RUNNERS = [{ id: 'RUNNER-A', host: 'runner-a.example', machine: 'MACHINE-A', gpu: true }, { id: 'RUNNER-B', host: 'runner-b.example', machine: 'MACHINE-B', gpu: false }];
@@ -33,6 +33,29 @@ test('runner units: a unit kept for the person\'s own machine never goes to a ru
   assert.equal(forRunners(unit('U1', { machineClass: 'leader' })), false);
   assert.equal(forRunners(unit('U1', { startNow: 'leader lane, after the login unit' })), false);
   assert.equal(forRunners(unit('U1')), true);
+});
+
+test('surface: a files word that is no path names no surface, so it collides with nothing', () => {
+  assert.deepEqual(touched(unit('U1', { files: ['the publish sheet and its copy', 'apps/src/sheet.tsx', 'README.md', 'docs/*', 'Console/Operator/Shelf', '/api/publish'] })), ['apps/src/sheet.tsx', 'README.md', 'docs/', 'Console/Operator/Shelf', '/api/publish']);
+  assert.equal(overlaps(unit('U1', { files: ['the sheet'] }), unit('U2', { files: ['theme/colors.css'] })), false);
+  assert.equal(overlaps(unit('U1', { files: ['Console/Operator'] }), unit('U2', { files: ['Console/Operator/Shelf'] })), true);
+});
+
+test('ledger entry: one entry has one live dispatch, so a unit whose entry a running or picked unit serves waits', async () => {
+  const units = [unit('U1', { ledgerEntry: 'project TODO.a.local.md P1-01' }), unit('U2', { ledgerEntry: 'project TODO.a.local.md P1-01' }), unit('U3', { ledgerEntry: 'project TODO.a.local.md P1-02' })];
+  assert.deepEqual((await choose(units)).picks.map((p) => p.unit.id), ['U1', 'U3']);
+  const running = await choose([unit('U9', { ledgerEntry: 'project TODO.a.local.md P1-02', files: ['x/y.md'] }), ...units.slice(2)], { running: ['U9'], state: { launched: { U9: { name: 'u9' } } } });
+  assert.deepEqual(running.picks, []);
+});
+
+test('dispatch check: a unit it lets go carries the check\'s block, and a unit it holds is logged once and leaves its slot to the next unit', async () => {
+  const units = [unit('U1'), unit('U2'), unit('U3')];
+  const preflightOf = async (u) => (u.id === 'U2' ? { ok: false, why: 'exit 1, P6-01 shares cloud/src/publish.ts unlinked' } : { ok: true, block: 'brief for ' + u.id });
+  const r = await choose(units, { preflightOf, loads: { 'RUNNER-A': load(4), 'RUNNER-B': load(6) } });
+  assert.deepEqual(r.picks.map((p) => [p.unit.id, p.block]), [['U1', 'brief for U1'], ['U3', 'brief for U3']]);
+  assert.deepEqual(r.notes, ['dispatch check held U2: exit 1, P6-01 shares cloud/src/publish.ts unlinked']);
+  const again = await choose(units, { preflightOf, loads: { 'RUNNER-A': load(4), 'RUNNER-B': load(6) }, state: { launched: {}, preflightHeld: r.preflightHeld } });
+  assert.deepEqual(again.notes, []);
 });
 
 test('state options: skip and hold persist, release frees a hold, retry counts and forgets the launch under a new run name', () => {
@@ -210,6 +233,56 @@ function world(t) {
   });
   return { base, home, workspace, queueFile, fleetFile, units, io, calls, fleet: () => readFleet(fleetFile, { queueFile, home }) };
 }
+
+test('dispatch check: the command gets the unit\'s values, drops a flag whose placeholder is empty, and its exit decides', async (t) => {
+  const w = world(t);
+  const check = path.join(w.base, 'check.mjs');
+  // exit 0 with a block for P1, 1 with faults for P2, 2 with a message for anything else; every call's arguments are kept.
+  writeFileSync(check, "import fs from 'node:fs'; const a = process.argv.slice(2); fs.appendFileSync(process.argv[1] + '.calls', JSON.stringify(a) + '\\n'); if (a[0].endsWith('P1')) { console.log(JSON.stringify({ block: 'B for ' + a[0], faults: [] })); process.exit(0); } if (a[0].endsWith('P2')) { console.log(JSON.stringify({ faults: ['shares x/y with P9', 'no capture of PROMPT-1'] })); process.exit(1); } console.error('no open entry answers to ' + a[0]); process.exit(2);\n");
+  const fleet = { ...w.fleet(), preflight: { command: ['node', check, '{ledgerEntry}', '{workspace}/{repository}', '--surface', '{files}', '--json'] } };
+  assert.deepEqual(await runPreflight(fleet, unit('U1', { ledgerEntry: 'project TODO.a.local.md P1', files: ['src/a.ts', 'src/b.ts'] })), { ok: true, block: 'B for project TODO.a.local.md P1' });
+  assert.deepEqual(await runPreflight(fleet, unit('U2', { ledgerEntry: 'project TODO.a.local.md P2', files: ['the copy'] })), { ok: false, why: 'exit 1, shares x/y with P9; no capture of PROMPT-1' });
+  assert.deepEqual(await runPreflight(fleet, unit('U3', { ledgerEntry: 'project lines 3' })), { ok: false, why: 'exit 2, no open entry answers to project lines 3' });
+  const calls = readFileSync(check + '.calls', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(calls[0], ['project TODO.a.local.md P1', w.workspace + '/project', '--surface', 'src/a.ts, src/b.ts', '--json']);
+  assert.deepEqual(calls[1], ['project TODO.a.local.md P2', w.workspace + '/project', '--json'], 'no path, so no --surface');
+  writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'a/b.exe', routes: { claude: 'x' }, preflight: { command: ['brief.mjs'] } }));
+  assert.throws(() => w.fleet(), /preflight\.command/);
+});
+
+test('cut session: a folder of the unit\'s name with no record here and no live wrapper is kept, and the unit runs next under a retry name', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  const fleet = w.fleet();
+  const first = await fillPass({ fleet, queueFile: w.queueFile, io: w.io({ startSession: async (f, runner, opts) => { w.calls.started.push(opts.name); return { ok: false, exists: 'cut', message: 'a session named u1 already exists on RUNNER-A, no wrapper running' }; } }) });
+  assert.deepEqual(first.launched, []);
+  const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.deepEqual([state.retry, state.launched], [{ U1: 1 }, {}]);
+  assert.match(readFileSync(fleet.log, 'utf8'), /cut session u1 on RUNNER-A \(its folder has no record here and no live wrapper, kept\): U1 runs next as u1-r1/);
+  await fillPass({ fleet, queueFile: w.queueFile, io: w.io() });
+  assert.equal(JSON.parse(readFileSync(fleet.state, 'utf8')).launched.U1.name, 'u1-r1');
+  assert.deepEqual(w.calls.started.slice(-1).map((c) => c.name), ['u1-r1']);
+});
+
+test('live session: a running session of the unit\'s name that the state never recorded is adopted, not started again', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  const fleet = w.fleet();
+  await fillPass({ fleet, queueFile: w.queueFile, io: w.io({ startSession: async () => ({ ok: false, exists: 'live', message: 'a session named u1 already exists on RUNNER-A, its wrapper running' }) }) });
+  const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.deepEqual([state.launched.U1.name, state.launched.U1.host, state.launched.U1.adopted, state.retry], ['u1', 'RUNNER-A', true, {}]);
+  assert.match(readFileSync(fleet.log, 'utf8'), /adopted U1 u1 on RUNNER-A: a live session of that name that this state had not recorded/);
+});
+
+test('shadow pass: it reads the runners without lowering any priority', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  const asked = [];
+  const io = w.io({ readLoads: async (fleet, opts) => { asked.push(opts); return { 'RUNNER-A': load(5), 'RUNNER-B': load(6) }; } });
+  await fillPass({ fleet: w.fleet(), queueFile: w.queueFile, shadow: true, io });
+  await fillPass({ fleet: w.fleet(), queueFile: w.queueFile, io });
+  assert.deepEqual(asked, [{ lower: false }, { lower: true }]);
+});
 
 test('settings: the fleet file must name runners, the runner folder, the workspace, the agent CLI and a model route; the rest has defaults', (t) => {
   const w = world(t);

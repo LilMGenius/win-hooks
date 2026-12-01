@@ -43,6 +43,7 @@ Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--s
 | `sessionPrompts` | `{ continuePrompt, routePrompt }`: your wording of the turns that continue a session | English wording |
 | `promptNotes`, `promptReplace` | Notes appended to every launched prompt, and `[from, to]` pairs replaced once | none |
 | `skipFolders` | Input folder names never copied, beside `node_modules`, `.git` and any `*.local` | none |
+| `preflight` | `{ command: [...] }`: your dispatch check, run for each unit about to take a slot (below) | none |
 | `models` | The model rule's files, below | below |
 
 ## The queue file and the state
@@ -50,6 +51,10 @@ Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--s
 The queue is `{ units: [...] }`, other keys kept for you. A unit has `id`, `name` (the session's name: lowercase letters, digits and dashes), `repository` and `base` (`<repository>@<ref>`), `prompt`, `files` (the paths it may edit, or `<repository> (batch; ...)`), `inputs`, `minutes`, `machineClass`, `startNow` and `ledgerEntry`, and may have `parallelSafe`, `visual`, `skills`, `effort`, `tier` and `title`. An input `inputs/<file>` is that file at the root of the unit's repository; any other input is a path under `inputsRoot`, copied when that folder's repository does not track it, and a folder over 50 MB is copied once per runner, read-only, and linked into each session.
 
 The state keeps `launched` (id to `{ name, host, at, model, minutes, effort }`, and once ended `ended, endStatus, fetch, tip, last`), `skip`, `hold`, `retry`, `noCheckout`, `skillHeld`, `throttled` (model to the time a session of it ended on a 429) and `lastPass` (`at, launched, waiting, free`, and `waitingFor`: per runner, the waiting units it could start once it had a slot). A board that shows your runners' free slots reads `lastPass` beside them. A key is added, never renamed.
+
+## The dispatch check
+
+`preflight.command` is a program and its arguments, run on this machine for each unit that has a runner with a free slot, before it takes the slot; its first word is `node` or an absolute path, and `{ledgerEntry}`, `{repository}`, `{workspace}`, `{files}` (the unit's paths joined by `, `), `{id}` and `{name}` take the unit's values. An argument that is only a placeholder with no value is left out together with the flag before it. Exit 0 lets the unit start, and the `block` of its JSON answer is appended to the prompt; any other exit holds the unit, logs the answer's `faults` (or what it printed) once, and leaves the slot to the next unit. A shadow pass runs the check too, so it shows what would be held.
 
 ## Decisions
 
@@ -60,6 +65,9 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Free slots | A runner has its cap minus its running sessions, none under its free memory floor or unread; each pick takes one, in queue order; `--cap` replaces every cap | slots, runner limits |
 | Who waits | Launched, skipped and held units, units outside `--only`, and units for your own machine (class `leader`, or a start note saying leader lane) are passed over | selection, runner units |
 | Collisions | Two units of one repository collide when one's files are a prefix of the other's, `out/` aside; both `parallelSafe` never collide; two batch units collide only on one ledger file or when either names none; a unit colliding with a running or picked unit waits | overlap (three), selection |
+| Surface | A files word that is no path (no slash, no file name, no glob) names no surface and collides with nothing | surface |
+| One entry, one dispatch | A unit whose `ledgerEntry` a running or picked unit already serves waits until that one ends | ledger entry |
+| Dispatch check | With `preflight` set, a unit it holds waits with its reason logged once, and one it lets go carries its block | dispatch check (two) |
 | Placement | `--place`, else the GPU runners for a GPU unit, else the runner its start note names while that one has a slot, else the most free slots first, ties in settings order; a runner that avoids visual work takes no visual or GPU unit unless `--place` names it | placement, visual reserve |
 | Skill preflight | A runner whose sessions lack a skill the prompt names (`$name` or `namespace:name`, among the skills this machine has) does not take the unit; the hold is logged once | skill preflight, skill names |
 | Checkout | A unit whose repository has no checkout in the workspace is logged once and leaves the waiting count | checkout |
@@ -67,8 +75,9 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Run names | `--retry` counts and forgets the launch, and the unit runs as `<name>-r<n>` | state options |
 | Prompt | A retry's branch follows its run name, your replacements apply, your notes are appended | prompt |
 | Ended units | A unit no live wrapper holds and whose status is not running is fetched home and recorded; a 429, rate limit or overload marks its model throttled | pass: an ended unit |
+| Name taken | A session folder of the unit's name that this state never recorded is kept; with no live wrapper the unit runs next as `<name>-r<n>`, with a live one the session is recorded as the unit's | cut session, live session |
 | Launch | Each pick gets its model, then its session; a failed start is not recorded and the unit waits | pass: an ended unit, pass: a unit whose session start fails |
-| Shadow | A shadow pass reports its picks and starts, writes and fetches nothing | shadow pass |
+| Shadow | A shadow pass reports its picks and starts, writes, fetches and lowers nothing | shadow pass (two) |
 | Watch | A pass one minute after each pass ends; state options apply at the first | watch |
 | Waiting by runner | Per runner, the waiting units it could take once it had a slot | runnable by runner |
 | Settings | The settings must name runners, the runner folder, the workspace, the CLI and a route; a register row sets its runner's limits, and a cap, floor or priority out of range is refused | settings, register |

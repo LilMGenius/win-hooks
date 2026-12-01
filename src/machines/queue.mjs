@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isVisual, modelSettings, pick as pickModel, shareLeft } from './model-pick.mjs';
+import { run } from '../runtime.mjs';
 
 // One minute between the end of a pass and the next: a pass reads the runners over SSH in a few seconds, and a free slot is filled within
 // about a minute of the unit before it ending.
@@ -55,6 +56,7 @@ export function readFleet(file, { queueFile, home = os.homedir() } = {}) {
   need(typeof raw.workspace === 'string' && raw.workspace, 'workspace, the folder on this machine that holds repository checkouts by name');
   need(typeof raw.agentCli === 'string' && raw.agentCli, 'agentCli, the agent CLI on the runners');
   need(typeof raw.routes?.claude === 'string', 'routes.claude, the model route a runner session reaches');
+  need(raw.preflight === undefined || (Array.isArray(raw.preflight?.command) && raw.preflight.command.length && raw.preflight.command.every((a) => typeof a === 'string') && (raw.preflight.command[0] === 'node' || path.isAbsolute(raw.preflight.command[0]))), 'preflight.command, a list of arguments whose first is node or an absolute program');
   const dir = path.dirname(path.resolve(queueFile ?? file));
   const root = raw.runnerRoot.replaceAll('\\', '/').replace(/\/$/, '');
   const defaults = { cap: raw.cap ?? 6, minFreeGB: raw.minFreeGB ?? 3 };
@@ -84,12 +86,16 @@ export function readFleet(file, { queueFile, home = os.homedir() } = {}) {
     promptNotes: raw.promptNotes ?? [],
     promptReplace: raw.promptReplace ?? [],
     skipFolders: raw.skipFolders ?? [],
+    preflight: raw.preflight ?? null,
     models: modelSettings(raw.models ?? {}, home),
   };
 }
 
-// A unit's touched files as comparable prefixes: "dir/name*" and "dir/name" both become "dir/name"; a prose entry keeps its first path.
-export const touched = (u) => (u.files ?? []).map((f) => String(f).split(' ')[0].replace(/\*.*$/, '').replace(/,$/, '')).filter(Boolean);
+// A unit's touched files as comparable prefixes: "dir/name*" and "dir/name" both become "dir/name"; a prose entry keeps its first word
+// when that word is a path (it holds a slash, as a folder, a route or a screen path does, or is a file name or a glob), since a word
+// such as "the" is no surface.
+const isPath = (word) => word.includes('/') || /\.[A-Za-z0-9]+\*?$/.test(word) || word.endsWith('*');
+export const touched = (u) => (u.files ?? []).map((f) => String(f).split(' ')[0].replace(/,$/, '')).filter(isPath).map((w) => w.replace(/\*.*$/, '')).filter(Boolean);
 export const isBatch = (u) => (u.files ?? []).some((f) => /\(batch;/.test(f));
 export const ledgerFile = (u) => (String(u.ledgerEntry ?? '').match(/TODO[A-Za-z0-9._-]*\.local\.md/) ?? [null])[0];
 
@@ -165,11 +171,15 @@ export function candidatesFor(u, runners, free, place = {}) {
 // of the skill. Every unit starts from its repository's current main (commitOf), whatever base the queue pinned, since a pinned base met
 // checks main had already fixed. Returns the picks, the free slots left, the skill holds and the units with no checkout, and the lines
 // to log in order. A runner's own cap and free memory floor count, and --cap (capOverride) replaces every runner's cap for the pass.
-export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB, capOverride = null, only = null, place = {}, running = [], hasCheckout, commitOf, wantsOf }) {
+// One ledger entry has one live dispatch: a unit whose ledger entry a running or picked unit already serves waits until that one ends.
+// preflightOf, when the settings name a dispatch check, runs for a unit that has a runner, before it takes the slot: a unit it holds
+// keeps the slot free for the next unit, and its reason is logged once.
+export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB, capOverride = null, only = null, place = {}, running = [], hasCheckout, commitOf, wantsOf, preflightOf = null }) {
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
   const free = Object.fromEntries(runners.map((r) => [r.id, loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
   const picks = [], notes = [];
-  const skillHeld = { ...(state.skillHeld ?? {}) }, noCheckout = [...(state.noCheckout ?? [])];
+  const skillHeld = { ...(state.skillHeld ?? {}) }, preflightHeld = { ...(state.preflightHeld ?? {}) }, noCheckout = [...(state.noCheckout ?? [])];
+  const entryOf = (u) => String(u.ledgerEntry ?? '').trim();
   for (const u of units) {
     if (only && !only.includes(u.id)) continue;
     if (state.launched[u.id] || (state.skip ?? []).includes(u.id) || (state.hold ?? []).includes(u.id)) continue;
@@ -181,6 +191,7 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
     }
     const live = [...running, ...picks.map((p) => p.unit.id)].map((id) => byId[id]).filter(Boolean);
     if (live.some((x) => overlaps(x, u))) continue;
+    if (entryOf(u) && live.some((x) => entryOf(x) === entryOf(u))) continue;
     const candidates = candidatesFor(u, runners, free, place);
     const wants = wantsOf(u);
     const lacks = (id) => (loads[id]?.skills ? wants.filter((n) => !loads[id].skills.has(n)) : wants);
@@ -195,12 +206,44 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
       continue;
     }
     delete skillHeld[u.id];
+    let block = null;
+    if (preflightOf) {
+      const check = await preflightOf(u);
+      if (!check.ok) {
+        if (preflightHeld[u.id] !== check.why) notes.push('dispatch check held ' + u.id + ': ' + check.why);
+        preflightHeld[u.id] = check.why;
+        continue;
+      }
+      delete preflightHeld[u.id];
+      block = check.block ?? null;
+    }
     const sha = await commitOf(repo, ref);
     if (!sha) { notes.push('skip ' + u.id + ': ' + u.base + ' resolves to no commit'); continue; }
-    picks.push({ unit: u, runner, repo, sha });
+    picks.push({ unit: u, runner, repo, sha, block });
     free[runner] -= 1;
   }
-  return { picks, free, skillHeld, noCheckout, notes };
+  return { picks, free, skillHeld, preflightHeld, noCheckout, notes };
+}
+
+// The person's dispatch check (preflight.command in the settings), run for one unit about to start. Exit 0 lets it start, and the block
+// its JSON answer carries joins the prompt; any other exit holds it, with the faults the answer names or what it printed. Placeholders:
+// {ledgerEntry}, {repository}, {workspace}, {files} (the unit's paths joined by ", "), {id} and {name}. An argument that is only a
+// placeholder with no value is left out with the flag before it, so a unit naming no path runs the check without that flag.
+export async function runPreflight(fleet, u, home = os.homedir()) {
+  const values = { ledgerEntry: String(u.ledgerEntry ?? ''), repository: String(u.repository ?? ''), workspace: fleet.workspace, files: touched(u).join(', '), id: u.id, name: u.name };
+  const args = [];
+  for (const a of fleet.preflight.command) {
+    const only = /^\{(\w+)\}$/.exec(a);
+    if (only && !values[only[1]]) { if (args.at(-1)?.startsWith('--')) args.pop(); continue; }
+    args.push(a.replace(/\{(\w+)\}/g, (m, k) => values[k] ?? m).replace(/^~(?=[\\/])/, home));
+  }
+  const [program, ...rest] = args;
+  const r = await run({ executable: program === 'node' ? process.execPath : program, args: rest, timeoutMs: 60_000 });
+  let answer = null;
+  try { answer = JSON.parse(r.stdout.text); } catch {}
+  if (r.exit === 0) return { ok: true, block: answer?.block ?? null };
+  const said = Array.isArray(answer?.faults) && answer.faults.length ? answer.faults.join('; ') : r.stderr.text.trim() || (r.timedOut ? 'no answer in 60 s' : 'no output');
+  return { ok: false, why: 'exit ' + (r.exit ?? r.error) + ', ' + said.replace(/\s+/g, ' ').slice(0, 400) };
 }
 
 // The units still waiting for a runner: not started, skipped, held, kept for the person's machine or without a checkout.
@@ -250,7 +293,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   for (const [id, runner] of Object.entries(place)) if (!runnerOf(runner)) throw new Error('--place ' + id + '=' + runner + ': no runner ' + runner + ' in the fleet settings');
   const pins = Object.fromEntries(list(options.effort).map((x) => x.split('=')));
   const capOverride = options.cap ? Number(options.cap) : null;
-  const loads = await io.readLoads(fleet);
+  const loads = await io.readLoads(fleet, { lower: !shadow });
   for (const r of fleet.runners) if (loads[r.id]?.lowered) say('priority ' + r.priority + ': ' + loads[r.id].lowered + ' process(es) on ' + r.id + ' were at Normal and are lowered');
   const roster = io.roster();
   const wantsOf = (u) => { try { return namedSkills(fs.readFileSync(path.resolve(fleet.inputsRoot, u.prompt), 'utf8'), roster); } catch { return []; } };
@@ -277,9 +320,11 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     return (await io.git(path.join(fleet.workspace, repo), ['rev-parse', 'origin/main'])).trim() || ref;
   };
   const hasCheckout = (repo) => /^[A-Za-z0-9._-]+$/.test(repo) && fs.existsSync(path.join(fleet.workspace, repo, '.git'));
-  const choice = await chooseUnits({ units: q.units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf });
+  const preflightOf = fleet.preflight ? (u) => (io.preflight ?? runPreflight)(fleet, u) : null;
+  const choice = await chooseUnits({ units: q.units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf, preflightOf });
   for (const n of choice.notes) say(n);
   st.skillHeld = choice.skillHeld;
+  st.preflightHeld = choice.preflightHeld;
   st.noCheckout = choice.noCheckout;
   if (shadow) {
     for (const p of choice.picks) say('would launch ' + p.unit.id + ' ' + names[p.unit.id] + ' on ' + p.runner);
@@ -293,7 +338,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     const text = fs.readFileSync(path.resolve(fleet.inputsRoot, p.unit.prompt), 'utf8');
     p.prompt = path.join(fleet.promptsDir, names[p.unit.id] + '.md');
     fs.mkdirSync(fleet.promptsDir, { recursive: true });
-    fs.writeFileSync(p.prompt, promptText(text, { unit: p.unit, runName: names[p.unit.id], notes: fleet.promptNotes, replace: fleet.promptReplace }));
+    fs.writeFileSync(p.prompt, promptText(text, { unit: p.unit, runName: names[p.unit.id], notes: [...fleet.promptNotes, ...(p.block ? [p.block] : [])], replace: fleet.promptReplace }));
   }
   const sharedAt = {};
   for (const p of choice.picks) for (const rel of p.inputs.shared) {
@@ -315,6 +360,21 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
       branch: 'fleet/' + name, cap: capOverride ?? runnerOf(runner).cap, inputsDir: p.inputs.bytes > 0 || p.inputs.skipped || p.inputs.shared.length ? p.inputs.dir : null,
       links: p.inputs.shared.map((rel) => ({ rel, target: sharedAt[runner + ' ' + rel] })),
     });
+    // A folder of the unit's name already on the runner was left by a launch this state never recorded: with no live wrapper it is a
+    // cut session, kept as it is, and the unit runs again under the next retry name; with a live one it is the unit's own session, now
+    // recorded so its end is noticed. Either way the unit stops failing on the name at every pass.
+    if (started.exists === 'cut') {
+      st.retry[u.id] = (st.retry[u.id] ?? 0) + 1;
+      say('cut session ' + name + ' on ' + runner + ' (its folder has no record here and no live wrapper, kept): ' + u.id + ' runs next as ' + runNameOf(u, st));
+      save();
+      return;
+    }
+    if (started.exists === 'live') {
+      st.launched[u.id] = { name, host: runner, at: stamp(), model: null, minutes, adopted: true };
+      say('adopted ' + u.id + ' ' + name + ' on ' + runner + ': a live session of that name that this state had not recorded');
+      save();
+      return;
+    }
     say((started.ok ? 'launched ' : 'launch FAILED ') + u.id + ' ' + name + ' on ' + runner + ' (' + chosen.model + ', ' + minutes + ' min, inputs ' + Math.round(p.inputs.bytes / 1048576) + ' MB' + (p.inputs.shared.length ? ' + shared ' + p.inputs.shared.join(',') : '') + ', ' + p.inputs.skipped + ' left out)' + (started.ok ? '' : ': ' + started.message.slice(-300)));
     if (!started.ok) return;
     st.launched[u.id] = { name, host: runner, at: stamp(), model: chosen.model, minutes, effort: chosen.effort };

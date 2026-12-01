@@ -78,9 +78,10 @@ export function parseLoad(text) {
   return m ? { running: Number(m[1]), freeGB: Number(m[2]), names: m[3].trim() ? m[3].trim().split(',') : [], skills: s ? new Set(s[1].split(',').filter(Boolean)) : null, lowered } : null;
 }
 
-export async function readLoads(fleet, tools) {
+// lower: false reads without lowering any priority, as a shadow pass does.
+export async function readLoads(fleet, tools, { lower = true } = {}) {
   const cliName = path.basename(fleet.agentCli);
-  return Object.fromEntries(await Promise.all(fleet.runners.map(async (r) => [r.id, parseLoad((await ps(tools, r.host, loadScript(fleet.root, cliName, r.priority), 60_000)).out)])));
+  return Object.fromEntries(await Promise.all(fleet.runners.map(async (r) => [r.id, parseLoad((await ps(tools, r.host, loadScript(fleet.root, cliName, lower ? r.priority : null), 60_000)).out)])));
 }
 
 // One line a session: done or running, minutes since its last output, and how often its wrapper continued it.
@@ -136,7 +137,8 @@ export function startScript(cmd, cwd, priority = null) {
 }
 
 // Starts one session: checks the runner can take it, makes its folder, sends the prompt, the launch settings and the wrapper, checks the
-// commit out on a branch of its own clone, copies or links its inputs and starts the wrapper detached. { ok, message }.
+// commit out on a branch of its own clone, copies or links its inputs and starts the wrapper detached. { ok, message, exists }: exists is
+// live or cut when a folder of that name is already there, by whether the wrapper its pid.txt names still runs.
 export async function startSession(fleet, tools, runner, { name, promptFile, repoDir = null, sha = null, mode = 'write', model, effort = null, minutes = 60, branch = null, inputsDir = null, links = [], cap = runner.cap ?? fleet.cap }) {
   const fail = (message) => ({ ok: false, message });
   if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(name)) return fail('a session name is lowercase letters, digits and dashes, at most 48');
@@ -147,9 +149,9 @@ export async function startSession(fleet, tools, runner, { name, promptFile, rep
   const route = (/^gpt-/i.test(model) && fleet.routes.gpt ? fleet.routes.gpt : fleet.routes.claude).replace(/\/$/, '');
   const cliName = path.basename(fleet.agentCli);
   // The runner can take it: the name is free, the CLI is installed, the runner is under its cap and the model route answers.
-  const pre = await ps(tools, runner.host, 'if (Test-Path ' + q(D) + ") { 'exists' } elseif (-not (Test-Path " + q(fleet.agentCli) + ")) { 'no cli' } else { $n = " + cliCount(fleet.root, cliName) + '; if ($n -ge ' + Number(cap) + ") { 'full ' + $n } else { try { 'relay ' + (Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 " + q(route + '/v1/models') + ' -Headers @{ authorization = ' + q('Bearer ' + fleet.token) + " }).StatusCode } catch { 'relay down' } } }");
+  const pre = await ps(tools, runner.host, 'if (Test-Path ' + q(D) + ') { $w = if (Test-Path ' + q(D + '/pid.txt') + ') { (Get-Content ' + q(D + '/pid.txt') + ").Split(' ')[0] } else { '' }; if ($w -and (Get-Process -Id $w -ErrorAction SilentlyContinue)) { 'exists live' } else { 'exists cut' } } elseif (-not (Test-Path " + q(fleet.agentCli) + ")) { 'no cli' } else { $n = " + cliCount(fleet.root, cliName) + '; if ($n -ge ' + Number(cap) + ") { 'full ' + $n } else { try { 'relay ' + (Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 " + q(route + '/v1/models') + ' -Headers @{ authorization = ' + q('Bearer ' + fleet.token) + " }).StatusCode } catch { 'relay down' } } }");
   const said = pre.out.trim();
-  if (said === 'exists') return fail('a session named ' + name + ' already exists on ' + runner.id);
+  if (said.startsWith('exists')) return { ...fail('a session named ' + name + ' already exists on ' + runner.id + (said === 'exists live' ? ', its wrapper running' : ', no wrapper running')), exists: said.slice(7) };
   if (said === 'no cli') return fail(runner.id + ' has no agent CLI at ' + fleet.agentCli);
   if (said.startsWith('full')) return fail(runner.id + ' is full: ' + said.slice(5) + ' sessions running, cap ' + cap);
   if (said !== 'relay 200') return fail(runner.id + ' cannot reach the model route ' + route + ' (' + (said || pre.err || 'no answer') + ')');
@@ -357,7 +359,7 @@ export async function runnerIo(env = process.env, home = os.homedir()) {
   const tools = await runnerTools(env);
   return {
     tools,
-    readLoads: (fleet) => readLoads(fleet, tools),
+    readLoads: (fleet, opts) => readLoads(fleet, tools, opts),
     roster: () => localRoster(home),
     sessionStatus: (fleet, runner, name) => sessionStatus(fleet, tools, runner, name),
     fetchEnded: (fleet, runner, name) => fetchEnded(fleet, tools, runner, name),
