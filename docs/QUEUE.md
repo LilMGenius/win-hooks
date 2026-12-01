@@ -2,7 +2,7 @@
 
 `agenv run --queue <queue file>` starts queued agent sessions on your runners whenever a session slot is free there. A pass reads every runner's load over SSH, notices the units that ended and brings their results home, picks in queue order every unit that fits a free slot, and starts the picks a few seconds apart. `--watch` runs a pass again one minute after each pass ends, so a slot an ended unit freed pulls the next unit within about a minute. `--shadow` runs the same pass and launches, writes and fetches nothing, so a new dispatcher can be compared with the one it replaces before it takes over. Attaching a runner and what it may hold is [MACHINES.md](./MACHINES.md).
 
-A runner session holds no sign-in, key or token. Its agent CLI reaches the model through a route on the runner that answers a placeholder token (a relay or tunnel you run), and its commits stay on the branch `fleet/<name>` of its own clone there until you fetch, read and sign them: `agenv run --fetch` prints the fetch line, and `agenv machine fetch` keeps the commit under a ref of its own.
+A runner session holds no sign-in, key or token. Its agent CLI reaches the model through a route on the runner that answers a placeholder token (`agenv run --routes` keeps them, under The model routes), and its commits stay on the branch `fleet/<name>` of its own clone there until you fetch, read and sign them: `agenv run --fetch` prints the fetch line, and `agenv machine fetch` keeps the commit under a ref of its own.
 
 ## Commands
 
@@ -14,6 +14,7 @@ A runner session holds no sign-in, key or token. Its agent CLI reaches the model
 | `agenv run --session <name> --runner <id or auto> --prompt <file> [<checkout>@<commit>]` | Starts one session by hand, with `--write`, `--model`, `--effort`, `--minutes`, `--branch` and `--inputs <folder>` |
 | `agenv run --sessions [--runner <id>] [--session <name>]` | One line a session: done, or running since when and how long silent, and how often it was continued |
 | `agenv run --fetch <name> --runner <id> [--also <path>[=<name>]]` | Brings a session's results home and prints the branch to fetch |
+| `agenv run --routes` | Keeps the relays and runner tunnels the settings name, until stopped |
 
 A pass exits 0; a pass that could not read the queue or the state exits 1, and `--watch` logs the failure and runs the next pass on time. `--session` and `--fetch` exit 70 when the runner could not take or give the session, and `--session --runner auto` exits 75 when every runner is full.
 
@@ -46,6 +47,9 @@ Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--s
 | `preflight` | `{ command: [...] }`: your dispatch check, run for each unit about to take a slot (below) | none |
 | `sweep`, `alertFile` | `{ hours, skip }`: how far back a pass looks for finished sessions nobody brought home, and name patterns of sessions another pipeline brings home; the file each found result is written to | 24 and none; `queue-alerts.md` beside the state |
 | `models` | The model rule's files, below | below |
+| `relays` | `[{ port, upstream, key, logDir }]`: a relay on this machine's loopback `port` to the proxy `upstream` (an http address on this machine); `key` `cli-proxy-api` puts that proxy's key in the placeholder's place, none passes the placeholder on | none; `logDir` `relay-logs/<port>` beside the settings |
+| `tunnels` | `[{ runner, remote, local }]`: an ssh reverse forward from port `remote` on the runner's loopback to the relay port `local` here | none |
+| `routesLog` | The routes' log, one line per relay start and tunnel event | `routes.log` beside the settings |
 
 ## The queue file and the state
 
@@ -94,6 +98,10 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 ## A session on the runner
 
 `<runnerRoot>/sessions/<name>` holds `prompt.txt`, `launch.json` (mode, model, minutes, effort, CLI, routes, environment), `work/` (the clone on `fleet/<name>`, with `inputs/`), `config/` (the CLI's config, its skills linked to the runner user's `~/.claude/skills`), `out/` (`stream.jsonl`, `result.md`, `continues.json`, `session.json`, `status.json`, `DONE`, `runner.log`), `pid.txt` and `branch.txt`. The wrapper `<runnerRoot>/bin/agenv-session-run.mjs` (`src/machines/session-run.mjs`, copied when it differs) runs the CLI with background tasks off and long foreground limits. A write session whose prompt keeps a STATUS.md and ends its turn without a last line starting DONE or BLOCKED is continued on its conversation: at most three times, never after a continuation that left STATUS.md as it was, only with five minutes of budget left, after what it left running ends (at most 30 minutes), and after its model route answers again (a run the route ended counts apart, at most four). `--resume <dir> [--note <file>]` and `--after <dir> [--note <file>]` on the runner continue a session by hand or deliver a note as one turn. Tests: `test/machines-session-run.test.mjs`, `test/machines-session.test.mjs`.
+
+## The model routes
+
+`agenv run --routes` keeps the routes your runner sessions name (`routes`) until it is stopped. A relay listens on its port on this machine's loopback, refuses a request without the placeholder token before it reaches the proxy, puts the proxy's key in the token's place when its `key` says so (read once at start from `config.yaml` under `CLI_PROXY_API_HOME`, never written or logged), streams the answer back as it arrives and writes one JSON line per request to its day's file in `logDir`. A tunnel is one `ssh -N -R` from this machine that brings the runner's port `remote` to the relay port `local` here, so the key never reaches the runner. A relay whose port another process holds takes it within a quarter of a second of it coming free, so a keeper started before the one it replaces is stopped keeps the routes down for under a second. A tunnel's ssh outlives the keeper that started it, and the next keeper takes over each one it finds by its command line. An ssh that exits starts again after 10 s, 10 s more for each exit within a minute of its start, at most a minute; one the runner refused because an sshd whose client is gone still held its port has that sshd stopped first; and every minute each runner is asked which tunnel ports listen there, and one closed for two readings while its ssh runs is restarted. Tests: `test/machines-routes.test.mjs`.
 
 ## What the earlier launcher did that this does not
 

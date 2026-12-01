@@ -60,7 +60,13 @@ export function readFleet(file, { queueFile, home = os.homedir() } = {}) {
   need(typeof raw.agentCli === 'string' && raw.agentCli, 'agentCli, the agent CLI on the runners');
   need(typeof raw.routes?.claude === 'string', 'routes.claude, the model route a runner session reaches');
   need(raw.preflight === undefined || (Array.isArray(raw.preflight?.command) && raw.preflight.command.length && raw.preflight.command.every((a) => typeof a === 'string') && (raw.preflight.command[0] === 'node' || path.isAbsolute(raw.preflight.command[0]))), 'preflight.command, a list of arguments whose first is node or an absolute program');
+  const isPort = (p) => Number.isInteger(p) && p > 0 && p < 65536;
+  // A relay puts a key in, so its proxy is on this machine and the key never crosses a network.
+  need(raw.relays === undefined || (Array.isArray(raw.relays) && raw.relays.every((r) => isPort(r?.port) && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(r.upstream ?? '') && (r.key === undefined || r.key === 'cli-proxy-api'))), 'relays, each with a port, an upstream http address on this machine and key cli-proxy-api or none');
+  need(raw.tunnels === undefined || (Array.isArray(raw.tunnels) && raw.tunnels.every((t) => raw.runners.some((r) => r.id === t?.runner) && isPort(t.remote) && isPort(t.local))), 'tunnels, each naming a runner of the list, its port there (remote) and the relay port here (local)');
   const dir = path.dirname(path.resolve(queueFile ?? file));
+  const here = path.dirname(path.resolve(file));
+  const homed = (p) => p.replace(/^~(?=[\\/]|$)/, home);
   const root = raw.runnerRoot.replaceAll('\\', '/').replace(/\/$/, '');
   const defaults = { cap: raw.cap ?? 6, minFreeGB: raw.minFreeGB ?? 3 };
   const register = raw.register ? raw.register.replace(/^~(?=[\\/]|$)/, home) : null;
@@ -93,6 +99,9 @@ export function readFleet(file, { queueFile, home = os.homedir() } = {}) {
     skipFolders: raw.skipFolders ?? [],
     preflight: raw.preflight ?? null,
     models: modelSettings(raw.models ?? {}, home),
+    relays: (raw.relays ?? []).map((r) => ({ port: r.port, upstream: r.upstream, key: r.key ?? null, logDir: r.logDir ? homed(r.logDir) : path.join(here, 'relay-logs', String(r.port)) })),
+    tunnels: (raw.tunnels ?? []).map((t) => ({ runner: t.runner, host: raw.runners.find((r) => r.id === t.runner).host, remote: t.remote, local: t.local })),
+    routesLog: raw.routesLog ? homed(raw.routesLog) : path.join(here, 'routes.log'),
   };
 }
 

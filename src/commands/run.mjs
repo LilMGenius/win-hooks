@@ -1,13 +1,15 @@
 // agenv run: runs a command at your commit on another machine, in a free lane there, and keeps a receipt. The machine holds no sign-in,
 // signing key or token: your commit goes to a bare copy of the repository on it, and the command runs in a checkout of that commit.
 // With --queue it starts queued agent sessions on the runners the fleet settings name whenever a slot is free there (queue.mjs), and
-// --session, --sessions and --fetch start one such session by hand, show the sessions and bring one home (session.mjs).
+// --session, --sessions and --fetch start one such session by hand, show the sessions and bring one home (session.mjs); --routes keeps
+// the relays and tunnels those sessions reach their model through (routes.mjs).
 import path from 'node:path';
 import { RunRefusal } from '../machines/snapshot-commit.mjs';
 import { transportFactory } from '../machines/transport.mjs';
 import { runOnMachine, showLanes, summaryLine } from '../machines/remote-run.mjs';
 import { fillPass, readFleet, watchQueue } from '../machines/queue.mjs';
-import { fetchSession, readLoads, runnerIo, sessionStatus, startSession } from '../machines/session.mjs';
+import { keepRoutes } from '../machines/routes.mjs';
+import { fetchSession, readLoads, runnerIo, runnerTools, sessionStatus, startSession } from '../machines/session.mjs';
 import { gitIn } from '../git.mjs';
 import { installStepsOf, UsageError } from './context.mjs';
 
@@ -18,6 +20,7 @@ const FLEET_USAGE = [
   '       agenv run --session <name> --runner <id | auto> --prompt <file> [--write] [--model <name>] [--effort <level>] [--minutes <n>] [--branch <name>] [--inputs <folder>] [--fleet <file>] [<checkout>@<commit>]',
   '       agenv run --sessions [--runner <id>] [--session <name>] [--fleet <file>]',
   '       agenv run --fetch <name> --runner <id> [--also <path>[=<name>]]... [--fleet <file>]',
+  '       agenv run --routes [--fleet <file>]',
 ].join('\n');
 
 function positive(label, value, fallback) {
@@ -28,6 +31,7 @@ function positive(label, value, fallback) {
 }
 
 export async function runCommand(values, m) {
+  if (values.routes) return routesCommand(values, m);
   if (values.queue || values.session || values.sessions || values.fetch) return fleetCommand(values, m);
   const [worktree, ...command] = m.args ?? [];
   const host = values.host;
@@ -65,6 +69,17 @@ export async function runCommand(values, m) {
 const fleetFileOf = (values, m) => path.resolve(values.fleet ?? path.join(m.stateRoot, 'fleet.json'));
 function fleetOf(values, m, queueFile) {
   try { return readFleet(fleetFileOf(values, m), { queueFile, home: m.home }); } catch (e) { throw new UsageError(e.message + '\n' + FLEET_USAGE); }
+}
+
+// --routes runs until stopped, like --watch: the relays answer and the tunnels are kept up while it runs.
+async function routesCommand(values, m) {
+  const fleet = fleetOf(values, m);
+  if (!fleet.relays.length && !fleet.tunnels.length) throw new UsageError('The fleet settings name no relays and no tunnels for --routes to keep.\n' + FLEET_USAGE);
+  const lines = [];
+  const onLine = (line) => (m.live && !values.json ? m.live(line + '\n') : lines.push(line));
+  try { await keepRoutes({ fleet, tools: await runnerTools(m.env), env: m.env, signal: m.signal, onLine }); }
+  catch (e) { return { status: 'failed', exitCode: 1, error: e.message, lines: [...lines, 'agenv run --routes: ' + e.message] }; }
+  return { status: 'cancelled', exitCode: 130, lines };
 }
 
 async function fleetCommand(values, m) {

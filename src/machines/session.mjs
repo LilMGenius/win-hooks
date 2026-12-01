@@ -44,7 +44,7 @@ export async function runnerTools(env = process.env) {
   return { ssh, scp, tar, git: await findGit(env), env };
 }
 
-async function ps(tools, host, script, timeoutMs = 120_000) {
+export async function ps(tools, host, script, timeoutMs = 120_000) {
   const r = await run({ executable: tools.ssh, args: ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, 'powershell -NoProfile -NonInteractive -EncodedCommand ' + Buffer.from(script, 'utf16le').toString('base64')], env: tools.env, timeoutMs });
   return { ok: r.exit === 0, out: r.stdout.text, err: r.stderr.text.replace(/#< CLIXML[\s\S]*$/, '').trim() };
 }
