@@ -4,7 +4,7 @@ function Assert-That([bool]$Ok, [string]$Scenario) {
     if (-not $Ok) { throw "FAIL: $Scenario" }
     Write-Output "PASS: $Scenario"
 }
-$fixture = Join-Path ([IO.Path]::GetTempPath()) ('vibeghost-omo-' + [guid]::NewGuid().ToString('N'))
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('agenv-omo-' + [guid]::NewGuid().ToString('N'))
 $previousBin = $env:CODEX_LOCAL_BIN_DIR
 try {
     $bin = Join-Path $fixture 'bin with spaces'
@@ -78,6 +78,6 @@ try {
     $env:CODEX_LOCAL_BIN_DIR = $previousBin
     $resolved = [IO.Path]::GetFullPath($fixture)
     $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-    if (-not $resolved.StartsWith($tempRoot) -or (Split-Path $resolved -Leaf) -notlike 'vibeghost-omo-*') { throw 'Unsafe fixture cleanup path' }
+    if (-not $resolved.StartsWith($tempRoot) -or (Split-Path $resolved -Leaf) -notlike 'agenv-omo-*') { throw 'Unsafe fixture cleanup path' }
     if (Test-Path -LiteralPath $resolved) { Remove-Item -LiteralPath $resolved -Recurse -Force }
 }

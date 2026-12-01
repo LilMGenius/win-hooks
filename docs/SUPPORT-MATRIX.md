@@ -1,6 +1,6 @@
 # Support matrix
 
-Every program VibeGhost knows, by category, most widely known first. ✅ Full: settings and lists are saved, restored and checked against the machine. 🟡 Partial: some of the program's state is saved. 👀 Detected: installed on the reference machine, nothing saved yet. 🗓️ Planned: not on the reference machine or not built yet. Generated from [`support.json`](../support.json) by `node scripts/support-table.mjs --write`.
+Every program show-me-the-env knows, by category, most widely known first. ✅ Full: settings and lists are saved, restored and checked against the machine. 🟡 Partial: some of the program's state is saved. 👀 Detected: installed on the reference machine, nothing saved yet. 🗓️ Planned: not on the reference machine or not built yet. Generated from [`support.json`](../support.json) by `node scripts/support-table.mjs --write`.
 
 <!-- support-table:start -->
 

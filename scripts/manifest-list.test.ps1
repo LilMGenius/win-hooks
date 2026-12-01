@@ -4,7 +4,7 @@ function Assert-That([bool]$Ok, [string]$Scenario) {
     if (-not $Ok) { throw "FAIL: $Scenario" }
     Write-Output "PASS: $Scenario"
 }
-$fixture = Join-Path ([IO.Path]::GetTempPath()) ('vibeghost-manifest-' + [guid]::NewGuid().ToString('N') + '.json')
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('agenv-manifest-' + [guid]::NewGuid().ToString('N') + '.json')
 $source = @'
 {
   "npmGlobals": [

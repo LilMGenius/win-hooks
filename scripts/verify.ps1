@@ -517,8 +517,8 @@ if ($Mode -eq 'Live') {
         )
         # One fixed workspace: the daemon keeps each server running in its root for minutes, so a
         # fresh directory per run stays locked past the run and piles up, while this one is reused warm.
-        $probeDir = Join-Path ([IO.Path]::GetTempPath()) 'vibeghost-lsp-probe'
-        $probeSession = 'vibeghost-lsp-probe-' + [guid]::NewGuid().ToString('N')
+        $probeDir = Join-Path ([IO.Path]::GetTempPath()) 'agenv-lsp-probe'
+        $probeSession = 'agenv-lsp-probe-' + [guid]::NewGuid().ToString('N')
         New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
         [IO.File]::WriteAllText((Join-Path $probeDir 'go.mod'), "module probe`n`ngo 1.22`n")
         foreach ($p in $probes) { [IO.File]::WriteAllText((Join-Path $probeDir $p.File), $p.Text) }

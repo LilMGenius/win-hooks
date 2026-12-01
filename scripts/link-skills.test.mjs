@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 test('copied files fail identity, repair shares source inode, repeat is empty, replacement is repaired', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-link-test-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-link-test-'));
   try {
     const repo = path.join(root, 'repo');
     const source = path.join(repo, 'skills/example');
@@ -37,7 +37,7 @@ test('copied files fail identity, repair shares source inode, repeat is empty, r
 });
 
 test('a junction leaves a same-named directory it did not create byte for byte, replaces an exact copy, and survives inode replacement and a new file without a rerun', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-junction-test-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-junction-test-'));
   try {
     const repo = path.join(root, 'repo');
     const source = path.join(repo, 'skills/example');
@@ -73,7 +73,7 @@ test('a junction leaves a same-named directory it did not create byte for byte, 
 });
 
 test('a grouped tree links every skill, an uncommitted one included, and --prune drops the link of a deleted skill', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-tree-test-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-tree-test-'));
   try {
     const repo = path.join(root, 'repo');
     const skills = path.join(repo, 'skills');
@@ -97,7 +97,7 @@ test('a grouped tree links every skill, an uncommitted one included, and --prune
 });
 
 test('a link into another checkout is a conflict, never displaced', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vibeghost-owner-test-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-owner-test-'));
   try {
     const repo = path.join(root, 'repo');
     const other = path.join(root, 'other/same');
