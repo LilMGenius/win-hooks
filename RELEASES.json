@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.84.0",
+      "tag": "v0.84.0",
+      "at": "2026-12-02T02:52:44+09:00",
+      "through": "5cf0da688a3720ee6561344296fd25c3d0149428",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "a pass brings home results nobody fetched",
+          "breaking": false,
+          "sha": "5cf0da688a3720ee6561344296fd25c3d0149428"
+        }
+      ]
+    },
+    {
       "version": "0.83.0",
       "tag": "v0.83.0",
       "at": "2026-12-02T02:26:15+09:00",
