@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { doneScript, gatherInputs, launchFile, loadScript, parseDone, parseLoad, publicRemote, secretFiles, startScript, statusScript } from '../src/machines/session.mjs';
+import { doneScript, FETCH_MS, fetchSession, gatherInputs, launchFile, loadScript, outStageScript, parseDone, parseLoad, publicRemote, secretFiles, startScript, statusScript } from '../src/machines/session.mjs';
 import { findGit, gitIn } from '../src/git.mjs';
+import { run } from '../src/runtime.mjs';
 
 // The runner side of the queue as seen from this machine: the parts decided by their inputs. Every value is invented.
 test('load: a runner\'s load line gives its agent CLIs, free memory, live sessions and the skills its sessions can load', () => {
@@ -88,4 +89,45 @@ test('inputs: inputs/<file> comes from the unit\'s repository, an untracked path
   for (const left of ['clip.mp4', 'cache.local', 'frames']) assert.equal(existsSync(path.join(dir, 'records', 'run', left)), false, left);
   assert.deepEqual([got.shared, got.skipped], [[], 4]);
   assert.match(readFileSync(path.join(dir, 'SKIPPED.txt'), 'utf8'), /records\/missing\.json \(not found\)/);
+});
+
+// A session's work/out can hold a git work tree, node_modules or a link the session made; copied file by file they once held a pass
+// nine minutes (20,800 files). The runner stages the rest and the pass copies that once.
+test('results: a nested work tree, node_modules and links in work/out stay on the runner, and the rest is staged for one copy', { skip: process.platform !== 'win32' && 'PowerShell and robocopy are Windows programs' }, async (t) => {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'agenv-stage-test-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const out = path.join(base, 'work', 'out');
+  const put = (rel, text = rel) => { mkdirSync(path.dirname(path.join(out, rel)), { recursive: true }); writeFileSync(path.join(out, rel), text); };
+  put('result.md'); put('run/log.txt'); put('tool/check.mjs');
+  put('wt/.git', 'gitdir: elsewhere'); put('wt/src/big.js');
+  put('tool/node_modules/pkg/index.js');
+  mkdirSync(path.join(out, 'deep', 'clone', '.git'), { recursive: true }); put('deep/clone/readme.md');
+  symlinkSync(base, path.join(out, 'link'), 'junction');
+  const stage = path.join(base, 'stage');
+  // Windows PowerShell, the shell a runner answers ssh with.
+  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const said = async (dir) => (await run({ executable: powershell, args: ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(outStageScript(dir, stage), 'utf16le').toString('base64')], timeoutMs: 60_000 })).stdout.text.split(/\r?\n/).filter(Boolean);
+  const lines = await said(out);
+  assert.deepEqual(lines.filter((l) => l.startsWith('SKIP ')).sort(), ['SKIP deep/clone', 'SKIP link', 'SKIP tool/node_modules', 'SKIP wt']);
+  assert.equal(lines.at(-1), 'STAGED');
+  const staged = readdirSync(path.join(stage, 'out'), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(path.join(stage, 'out'), path.join(e.parentPath ?? e.path, e.name)).replaceAll('\\', '/')).sort();
+  assert.deepEqual(staged, ['result.md', 'run/log.txt', 'tool/check.mjs']);
+  assert.deepEqual(await said(path.join(out, 'run')), ['CLEAN']);
+  assert.deepEqual(await said(path.join(base, 'missing')), ['NONE']);
+});
+
+test('results: every copy of a fetch shares one time box, and a work/out copy that runs out of it is left on the runner with its command', async (t) => {
+  const dest = mkdtempSync(path.join(os.tmpdir(), 'agenv-fetch-test-'));
+  t.after(() => rmSync(dest, { recursive: true, force: true }));
+  const copies = [];
+  const io = {
+    ps: async (tools, host, script) => ({ ok: true, err: '', out: script.includes('robocopy') ? 'SKIP wt\r\nSTAGED\r\n' : script.includes("'STATUS.md','out'") ? 'out\r\n' : script.includes('rev-parse') ? 'e'.repeat(40) + '\r\n' : '' }),
+    scp: async (tools, args, timeoutMs) => { copies.push({ from: args[0], timeoutMs }); return args[0].includes('/fetch-stage/') ? { ok: false, timedOut: true, err: '' } : { ok: true, err: '' }; },
+  };
+  const r = await fetchSession({ root: 'C:/runner' }, {}, { id: 'RUNNER-A', host: 'runner-a.example' }, 'unit-1', dest, [], io);
+  assert.ok(copies.length >= 2 && copies.every((c) => c.timeoutMs > 0 && c.timeoutMs <= FETCH_MS), JSON.stringify(copies));
+  assert.ok(copies.some((c) => c.from === 'runner-a.example:C:/runner/fetch-stage/unit-1/out'), 'the staged copy is what comes home');
+  assert.ok(r.lines.includes('work/out left on the runner: wt (a nested work tree, node_modules or a link)'), r.lines.join('\n'));
+  assert.ok(r.lines.some((l) => l.startsWith('work/out not copied within ' + FETCH_MS / 60000 + ' min; copy it by hand: scp -r runner-a.example:C:/runner/sessions/unit-1/work/out ')), r.lines.join('\n'));
+  assert.equal(r.tip, 'e'.repeat(40));
 });

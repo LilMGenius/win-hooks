@@ -26,6 +26,9 @@ const INPUT_MAX = 900 * 1024 * 1024;
 // A folder this large goes once per runner as one archive and is linked into each session: 319 MB copied file by file took 3.5 minutes.
 const SHARED_MIN = 50 * 1024 * 1024;
 const SKIP_EXT = new Set(['.webm', '.mp4', '.tgz', '.zip', '.b64', '.wasm', '.gz']);
+// A pass waits on its fetches. On 2026-12-02 a fetch took 6 to 20 s, and one scp of a nested work tree a session left in work/out
+// (20,800 files, 413 MB) held a pass nine minutes, so the copies of one fetch share two minutes, six times the slowest normal fetch.
+export const FETCH_MS = 120_000;
 
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const win = (p) => String(p).replaceAll('/', '\\');
@@ -47,7 +50,7 @@ async function ps(tools, host, script, timeoutMs = 120_000) {
 }
 async function scp(tools, args, timeoutMs = 1_800_000) {
   const r = await run({ executable: tools.scp, args: ['-q', '-r', '-o', 'BatchMode=yes', ...args], env: tools.env, timeoutMs });
-  return { ok: r.exit === 0, err: r.stderr.text.trim() };
+  return { ok: r.exit === 0, timedOut: r.timedOut, err: r.stderr.text.trim() };
 }
 
 // One line of a runner's load: how many agent CLIs run under the runner folder, free memory in GB and the sessions whose wrapper is alive;
@@ -230,29 +233,59 @@ async function checkout(fleet, tools, runner, { D, name, repoDir, sha, branch })
   return { ok: true };
 }
 
-// Brings a session home: its out/ folder and prompt, a STATUS.md it wrote in the session folder, its working folder's STATUS.md and out/,
-// and each --also path of its working folder; names the branch to fetch, read and sign here. { ok, lines, fetch, tip }.
-export async function fetchSession(fleet, tools, runner, name, dest, also = []) {
-  const D = fleet.root + '/sessions/' + name;
+// The runner's half of bringing work/out home. It names each folder under it that holds a git work tree or repository, node_modules or
+// a link (a session made it, and its files are no result), and when there is one it copies the rest to <stage>/out with robocopy, so one
+// copy brings it home. Prints NONE (no such folder), CLEAN (nothing to leave out), or a SKIP <path> line each and then STAGED.
+export function outStageScript(dir, stage) {
+  return '$o = [IO.Path]::GetFullPath(' + q(dir) + '); $s = [IO.Path]::GetFullPath(' + q(stage) + "); if (-not (Test-Path -LiteralPath $o -PathType Container)) { 'NONE'; return }; "
+    + '$skip = New-Object System.Collections.Generic.List[string]; $todo = New-Object System.Collections.Stack; $todo.Push($o); '
+    + 'while ($todo.Count) { $d = $todo.Pop(); $kids = @(); try { $kids = [IO.Directory]::GetDirectories($d) } catch {}; foreach ($c in $kids) { '
+    + '$n = [IO.Path]::GetFileName($c); $link = ([IO.File]::GetAttributes($c) -band [IO.FileAttributes]::ReparsePoint) -ne 0; '
+    + "if ($link -or $n -eq 'node_modules' -or $n -eq '.git' -or (Test-Path -LiteralPath (Join-Path $c '.git'))) { $skip.Add($c) } else { $todo.Push($c) } } }; "
+    + "if (-not $skip.Count) { 'CLEAN'; return }; foreach ($c in $skip) { 'SKIP ' + $c.Substring($o.Length + 1).Replace([string][char]92, '/') }; "
+    + 'if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Recurse -Force }; '
+    + "$x = @($o, (Join-Path $s 'out'), '/E', '/XJ', '/R:0', '/W:0', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XD') + $skip; robocopy @x | Out-Null; "
+    + "if ($LASTEXITCODE -lt 8) { 'STAGED' } else { 'STAGE FAILED ' + $LASTEXITCODE }";
+}
+
+// Brings a session home: its out/ folder and prompt, a STATUS.md it wrote in the session folder, its working folder's STATUS.md and out/
+// without what outStageScript leaves on the runner, and each --also path of its working folder, every copy within one FETCH_MS; names the
+// branch to fetch, read and sign here. { ok, lines, fetch, tip }. io holds the runner calls, so a test can stand in for the runner.
+export async function fetchSession(fleet, tools, runner, name, dest, also = [], io = { ps, scp }) {
+  const D = fleet.root + '/sessions/' + name, work = path.join(dest, 'work');
   const lines = [];
+  const until = Date.now() + FETCH_MS, minutes = FETCH_MS / 60000 + ' min';
+  // What the fetch has left of its time box, at least ten seconds, so a small copy after a slow one still gets its turn.
+  const left = () => Math.min(FETCH_MS, Math.max(10_000, until - Date.now()));
   fs.mkdirSync(dest, { recursive: true });
-  const c = await scp(tools, [runner.host + ':' + D + '/out', runner.host + ':' + D + '/prompt.txt', dest + '/']);
-  if (!c.ok) return { ok: false, lines: ['copy failed: ' + c.err.slice(0, 200)] };
-  if ((await ps(tools, runner.host, 'Test-Path ' + q(D + '/STATUS.md'))).out.trim() === 'True') await scp(tools, [runner.host + ':' + D + '/STATUS.md', dest + '/']);
-  const has = (await ps(tools, runner.host, "foreach ($p in 'STATUS.md','out') { if (Test-Path (" + q(D + '/work/') + ' + $p)) { $p } }')).out.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-  if (has.length) { fs.mkdirSync(path.join(dest, 'work'), { recursive: true }); for (const p of has) if (!(await scp(tools, [runner.host + ':' + D + '/work/' + p, path.join(dest, 'work') + '/'])).ok) lines.push('work/' + p + ' not copied'); }
+  const c = await io.scp(tools, [runner.host + ':' + D + '/out', runner.host + ':' + D + '/prompt.txt', dest + '/'], left());
+  if (!c.ok) return { ok: false, lines: ['copy failed: ' + (c.timedOut ? 'not done within ' + minutes : c.err.slice(0, 200))] };
+  if ((await io.ps(tools, runner.host, 'Test-Path ' + q(D + '/STATUS.md'), left())).out.trim() === 'True') await io.scp(tools, [runner.host + ':' + D + '/STATUS.md', dest + '/'], left());
+  const has = (await io.ps(tools, runner.host, "foreach ($p in 'STATUS.md','out') { if (Test-Path (" + q(D + '/work/') + ' + $p)) { $p } }', left())).out.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  if (has.length) fs.mkdirSync(work, { recursive: true });
+  if (has.includes('STATUS.md') && !(await io.scp(tools, [runner.host + ':' + D + '/work/STATUS.md', work + '/'], left())).ok) lines.push('work/STATUS.md not copied');
+  if (has.includes('out')) {
+    const stage = fleet.root + '/fetch-stage/' + name;
+    const plan = (await io.ps(tools, runner.host, outStageScript(D + '/work/out', stage), left())).out.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    const skipped = plan.filter((l) => l.startsWith('SKIP ')).map((l) => l.slice(5)), staged = plan.includes('STAGED');
+    const from = staged ? stage + '/out' : plan.includes('CLEAN') ? D + '/work/out' : null;
+    if (skipped.length) lines.push('work/out left on the runner: ' + skipped.join(', ') + ' (a nested work tree, node_modules or a link)');
+    if (!from) lines.push('work/out not copied: the runner did not stage it (' + (plan.at(-1) ?? 'no answer') + ')');
+    else if (!(await io.scp(tools, [runner.host + ':' + from, work + '/'], left())).ok) lines.push('work/out not copied within ' + minutes + '; copy it by hand: scp -r ' + runner.host + ':' + D + '/work/out ' + work + '/');
+    if (staged) await io.ps(tools, runner.host, 'Remove-Item -LiteralPath ' + q(stage) + ' -Recurse -Force -ErrorAction SilentlyContinue', left());
+  }
   lines.push(name + ' copied to ' + dest);
   for (const a of also) {
     const [rel, as] = a.split('=');
     if (!/^[A-Za-z0-9._][A-Za-z0-9._\/-]*$/.test(rel) || rel.split('/').includes('..')) { lines.push('--also ' + a + ': a relative path inside the working folder was expected'); continue; }
     const to = path.join(dest, as || path.basename(rel));
     fs.rmSync(to, { recursive: true, force: true });
-    const w = await scp(tools, [runner.host + ':' + D + '/work/' + rel, to]);
+    const w = await io.scp(tools, [runner.host + ':' + D + '/work/' + rel, to], left());
     lines.push(w.ok ? 'work/' + rel + ' copied to ' + to : 'work/' + rel + ' not copied: ' + w.err.slice(0, 160));
   }
-  const branch = (await ps(tools, runner.host, 'if (Test-Path ' + q(D + '/branch.txt') + ') { (Get-Content ' + q(D + '/branch.txt') + ').Trim() }')).out.trim() || 'fleet/' + name;
+  const branch = (await io.ps(tools, runner.host, 'if (Test-Path ' + q(D + '/branch.txt') + ') { (Get-Content ' + q(D + '/branch.txt') + ').Trim() }', left())).out.trim() || 'fleet/' + name;
   // The full ref: the clone also holds refs/fleet/<name>, the base this machine pushed, and git resolves a short fleet/<name> to that first.
-  const tip = (await ps(tools, runner.host, 'git -C ' + q(D + '/work') + ' rev-parse --verify --quiet ' + q('refs/heads/' + branch))).out.trim();
+  const tip = (await io.ps(tools, runner.host, 'git -C ' + q(D + '/work') + ' rev-parse --verify --quiet ' + q('refs/heads/' + branch), left())).out.trim();
   if (!/^[0-9a-f]{40}$/.test(tip)) return { ok: true, lines };
   const fetch = 'git fetch --upload-pack="git upload-pack" ' + runner.host + ':' + D + '/work refs/heads/' + branch;
   lines.push('a branch to read and sign here: ' + fetch + '  (tip ' + tip + ')');
