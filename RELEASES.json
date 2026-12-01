@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.83.0",
+      "tag": "v0.83.0",
+      "at": "2026-12-02T02:26:15+09:00",
+      "through": "b2013fc51e45dbcd39f5b9196b7cc42e14a0125e",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "the queue retries a cut session and checks dispatch",
+          "breaking": false,
+          "sha": "b2013fc51e45dbcd39f5b9196b7cc42e14a0125e"
+        }
+      ]
+    },
+    {
       "version": "0.82.1",
       "tag": "v0.82.1",
       "at": "2026-12-02T01:59:51+09:00",
