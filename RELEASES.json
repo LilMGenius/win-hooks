@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.10",
+      "tag": "v0.89.10",
+      "at": "2026-12-03T01:57:59+09:00",
+      "through": "55b822f990774b5c0753bf2a60d4adb27c402ba3",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "one session could end every session on its runner",
+          "breaking": false,
+          "sha": "55b822f990774b5c0753bf2a60d4adb27c402ba3"
+        }
+      ]
+    },
+    {
       "version": "0.89.9",
       "tag": "v0.89.9",
       "at": "2026-12-03T01:31:23+09:00",
