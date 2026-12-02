@@ -128,6 +128,26 @@ test('cut mark: a DONE session whose head is on a remote gets no note, and one w
   assert.match(w.log(), /carry FAILED U3 u3 on RUNNER-A: /);
 });
 
+test('cut mark: a session that ended on its own BLOCKED line is terminal: no cut note and no retry, even with no exit code', async (t) => {
+  const w = await world(t, [unit('U1'), unit('U2')]);
+  const one = w.plant('u1'), two = w.plant('u2');
+  w.launched(['U1', 'U2']);
+  w.status.u1 = 'u1 | done exit , 31 turns, 240 s';
+  w.last.u1 = 'BLOCKED u1 the fixture copy and the version probe were refused by the allow list';
+  w.status.u2 = 'u2 | done exit 1, time limit, 40 turns, 4500 s';
+  w.last.u2 = 'BLOCKED u2 the inputs lack the batch copies';
+  await w.pass();
+  const [u1, u2] = w.queue().units;
+  const st = w.state();
+  assert.equal(u1.ledgerEntry, 'project TODO.local.md entry U1', 'a BLOCKED session gets no cut note');
+  assert.equal(u2.ledgerEntry, 'project TODO.local.md entry U2', 'BLOCKED wins over the time limit');
+  assert.ok(st.launched.U1.ended && st.launched.U2.ended, 'both stay ended, so neither waits in the queue');
+  assert.deepEqual([st.retry?.U1, st.retry?.U2, st.cut?.U1, st.cut?.U2], [undefined, undefined, undefined, undefined]);
+  assert.equal(g(w.remote, 'rev-parse', 'refs/rescue/u1'), one.head, 'its commits are still carried');
+  assert.equal(g(w.remote, 'rev-parse', 'refs/rescue/u2'), two.head);
+  assert.doesNotMatch(w.log(), / cut U[12] /);
+});
+
 test('ledger key: a cut note leaves the entry one unit serves, so one entry still has one dispatch, and the status line names a time limit', async () => {
   assert.equal(ledgerKey({ ledgerEntry: 'project TODO.local.md E; cut: MACHINE-A C:/runner/sessions/u1/work, abc (carried to refs/rescue/u1)' }), 'project TODO.local.md E');
   const units = [unit('U1', { ledgerEntry: 'project TODO.local.md E; cut: MACHINE-A C:/runner/sessions/u1/work, abc (carried to refs/rescue/u1)' }), unit('U2', { ledgerEntry: 'project TODO.local.md E' })];
