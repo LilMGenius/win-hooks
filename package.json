@@ -1,11 +1,11 @@
 {
   "name": "@lilmgenius/win-hooks",
-  "version": "1.15.3",
+  "version": "1.16.0",
   "publishConfig": {
     "access": "public"
   },
   "description": "Windows auto-patcher for vibe coders.",
-  "longDescription": "win-hooks scans the Claude Code and Codex plugins installed on a Windows machine and repairs the hooks that cannot run there: .sh scripts cmd.exe cannot execute, bare Unix commands and interpreters that do not resolve, UTF-8 BOMs, and backslash paths. It repairs at every session start and again whenever a plugin update reverts a fix, so plugins installed later are covered too.",
+  "longDescription": "win-hooks scans the Claude Code and Codex plugins installed on a Windows machine and repairs the hooks that cannot run there: .sh scripts cmd.exe cannot execute, bare Unix commands and interpreters that do not resolve, UTF-8 BOMs, backslash paths, and Codex user hooks that open with a quoted path PowerShell cannot run. It repairs at every session start and again whenever a plugin update reverts a fix, so plugins installed later are covered too.",
   "scripts": {
     "test": "node test/run.mjs"
   },
