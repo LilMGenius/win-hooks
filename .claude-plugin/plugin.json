@@ -1,7 +1,7 @@
 {
   "name": "agenv",
   "version": "0.0.0",
-  "description": "Save, load, adopt and contribute agent and coding environments with the agenv engine.",
+  "description": "Save and restore your whole agent and coding environment as one versioned .agenv repository.",
   "skills": [
     "./skills/init",
     "./skills/save",
