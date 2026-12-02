@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.0",
+      "tag": "v0.89.0",
+      "at": "2026-12-02T11:16:41+09:00",
+      "through": "bfdb2615c80c3879b676a4c92cdb40b56773211b",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "queue",
+          "subject": "runner commits sat unpushed and a cut unit stayed open",
+          "breaking": false,
+          "sha": "bfdb2615c80c3879b676a4c92cdb40b56773211b"
+        }
+      ]
+    },
+    {
       "version": "0.88.1",
       "tag": "v0.88.1",
       "at": "2026-12-02T09:52:42+09:00",
