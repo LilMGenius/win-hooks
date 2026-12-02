@@ -19,6 +19,22 @@ if (values.prune && !junctionMode) throw new Error('--prune removes dangling dir
 const targets = (values.target ?? [path.join(os.homedir(), '.agents/skills'), path.join(os.homedir(), '.claude/skills')]).map(p => path.resolve(p));
 const operations = [];
 const conflicts = [];
+// A new link is made beside its name and renamed into place, so a session that listed the skill
+// meets the old entry or the new one, never a missing name for longer than two renames, and a
+// link that cannot be made leaves the old entry where it was.
+async function linkBeside(op) {
+  const staging = path.join(path.dirname(path.dirname(op.directory)), 'skill-link-staging.local');
+  await fs.mkdir(staging, { recursive: true });
+  const beside = path.join(staging, path.basename(op.directory) + '-' + process.pid);
+  await fs.symlink(op.skill, beside, 'junction');
+  if (await fs.realpath(beside) !== op.skill) { await fs.rmdir(beside); throw new Error(`Identity check failed: ${beside}`); }
+  return { beside, staging };
+}
+async function moveIntoPlace({ beside, staging }, directory, skill) {
+  await fs.rename(beside, directory);
+  await fs.rmdir(staging).catch(() => {});
+  if (await fs.realpath(directory) !== skill) throw new Error(`Identity check failed: ${directory}`);
+}
 async function lstat(p) { try { return await fs.lstat(p, { bigint: true }); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
 async function exists(p) { try { await fs.stat(p); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } }
 // The device of the nearest existing ancestor, which is where a new link would be created.
@@ -155,15 +171,17 @@ console.log(`${skills.length} skills; ${operations.length} repairs; link=${value
 if (values.apply) {
   for (const op of operations) {
     if (op.kind === 'prune' || op.kind === 'relink') {
+      const prepared = op.kind === 'relink' ? await linkBeside(op) : null;
       // Removes the link entry alone; its target is already gone.
       await fs.rm(op.directory, { recursive: false, force: false }).catch(async e => { if (e.code === 'EISDIR' || e.code === 'EPERM' || e.code === 'ERR_FS_EISDIR') await fs.rmdir(op.directory); else throw e; });
       console.log(op.kind === 'prune' ? `Removed dangling link: ${op.directory} -> ${op.pointed}` : `Relinked dangling link: ${op.directory}`);
       if (op.kind === 'prune') continue;
-      await fs.symlink(op.skill, op.directory, 'junction');
-      if (await fs.realpath(op.directory) !== op.skill) throw new Error(`Identity check failed: ${op.directory}`);
+      await moveIntoPlace(prepared, op.directory, op.skill);
       continue;
     }
     if (op.kind === 'junction') {
+      await fs.mkdir(path.dirname(op.directory), { recursive: true });
+      const prepared = await linkBeside(op);
       if (op.existing) {
         // The installed directory is preserved whole rather than compared away: a junction
         // displaces content it did not write, and differing bytes stay readable for review.
@@ -173,9 +191,7 @@ if (values.apply) {
         await fs.rename(op.directory, backup);
         console.log(`Previous copy preserved: ${backup}`);
       }
-      await fs.mkdir(path.dirname(op.directory), { recursive: true });
-      await fs.symlink(op.skill, op.directory, 'junction');
-      if (await fs.realpath(op.directory) !== op.skill) throw new Error(`Identity check failed: ${op.directory}`);
+      await moveIntoPlace(prepared, op.directory, op.skill);
       continue;
     }
     if (op.kind === 'directory') {

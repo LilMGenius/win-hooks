@@ -163,3 +163,28 @@ test('a link that cannot be made fails the run and never prints a pass', async (
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
+
+test('a link is prepared beside its name before the entry it replaces moves, so a failure leaves the entry in place', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-link-swap-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const source = path.join(repo, 'skills/example');
+    const target = path.join(root, 'runtime');
+    await fs.mkdir(source, { recursive: true });
+    await fs.writeFile(path.join(source, 'SKILL.md'), 'content');
+    await fs.mkdir(path.join(target, 'example'), { recursive: true });
+    await fs.writeFile(path.join(target, 'example/SKILL.md'), 'content');
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    git(repo, 'add', 'skills');
+    // A file where the staging folder goes makes the new link impossible to prepare.
+    await fs.writeFile(path.join(root, 'skill-link-staging.local'), 'not a directory');
+    assert.throws(() => linkSkills(source, target, '--link-mode', 'junction', '--apply'));
+    assert.equal((await fs.lstat(path.join(target, 'example'))).isSymbolicLink(), false, 'the copy an open session listed must stay at its name');
+    assert.equal(await fs.readFile(path.join(target, 'example/SKILL.md'), 'utf8'), 'content');
+    await fs.rm(path.join(root, 'skill-link-staging.local'));
+    assert.match(linkSkills(source, target, '--link-mode', 'junction', '--apply'), /PASS/);
+    assert.equal(await fs.realpath(path.join(target, 'example')), await fs.realpath(source));
+    assert.deepEqual(await fs.readdir(root).then((names) => names.filter((n) => n.startsWith('skill-link-staging'))), [], 'no staging folder is left behind');
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
