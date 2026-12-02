@@ -65,6 +65,9 @@ const claude = {
   // (CASE-36).
   cacheDir: join(HOME, '.claude/plugins/cache'),
   manifestDir: '.claude-plugin',
+  // Claude runs the installPath installed_plugins.json names, so which version
+  // directories exist beside it never changes what loads.
+  loadsHighestVersion: false,
   listPlugins: listClaudePlugins,
   // Claude replaces the command outright, so an already-patched hook is one
   // that already points at our dispatcher - which isIncompatible sees as a .cmd.
@@ -129,6 +132,11 @@ const codex = {
   // marks one installed (CASE-35, CASE-36).
   cacheDir: join(HOME, '.codex/plugins/cache'),
   manifestDir: '.codex-plugin',
+  // Codex loads the highest version directory of a plugin by semver, or one
+  // named `local` (active_plugin_version in openai/codex
+  // codex-rs/core-plugin-common/src/installed.rs), so a restored root above the
+  // installed version is the one it loads (CASE-36).
+  loadsHighestVersion: true,
   listPlugins: listCodexPlugins,
   // A hook that already carries commandWindows is patched; leave the portable
   // command alone so it still runs natively on macOS and Linux.

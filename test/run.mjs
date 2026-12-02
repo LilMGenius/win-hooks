@@ -7,7 +7,7 @@
 // proves a CASE must name it.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   addBom, assert, assertContains, assertLacks, dispatchThrough, hookMap, read, REPO, summarize, test,
@@ -15,6 +15,7 @@ import {
 } from './harness.mjs';
 import { DISPATCHER_FILES, isDispatchable, isIncompatible, MAP_FILE, orphanHookFiles, trailingArgs, hookName } from '../src/rules.mjs';
 import { eachHook, HOSTS } from '../src/hosts.mjs';
+import { compareVersions } from '../src/stale.mjs';
 
 const healthy = (sb, host) => {
   const { out } = sb.run('status', host);
@@ -706,6 +707,41 @@ test('CASE-36: an expired root record restores nothing', (sb) => {
   assert(sb.runAt(installed, 'status', 'codex').out.includes('healthy'), 'an expired record is no longer a session');
   sb.runAt(installed, 'heal', 'codex');
   assert(!existsSync(gone), 'an expired record must not be restored');
+});
+
+test('CASE-36: versions rank the way Codex ranks them when it picks the one to load', () => {
+  const above = [['1.0.109', '1.0.89'], ['5.1.90', '5.1.9'], ['1.0.0', '1.0.0-beta'],
+    ['1.0.0-beta.11', '1.0.0-beta.2'], ['0.2.48+codex.2', '0.2.48'], ['0722921e', '0722921d']];
+  for (const [high, low] of above) {
+    assert(compareVersions(high, low) > 0 && compareVersions(low, high) < 0, high + ' should rank above ' + low);
+  }
+  assert(compareVersions('1.2.3', '1.2.3') === 0, 'a version ranks equal to itself');
+});
+
+// Measured 2026-12-02: openai-curated-remote moved visualize back from 1.0.109
+// to 1.0.89. Every heal restored 1.0.109, Codex loaded it as the highest
+// version, found no plugin.json, and its next startup sync removed it again.
+test('CASE-36: a root above the installed version is never restored, and one restored is taken away', (sb) => {
+  sb.install('shScript', 'case36down', 'codex');
+  const newer = stageCodexCache(sb, '1.0.109');
+  sb.run('heal', 'codex');
+  // The catalogue moves the plugin back: 1.0.89 installed, 1.0.109 removed whole.
+  rmSync(newer, { recursive: true, force: true });
+  const installed = stageCodexCache(sb, '1.0.89');
+  sb.run('heal', 'codex', '--changed-only');
+  assert(!existsSync(newer), 'a root above the installed version must not be restored, Codex would load it');
+  healthy(sb, 'codex');
+
+  // A root an earlier release restored there is taken away.
+  mkdirSync(newer);
+  symlinkSync(join(installed, 'components'), join(newer, 'components'), 'junction');
+  const status = statusOf(sb, 'codex');
+  assert(/shadowing root\s+demo\/1\.0\.109/.test(status) && !status.includes('healthy'),
+    'status must name the root Codex loads in place of the install, got:\n' + status);
+  sb.run('heal', 'codex', '--changed-only');
+  assert(!existsSync(newer), 'heal must remove the restored root that shadows the install');
+  assert(existsSync(join(installed, 'components/check/dist/cli.js')), 'removing it must not follow its links');
+  healthy(sb, 'codex');
 });
 
 summarize('win-hooks test suite', {

@@ -120,6 +120,14 @@ function rootName(r) {
   return r.plugin + '/' + r.version + ' (' + r.marketplace + ')';
 }
 
+function rootDetail(r) {
+  if (r.state === 'shadowing') {
+    return 'ranks above the installed ' + r.currentVersion + ', so Codex loads it and finds no plugin there';
+  }
+  return (r.state === 'missing' ? 'removed' : 'emptied') + ' while a session may still run from it; '
+    + r.currentVersion + ' is installed';
+}
+
 function report({ host, plugins, incompatible, issues, settings, roots = [] }, heading) {
   const title = '# ' + host.label + (heading ? ' ' + heading : '')
     + ' - ' + plugins.length + ' hook file(s) scanned';
@@ -131,9 +139,7 @@ function report({ host, plugins, incompatible, issues, settings, roots = [] }, h
     ...incompatible.map((i) => ['incompatible', i.id + '  [' + i.event + ']', i.command]),
     ...issues.map((i) => [i.type, i.plugin, i.detail]),
     ...settings.map((s) => [s.type, s.path, s.to]),
-    ...brokenRoots(roots).map((r) => [r.state + ' root', rootName(r),
-      (r.state === 'missing' ? 'removed' : 'emptied') + ' while a session may still run from it; '
-        + r.currentVersion + ' is installed']),
+    ...brokenRoots(roots).map((r) => [r.state + ' root', rootName(r), rootDetail(r)]),
   ];
   const info = roots.filter((r) => r.state === 'restored')
     .map((r) => ['restored root', rootName(r), 'links to ' + r.currentVersion + ' for the sessions still running from it']);

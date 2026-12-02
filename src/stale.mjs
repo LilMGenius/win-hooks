@@ -21,7 +21,7 @@
 // the restored root gets no manifest directory, so it never reads as an
 // installed version. Removing a junction does not follow it.
 
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { toPosix } from './env.mjs';
 
@@ -99,6 +99,55 @@ function newestInstalled(base, manifest) {
 const linkable = (current, manifest) =>
   childNames(current).filter((name) => name !== manifest && isRealDir(join(current, name)));
 
+// -- Which version a host loads ----------------------------------------
+
+// Codex loads the highest version directory of a plugin, comparing names as
+// semver when both parse and as plain strings otherwise, and one named `local`
+// above all (active_plugin_version in openai/codex
+// codex-rs/core-plugin-common/src/installed.rs). A root restored above the
+// installed version is therefore the one it loads, finds no manifest in, and
+// drops the plugin over. That happens when a catalogue moves a plugin back -
+// openai-curated-remote served visualize 1.0.89 after 1.0.109 - so such a root
+// is never restored, and one already restored is taken away (CASE-36).
+const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/;
+
+const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+// Dot-separated identifiers, as semver orders a pre-release: numbers by value,
+// numbers below words, and a shorter list below a longer one it begins.
+function compareIdentifiers(a, b) {
+  const left = a.split('.');
+  const right = b.split('.');
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const [x, y] = [left[i], right[i]];
+    const numeric = [/^\d+$/.test(x), /^\d+$/.test(y)];
+    let order;
+    if (numeric[0] && numeric[1]) order = Math.sign(Number(x) - Number(y));
+    else if (numeric[0] !== numeric[1]) order = numeric[0] ? -1 : 1;
+    else order = compareText(x, y);
+    if (order) return order;
+  }
+  return Math.sign(left.length - right.length);
+}
+
+export function compareVersions(a, b) {
+  const x = a.match(SEMVER);
+  const y = b.match(SEMVER);
+  if (!x || !y) return compareText(a, b);
+  for (const i of [1, 2, 3]) {
+    const order = Math.sign(Number(x[i]) - Number(y[i]));
+    if (order) return order;
+  }
+  // A release ranks above its pre-releases; build metadata breaks the last tie.
+  if (x[4] !== y[4]) return !x[4] ? 1 : !y[4] ? -1 : compareIdentifiers(x[4], y[4]);
+  if (x[5] !== y[5]) return !x[5] ? -1 : !y[5] ? 1 : compareIdentifiers(x[5], y[5]);
+  return 0;
+}
+
+// Would a directory named `version` be loaded instead of the installed one?
+const outranks = (host, version, installed) => host.loadsHighestVersion
+  && (version === 'local' || (installed !== 'local' && compareVersions(version, installed) > 0));
+
 // Where a root sits in a host's cache: <marketplace>/<plugin>/<version>.
 function placeOf(host, root) {
   if (!host.cacheDir) return null;
@@ -169,8 +218,10 @@ function installedRoots(host) {
 
 // Every root a live session may still run from that does not hold a working
 // copy, plus the ones already restored. `state` is `missing` (removed whole,
-// known from a record), `emptied` (left on disk with no working links), or
-// `restored`. Reads only: `status` reports from this.
+// known from a record), `emptied` (left on disk with no working links),
+// `restored`, or `shadowing` (empty or links only, and ranked above the
+// installed version, so the host loads it instead). Reads only: `status`
+// reports from this.
 export function staleRoots(host, now = Date.now()) {
   const manifest = host.manifestDir;
   if (!host.cacheDir || !manifest) return [];
@@ -190,6 +241,10 @@ export function staleRoots(host, now = Date.now()) {
       for (const name of childNames(base).filter((n) => !n.startsWith('.'))) {
         const root = join(base, name);
         if (!isEmptied(root, manifest)) continue;
+        if (outranks(host, name, current.slice(base.length + 1))) {
+          add(root, current, 'shadowing');
+          continue;
+        }
         const whole = linkable(current, manifest).every((n) => linkedTo(join(root, n), join(current, n)));
         add(root, current, whole ? 'restored' : 'emptied');
       }
@@ -197,21 +252,37 @@ export function staleRoots(host, now = Date.now()) {
   }
 
   // Only a version of a plugin still installed is restored: an uninstall
-  // leaves nothing newer to run.
+  // leaves nothing newer to run. A version above the installed one is not
+  // restored either, since the host would load it in place of the install.
   for (const root of Object.keys(readRecords(host, now))) {
     const place = placeOf(host, root);
     if (!place || lstatOf(root)) continue;
     const current = newestInstalled(place.base, manifest);
-    if (current) add(resolve(root), current, 'missing');
+    if (current && !outranks(host, place.version, current.slice(place.base.length + 1))) {
+      add(resolve(root), current, 'missing');
+    }
   }
   return [...found.values()];
 }
 
-// Restore every root staleRoots finds broken; returns one line per root.
+// Restore every root staleRoots finds broken, and take away every one that
+// shadows the installed version; returns one line per root.
 export function restoreStaleRoots(host, now = Date.now()) {
   const lines = [];
   for (const s of staleRoots(host, now)) {
     if (s.state === 'restored') continue;
+    if (s.state === 'shadowing') {
+      try {
+        for (const name of childNames(s.root)) unlinkSync(join(s.root, name));
+        rmdirSync(s.root);
+      } catch (e) {
+        lines.push('could not remove ' + s.plugin + '/' + s.version + ' - ' + e.message);
+        continue;
+      }
+      lines.push('removed ' + s.plugin + '/' + s.version + ', which ranked above the installed '
+        + s.currentVersion + ' so the host loaded it instead (' + s.marketplace + ')');
+      continue;
+    }
     try {
       mkdirSync(s.root, { recursive: true });
       for (const name of linkable(s.current, host.manifestDir)) linkTo(join(s.root, name), join(s.current, name));
