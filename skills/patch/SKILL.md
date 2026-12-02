@@ -34,6 +34,7 @@ being seen; find the CASE-NN root-cause write-ups in the
 | `Python was not found; run without arguments to install from the Microsoft Store` | bare `python3` resolving to the Store alias stub | CASE-09 |
 | `hook exited with code 1` on every hook of one plugin in an open Codex session, from the moment another Codex process started | that process upgraded the plugin and deleted the version directory the session loaded | CASE-35 |
 | win-hooks' own SessionStart and UserPromptSubmit hooks fail in every session opened before an upgrade, while `patch` from the new version prints `healthy` | the upgrade removed the loaded version directory whole, leaving no name to relink (fixed: `patch` now lists it as `missing root` and restores it) | CASE-36 |
+| `hook exited with code 1` on every prompt from a hook in `~/.codex/hooks.json` (or a `[[hooks.*.hooks]]` table in `config.toml`) whose command starts with a quoted path such as `"C:/Program Files/nodejs/node.exe" "...mjs"` | Codex runs it through the PowerShell session shell, which cannot start a program from a quoted path (`ParserError`); `patch` lists it as `quoted_command`, rewrites hooks.json's Windows command, and the person trusts the file again in `/hooks` | CASE-31 |
 | `patch` restores the same newer version of another plugin (`missing root visualize/1.0.109`) on every run, and Codex logs `failed to load plugin: missing or invalid plugin.json` for it | the plugin's catalogue moved it back to an older version, Codex loads the highest version directory, and its next startup sync deleted the restore again (fixed: such a root is never restored, and one already there is `shadowing root` and removed) | CASE-36 |
 
 The two CP949-garbled errors look alike but are not: `<<(을)를 지정된 경로...` is a
@@ -77,6 +78,7 @@ there is nothing left to do. The line prefixes are a closed vocabulary:
 | `python3_stub` | A python hook with no working interpreter installed |
 | `backslash_path` | A settings.json hook command with Windows backslash paths |
 | `bare_command` | A settings.json hook command cmd.exe cannot resolve |
+| `quoted_command` | A Codex user hook (`~/.codex/hooks.json`, or inline in `config.toml`, which is reported for a hand edit) that opens with a quoted path PowerShell cannot run |
 
 Four more lines name a plugin version directory, not a hook, and are not issue
 types: `missing root` (removed whole while a recorded session may still run from
@@ -103,6 +105,9 @@ the hook is the user's call, never win-hooks'.
 Summarize as a table: `Plugin | Issue | Detail`. A repair lands on disk, but the
 running session has already cached its hook config - tell the user to run
 `/reload-plugins`, or it applies in the next session (CASE-13).
+When the report names a Codex user hooks file to trust again, tell the user to
+open `/hooks` and trust it; until then Codex skips that file's hooks without a
+word, and granting trust is the user's call, never win-hooks' (CASE-33).
 
 ## Troubleshooting
 

@@ -1,12 +1,15 @@
-// Repairs for ~/.claude/settings.json hook commands.
+// Repairs for the hook commands a person writes for every session: Claude's
+// ~/.claude/settings.json and Codex's user layer.
 //
-// These hooks are dispatched through cmd.exe, whose environment is not Git
-// Bash's. Two things break as a result, and both are rewrites of the command
-// string rather than a hook descriptor - so they live apart from the plugin
-// pipeline.
+// Claude dispatches these through cmd.exe, whose environment is not Git Bash's,
+// and Codex through its session shell, often PowerShell. What breaks is the
+// command string itself rather than a plugin's files, so the repairs rewrite
+// that string and live apart from the plugin pipeline.
 
 import { existsSync } from 'node:fs';
 import { backupOnce, readJson, resolveInterpreter, writeJson } from './env.mjs';
+import { eachHook } from './hosts.mjs';
+import { anyShellCommand, isDispatchable } from './rules.mjs';
 
 // CASE-20: a Windows path inside a hook command loses its backslashes to shell
 // unescaping, producing MODULE_NOT_FOUND. Forward slashes survive.
@@ -56,6 +59,41 @@ export function fixSettings(file, { fix = false } = {}) {
   if (changes.length && fix) {
     backupOnce(file, '.winhooks.bak');
     writeJson(file, data);
+  }
+  return changes;
+}
+
+// CASE-31 in the user layer: a hook command that opens with a quoted path, which
+// a PowerShell session shell rejects before the program starts. In hooks.json
+// the Windows command is replaced by one every shell runs, keeping the portable
+// command for macOS and Linux as the plugin lane does. A hook declared inline in
+// the Codex config file is only reported, since win-hooks never writes that
+// file (CASE-33). Every change to hooks.json changes the hash Codex trusted it under,
+// so a repaired change carries `retrust`: Codex skips the file's hooks until the
+// person trusts them again in /hooks.
+export function fixUserHooks(host, { fix = false } = {}) {
+  const changes = [];
+  const file = host.userHooksFile;
+  const { ok, data } = file && existsSync(file) ? readJson(file) : { ok: false };
+  if (ok) {
+    for (const { event, hook } of eachHook(data)) {
+      const key = ['commandWindows', 'command_windows'].find((k) => typeof hook[k] === 'string') || 'commandWindows';
+      const command = hook[key] ?? hook.command;
+      if (typeof command !== 'string' || isDispatchable(command, host.dispatchers)) continue;
+      const to = anyShellCommand(command);
+      changes.push({ path: file + ' ' + event, type: 'quoted_command', from: command, to, retrust: file });
+      hook[key] = to;
+    }
+  }
+  if (changes.length && fix) {
+    backupOnce(file, '.winhooks.bak');
+    writeJson(file, data);
+  }
+
+  for (const { where, command } of host.userTomlHooks()) {
+    if (isDispatchable(command, host.dispatchers)) continue;
+    changes.push({ path: where, type: 'quoted_command', from: command, manual: true,
+      to: 'edit by hand: commandWindows = ' + JSON.stringify(anyShellCommand(command)) });
   }
   return changes;
 }

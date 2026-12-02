@@ -70,7 +70,10 @@ function summarize({ host, patched, failed, settings, issues, fixes }) {
   const lines = [];
   for (const p of patched) lines.push('win-hooks: patched ' + p.plugin.id + ' (' + p.hooks.join(', ') + ')');
   for (const f of failed) lines.push('win-hooks: could not patch ' + f.plugin.id + ' - ' + f.error);
-  if (settings.length) lines.push('win-hooks: repaired ' + settings.length + ' hook command(s) in ' + host.label + ' settings');
+  const repaired = settings.filter((s) => !s.manual);
+  if (repaired.length) lines.push('win-hooks: repaired ' + repaired.length + ' hook command(s) in ' + host.label + ' settings');
+  for (const s of settings.filter((s) => s.manual)) lines.push('win-hooks: ' + s.type + ' in ' + s.path + ' - ' + s.to);
+  lines.push(...retrustNotes(settings).map((note) => 'win-hooks: ' + note));
   for (const f of fixes) lines.push('win-hooks: ' + f);
   if (patched.length || fixes.length) {
     lines.push('win-hooks: repairs are on disk - run /reload-plugins to apply them to this session.');
@@ -95,11 +98,20 @@ function patchHost(id) {
 
   const after = inspect(id);
   return report(before) + '\n\n' + report(after, 'after repair') + heartbeat(after)
-    + '\n  repairs are on disk - run /reload-plugins to apply them to this session.';
+    + '\n  repairs are on disk - run /reload-plugins to apply them to this session.'
+    + retrustNotes(before.settings).map((note) => '\n  ' + note).join('');
 }
 
 // Every function below is a declaration, not a const: the dispatch above runs
 // before this point in the module, and only declarations are hoisted.
+
+// A repaired user hooks file has a new hash, and Codex skips an untrusted hook
+// without a word (CASE-33), so the person is told where to trust it again.
+function retrustNotes(settings) {
+  return [...new Set(settings.filter((s) => s.retrust).map((s) => s.retrust))]
+    .map((file) => file + ' changed, so Codex skips its hooks until you trust them again in /hooks');
+}
+
 function statusOf(id) {
   const state = inspect(id);
   return report(state) + heartbeat(state);

@@ -58,6 +58,7 @@ You installed a plugin. It works fine for everyone on a Mac. On your machine it 
 | `Cannot find module 'C:\Users...'` | Backslashes in a path getting eaten before the hook runs |
 | `hook exited with code 1` on every hook, in a Codex session that was fine an hour ago | Another Codex window updated the plugin and deleted the version this session was running |
 | win-hooks' own hooks fail in sessions opened before its update, and `patch` says healthy | The update removed the version those sessions run from; win-hooks now remembers it and puts it back |
+| `hook exited with code 1` on every prompt, from a hook you wrote in `~/.codex/hooks.json` that starts with a quoted path | Codex runs it through PowerShell, which cannot start a program from a quoted path; win-hooks rewrites its Windows command, and you trust the file again in `/hooks` |
 
 None of that is your fault. Almost every plugin is written and tested on macOS or Linux, so its hooks assume Unix tools that Windows does not have.
 
@@ -76,7 +77,7 @@ At the start of a session it says so in one line, so you can tell a clean run fr
 
 ## Privacy
 
-win-hooks runs entirely on your machine and sends nothing anywhere. No telemetry, no network calls, no account. Outside a plugin's own folder it writes only a short local log of its own runs, so you can confirm it ran.
+win-hooks runs entirely on your machine and sends nothing anywhere. No telemetry, no network calls, no account. Outside a plugin's own folder it writes only the hook commands it repairs in your own hook settings (after a one-time backup beside the file) and a short local log of its own runs, so you can confirm it ran.
 
 ## License
 

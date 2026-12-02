@@ -72,6 +72,16 @@ export const opensWithQuotedPath = (cmd) => /^["']/.test(decode(cmd).trim());
 export const isDispatchable = (cmd, dispatchers) =>
   !opensWithQuotedPath(cmd) || dispatchers.every((shell) => shell === 'cmd');
 
+// CASE-31 in the user layer: a hook command a person wrote, rather than one
+// this tool emits, opens with a quoted path just as often - "C:/Program
+// Files/nodejs/node.exe" "C:/x/hook.mjs" - and cmd.exe, the shell it was
+// written for, runs it while PowerShell rejects it before node starts. The text
+// is the person's, so it is handed to cmd.exe whole. `--%` makes PowerShell pass
+// the rest of the line through unparsed, cmd.exe skips it, and /s strips exactly
+// the outer quotes added here. Measured under cmd.exe, Windows PowerShell 5.1
+// and pwsh 7: the arguments, stdin and the exit code all arrive.
+export const anyShellCommand = (cmd) => 'cmd --% /d /s /c "' + String(cmd).trim() + '"';
+
 // The two halves of the dispatcher, copied into a hook directory from the
 // shipped template and never generated per hook.
 export const DISPATCHER_FILES = ['run-hook.cmd', 'run.mjs'];

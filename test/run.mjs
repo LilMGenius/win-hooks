@@ -8,7 +8,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   addBom, assert, assertContains, assertLacks, dispatchThrough, hookMap, read, REPO, summarize, test,
   toCrlf,
@@ -495,6 +495,59 @@ test('CASE-31: every host emits a reference its own dispatchers can run', (sb) =
   }
 });
 
+// The user layer, replayed from the form that failed on 2026-12-02: a hook in
+// ~/.codex/hooks.json opening with a quoted node.exe, which cmd.exe runs and
+// Codex's PowerShell session shell rejects with a ParserError, exit 1, before
+// node starts. Proven by running the repaired command under every shell Codex
+// may dispatch it through.
+test('CASE-31: a user hooks.json command opening with a quoted path runs under every shell after patch', (sb) => {
+  sb.install('shScript', 'case31user', 'codex');
+  const script = join(sb.dir, 'user hook', 'gate-hook.mjs').replace(/\\/g, '/');
+  mkdirSync(dirname(script), { recursive: true });
+  writeFileSync(script, "console.log('gate ran ' + process.argv.slice(2).join('|'));\n");
+  const command = '"' + process.execPath.replace(/\\/g, '/') + '" "' + script + '" --flag';
+  const file = join(sb.home, '.codex/hooks.json');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({
+    hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command, timeout: 10 }] }] },
+  }, null, 2));
+  assert(dispatchThrough('powershell', command).every((r) => r.status !== 0),
+    'the replayed form should fail under PowerShell before the repair');
+
+  const status = statusOf(sb, 'codex');
+  assert(status.includes('quoted_command') && !status.includes('healthy'),
+    'status must name the user hook and not call the host healthy, got:\n' + status);
+
+  const patched = sb.run('patch', 'codex').out;
+  assert(patched.includes('trust them again in /hooks'), 'patch must say the changed file needs trusting again:\n' + patched);
+  assert(patched.split('after repair')[1]?.includes('healthy'), 'and be healthy after repair:\n' + patched);
+  const hook = JSON.parse(read(file)).hooks.UserPromptSubmit[0].hooks[0];
+  assert(hook.command === command, 'the portable command must stay as written, got: ' + hook.command);
+  for (const shell of HOSTS.codex.dispatchers) {
+    for (const r of dispatchThrough(shell, hook.commandWindows)) {
+      assert(r.status === 0 && r.out.includes('gate ran --flag'),
+        r.name + ' cannot run the repaired command ' + hook.commandWindows + '\n        ' + r.out);
+    }
+  }
+  assert(!sb.run('patch', 'codex').out.includes('/hooks'), 'a repaired file needs no second repair');
+});
+
+test('CASE-31: a quoted-path hook inline in config.toml is reported, never rewritten', (sb) => {
+  sb.install('shScript', 'case31toml', 'codex');
+  const toml = join(sb.home, '.codex/config.toml');
+  mkdirSync(dirname(toml), { recursive: true });
+  const body = [
+    '[[hooks.PreToolUse]]', 'matcher = "^Bash$"', '',
+    '[[hooks.PreToolUse.hooks]]', 'type = "command"',
+    'command = "\\"C:/Program Files/nodejs/node.exe\\" \\"C:/hooks/pre.mjs\\""', '',
+  ].join('\n');
+  writeFileSync(toml, body);
+  const out = sb.run('patch', 'codex').out;
+  assert(read(toml) === body, 'win-hooks must never write config.toml (CASE-33)');
+  assert(/quoted_command\s+config\.toml line 4\s+edit by hand: commandWindows = "cmd --% \/d \/s \/c/.test(out),
+    'patch must name the inline hook and the command to set, got:\n' + out);
+});
+
 // -- The merged patch verb ---------------------------------------------
 
 // A hook whose happy path is silent is indistinguishable from a hook the host
@@ -543,8 +596,9 @@ test('CASE-33: nothing shipped can grant win-hooks its own Codex hook trust', ()
     assert(!body.includes('hooks.state'), rel + ' must never touch Codex hook trust state');
   }
 
-  // config.toml is named once, as a path whose mtime is watched (CASE-26), and
-  // the module that names it cannot write at all.
+  // config.toml is named in one module, as a path whose mtime is watched
+  // (CASE-26) and a file whose inline hooks are read (CASE-31), and that module
+  // cannot write at all.
   const named = shipped.filter((rel) => read(join(REPO, rel)).includes('config.toml'));
   assert(named.length === 1 && named[0] === 'src/hosts.mjs',
     'only the host descriptor may name config.toml, got: ' + named.join(', '));

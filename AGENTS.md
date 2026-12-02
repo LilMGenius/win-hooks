@@ -37,7 +37,7 @@ bin/win-hooks.mjs    entry: [patch|heal|status] [claude|codex] [--changed-only] 
 src/heal.mjs         orchestration, state dir, heartbeat, changed-only guard
 src/patch.mjs        scan installed plugins, write hook descriptors, rewrite hooks.json
 src/verify.mjs       post-patch health checks + auto-repair (issue-type vocabulary)
-src/settings.mjs     ~/.claude/settings.json hook-command rewrites
+src/settings.mjs     user-level hook-command rewrites: ~/.claude/settings.json, ~/.codex/hooks.json
 src/rules.mjs        domain SSOT: what is incompatible, hook names, descriptor shapes
 src/hosts.mjs        Claude vs Codex descriptors + plugin enumeration
 src/stale.mjs        restores a plugin version an open session still runs from, never above the installed one (CASE-35, 36)

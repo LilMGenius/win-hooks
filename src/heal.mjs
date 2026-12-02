@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { newestMtime, readJson, writeJson, writeText } from './env.mjs';
 import { HOSTS } from './hosts.mjs';
 import { findIncompatible, patchAll } from './patch.mjs';
-import { fixSettings } from './settings.mjs';
+import { fixSettings, fixUserHooks } from './settings.mjs';
 import { recordRoot, restoreStaleRoots, staleRoots } from './stale.mjs';
 import { verify } from './verify.mjs';
 
@@ -98,7 +98,7 @@ export function heal(hostId, { changedOnly = false } = {}) {
 
   const plugins = host.listPlugins();
   const { patched, failed } = patchAll(host, TEMPLATE_CMD, plugins);
-  const settings = fixSettings(host.settingsFile, { fix: true });
+  const settings = [...fixSettings(host.settingsFile, { fix: true }), ...fixUserHooks(host, { fix: true })];
   const { issues, fixes } = verify(host, { fix: true, templateCmd: TEMPLATE_CMD, plugins });
   fixes.push(...restored);
 
@@ -107,7 +107,7 @@ export function heal(hostId, { changedOnly = false } = {}) {
     dur: (Date.now() - started) + 'ms',
     plugins: plugins.length,
     patched: patched.length,
-    settings: settings.length,
+    settings: settings.filter((s) => !s.manual).length,
     fixed: fixes.length,
     issues: issues.length,
     restored: restored.length,
@@ -125,7 +125,7 @@ export function inspect(hostId) {
     plugins,
     incompatible: findIncompatible(host, plugins),
     issues: verify(host, { templateCmd: TEMPLATE_CMD, plugins }).issues,
-    settings: fixSettings(host.settingsFile),
+    settings: [...fixSettings(host.settingsFile), ...fixUserHooks(host)],
     roots: staleRoots(host),
     log: readLog(host),
   };

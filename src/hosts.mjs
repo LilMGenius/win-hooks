@@ -9,7 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { HOME, readJson, toPosix } from './env.mjs';
+import { HOME, readJson, readText, toPosix } from './env.mjs';
 import { DISPATCH_PREFIX, opensWithQuotedPath } from './rules.mjs';
 
 // Both hosts use the same hooks.json shape:
@@ -61,6 +61,9 @@ const claude = {
   // Files that change when the plugin set does. The per-prompt guard stats
   // these to rule out work without enumerating anything (CASE-26).
   registry: [join(HOME, '.claude/plugins/installed_plugins.json'), join(HOME, '.claude/settings.json')],
+  // Claude's own user-level hooks live in settingsFile, dispatched by cmd.exe.
+  userHooksFile: null,
+  userTomlHooks: () => [],
   // One directory per installed plugin version, and what marks one installed
   // (CASE-36).
   cacheDir: join(HOME, '.claude/plugins/cache'),
@@ -117,6 +120,46 @@ const isStaleCodexPatch = (hook) =>
   String(hook.commandWindows || '').replace(/\\/g, '/').includes('_codex_hooks/run-hook.cmd')
   && opensWithQuotedPath(hook.commandWindows);
 
+// Hooks a person declared inline in config.toml, one { where, command } per
+// `[[hooks.<Event>.hooks]]` table: its Windows command when it sets one, its
+// portable command otherwise (CASE-31). Read line by line, because only those
+// tables and their one-line string values matter here; a multi-line string or
+// an inline array is not seen. Read only, like everything this module does to
+// config.toml, so a finding is reported for a hand edit and never repaired.
+function readTomlHooks(file) {
+  let text;
+  try {
+    text = readText(file);
+  } catch {
+    return [];
+  }
+  const tables = [];
+  let table = null;
+  text.split(/\r?\n/).forEach((line, i) => {
+    const header = line.match(/^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*(#.*)?$/);
+    if (header) {
+      table = /^hooks\.\w+\.hooks$/.test(header[1]) ? { where: 'config.toml line ' + (i + 1) } : null;
+      if (table) tables.push(table);
+      return;
+    }
+    const entry = table && line.match(/^\s*(command|command_windows|commandWindows)\s*=\s*("(?:[^"\\]|\\.)*"|'[^']*')\s*(#.*)?$/);
+    if (!entry) return;
+    const value = entry[2].startsWith("'") ? entry[2].slice(1, -1) : parseBasicString(entry[2]);
+    table[entry[1] === 'command' ? 'portable' : 'windows'] = value;
+  });
+  return tables.map(({ where, portable, windows }) => ({ where, command: windows ?? portable }))
+    .filter((t) => typeof t.command === 'string');
+}
+
+// A TOML basic string is a JSON string for every escape a command uses.
+const parseBasicString = (quoted) => {
+  try {
+    return JSON.parse(quoted);
+  } catch {
+    return null;
+  }
+};
+
 const codex = {
   id: 'codex',
   label: 'Codex',
@@ -126,8 +169,14 @@ const codex = {
   stateDir: join(HOME, '.codex/win-hooks'),
   settingsFile: null,
   // Codex records every install, removal, enable, and marketplace update in
-  // config.toml, so one stat covers the whole plugin set.
-  registry: [join(HOME, '.codex/config.toml')],
+  // config.toml, so one stat covers the whole plugin set; the user's own hooks
+  // file is watched beside it.
+  registry: [join(HOME, '.codex/config.toml'), join(HOME, '.codex/hooks.json')],
+  // The user layer: hooks a person declared for every session, in hooks.json
+  // and inline in config.toml. Codex runs them through the same session shell
+  // as a plugin's commandWindows (CASE-31).
+  userHooksFile: join(HOME, '.codex/hooks.json'),
+  userTomlHooks: () => readTomlHooks(join(HOME, '.codex/config.toml')),
   // Where Codex keeps one directory per installed plugin version, and what
   // marks one installed (CASE-35, CASE-36).
   cacheDir: join(HOME, '.codex/plugins/cache'),
