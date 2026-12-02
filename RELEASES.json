@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.9",
+      "tag": "v0.89.9",
+      "at": "2026-12-03T01:31:23+09:00",
+      "through": "5bd535b621f89bc6558922dda52750d23059eb92",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "a unit outside the inputs root lost the documents it tracks",
+          "breaking": false,
+          "sha": "5bd535b621f89bc6558922dda52750d23059eb92"
+        }
+      ]
+    },
+    {
       "version": "0.89.8",
       "tag": "v0.89.8",
       "at": "2026-12-03T00:20:23+09:00",
