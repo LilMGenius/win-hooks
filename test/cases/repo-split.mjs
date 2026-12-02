@@ -12,13 +12,15 @@ export const tier = "F"
 
 const PRIVATE_DIRS = ["secrets/", "configs/"]
 const Q_REPO = "LilMGenius/vibeghost"
-// Absolute home paths and email addresses. Reserved example domains, .invalid and GitHub noreply
-// addresses are synthetic by definition, as are the CI runner's account (any case, 8.3 alias
-// included), the placeholder "name" and agenv, the account the validation lab creates in its guests.
+// Absolute home paths and email addresses. Reserved example domains with every name under them
+// (RFC 2606: git@git.example.com), a fixture file named after such an address
+// (claude-1-a@example.com.json), .invalid and GitHub noreply addresses are synthetic by definition,
+// as are the CI runner's account (any case, 8.3 alias included), the placeholder "name" and agenv,
+// the account the validation lab creates in its guests.
 const SYNTHETIC_USER = String.raw`(?!<|\{|%|\$|(?:[Rr][Uu][Nn][Nn][Ee][Rr]|[Nn][Aa][Mm][Ee]|agenv)(?![A-Za-z0-9._-]))`
 const HOME_PATH = new RegExp(String.raw`[A-Za-z]:\\Users\\${SYNTHETIC_USER}[A-Za-z0-9._-]+|/Users/${SYNTHETIC_USER}[A-Za-z0-9._-]+|/home/${SYNTHETIC_USER}[A-Za-z0-9._-]+`, "g")
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
-const SYNTHETIC_EMAIL = /@(example\.(com|org|net)|[a-z0-9.-]+\.invalid|users\.noreply\.github\.com)$/i
+const SYNTHETIC_EMAIL = /@(?:[a-z0-9-]+\.)*(?:example\.(?:com|org|net)(?:\.(?:json|txt|md|toml|ya?ml))?$|[a-z0-9-]+\.invalid$|users\.noreply\.github\.com$)/i
 
 async function inspect(ctx, repo, { copyTool }) {
   const files = await ctx.run("git", ["-C", repo, "ls-files", "-z"])
@@ -96,14 +98,15 @@ export async function happy(ctx) {
   await visibility(ctx)
 }
 
-// Plants each defect in a disposable clone: a tracked secrets/ file, a home path and a personal
-// email in history, and a copy tool whose allowlist admits secrets/. Exactly those checks fail.
+// Plants each defect in a disposable clone: a tracked secrets/ file, a home path and two personal
+// emails in history (one on a look-alike of a reserved domain), and a copy tool whose allowlist
+// admits secrets/. Exactly those checks fail.
 export async function failure(ctx) {
   const clone = path.join(ctx.tmp("clone"), "p")
   await ctx.run("git", ["clone", "-q", "--no-hardlinks", ROOT, clone], { timeoutMs: 120_000 })
   mkdirSync(path.join(clone, "secrets"))
   writeFileSync(path.join(clone, "secrets", "api.txt"), "planted\n")
-  writeFileSync(path.join(clone, "planted.md"), ["C:", "Users", "plantedperson", "notes"].join("\\") + "\nplanted.person@" + "gmail.com\n")
+  writeFileSync(path.join(clone, "planted.md"), ["C:", "Users", "plantedperson", "notes"].join("\\") + "\nplanted.person@" + "gmail.com\nplanted@" + "notexample.com\n")
   const tool = path.join(clone, "tools", "copy-forward.mjs")
   const { readFileSync } = await import("node:fs")
   writeFileSync(tool, readFileSync(tool, "utf8").replace('export const ALLOW = [', 'export const ALLOW = ["secrets/", '))
