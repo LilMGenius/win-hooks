@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.7",
+      "tag": "v0.89.7",
+      "at": "2026-12-02T23:36:13+09:00",
+      "through": "e45ac750f51c7d8c924d54639a66ca9a7c2a22ed",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "a former name pointed only at the new skill's scripts root",
+          "breaking": false,
+          "sha": "e45ac750f51c7d8c924d54639a66ca9a7c2a22ed"
+        }
+      ]
+    },
+    {
       "version": "0.89.6",
       "tag": "v0.89.6",
       "at": "2026-12-02T23:27:49+09:00",
