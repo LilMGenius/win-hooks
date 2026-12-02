@@ -14,6 +14,6 @@ Every backticked token in this section is a retired name, so the names that repl
 | Arcadia, the product several fixes here came from | Arcadea |
 | spec2img, sdd-imagegen | imagegen-sdd, a skill a profile may install |
 
-## Kept phrases
+## Kept records
 
-The archived repository and its scripts keep their name where a comment cites them, a fixture holds a profile written under the old name, and the guard against links to private repositories names every slug: `LilMGenius/vibeghost` `vibeghost's` `name: 'vibeghost'` `vibeghost|daedal-games|arcadia|arcadea`.
+Only this contract spells the names for the checker. No dated records in this tree need an exception.

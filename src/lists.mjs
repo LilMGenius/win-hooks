@@ -6,7 +6,7 @@
 // The readers, the install arguments and what counts as present are ported from those scripts:
 // bootstrap.ps1 steps 2, 3, 4, 7, 8 and 9 and snapshot.ps1's list steps in this repository, and
 // Get-PackageManagers, Get-McpServerLines, Get-ChromeExtensionLines and Get-ChatGptConnectors in
-// vibeghost's scripts/common.ps1 (LilMGenius/vibeghost 3c8a77a), which hold the newer readers.
+// the interim repository's scripts/common.ps1 at 3c8a77a, which holds the newer readers.
 // A list item becomes one load action that runs its owner tool's own command (npm, claude,
 // codex, the skills CLI, code, gh, git, uv and the rest), soft-ordered after every tool action of
 // the same load, and is verified afterwards by reading the list again; save reads each list from
@@ -59,7 +59,7 @@ const get = (obj, dotted) => dotted.split('.').reduce((o, k) => (o && typeof o =
 const norm = (s) => String(s).toLowerCase();
 
 // The sections of profile that neither save nor load handles and no exclusion explains, as
-// '<section> (save|load)'; packageLists keys need a list handler each, as vibeghost's verify asks.
+// '<section> (save|load)'; packageLists keys need a list handler each, to pass verification.
 export function uncovered(profile) {
   const out = [];
   for (const key of Object.keys(profile ?? {})) {
@@ -118,7 +118,7 @@ const fromCommand = (argv, parse, opts = {}) => async (ctx) => {
 };
 
 // pnpm refuses every global command while its global bin folder is off PATH, so its calls put the
-// folder pnpm names there (Invoke-WithPnpmBin in vibeghost's common.ps1).
+// folder pnpm names there (Invoke-WithPnpmBin in the interim common.ps1).
 const pnpmEnv = (ctx) => {
   const env = ctx.env ?? process.env;
   const home = env.PNPM_HOME ?? (ctx.platform === 'win32' ? path.join(env.LOCALAPPDATA ?? path.join(ctx.home, 'AppData', 'Local'), 'pnpm') : ctx.platform === 'darwin' ? path.join(ctx.home, 'Library', 'pnpm') : path.join(ctx.home, '.local', 'share', 'pnpm'));
@@ -143,7 +143,7 @@ async function readWinget(ctx) {
 
 // One line per MCP server a host's config declares: name, transport and what it runs (the
 // executable's file name, plus the package a runner such as npx fetches) or the address without its
-// query (Get-McpServerLines in vibeghost's common.ps1).
+// query (Get-McpServerLines in the interim common.ps1).
 export function mcpServerLines(text, file) {
   const line = (name, command, args, url, transport) => {
     if (url) return name + ' ' + (transport === 'sse' ? 'sse' : 'http') + ' ' + String(url).replace(/\?.*$/, '');

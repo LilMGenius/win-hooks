@@ -242,7 +242,7 @@ test('an interrupted load keeps the owned rollback evidence of what it wrote', a
 test('loading an older profile keeps a disabled privacy setting and still loads its data', async (t) => {
   const w = world(t);
   await writePolicy(w.stateRoot, { collection: 'disabled' });
-  const old = { files: [{ repo: 'configs/tool/settings.json', live: '{HOME}/.tool/settings.json', rewritePaths: true }], dirs: [], npmGlobals: [], name: 'vibeghost' };
+  const old = { files: [{ repo: 'configs/tool/settings.json', live: '{HOME}/.tool/settings.json', rewritePaths: true }], dirs: [], npmGlobals: [], name: 'legacy-profile' };
   const planned = planLoad({ dataRoot: w.dataRoot, profile: old, home: w.home, support: loadSupport() });
   const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal });
   assert.deepEqual(r.results.map((x) => x.status), ['changed']);

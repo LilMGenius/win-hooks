@@ -16,7 +16,7 @@ export const tier = "F"
 
 const SCRIPT = path.join(ROOT, "lab", "retire-interim.mjs")
 const SHIM = path.join(ROOT, "lab", "fixtures", "gh-shim.mjs")
-const Q = "LilMGenius/vibeghost"
+const FIXTURE_Q = "example-owner/interim-profile"
 const FIXTURE_Q_ID = "R_fixtureQ0001"
 const FIXTURE_P_ID = "R_fixtureP0001"
 const TASK43 = path.join(ROOT, ".omo", "evidence", "agenv-execution", "task-43", "happy.json")
@@ -32,16 +32,18 @@ async function branch(ctx, label, { verdict, ledgerBytes = "{\"rows\":[]}\n", di
   // A task-43 receipt shaped like the real one: repo.id names the product repository, qRepo.id
   // names Q; the script must take qRepo.id.
   const receipt = path.join(dir, "task-43-happy.json")
-  writeFileSync(receipt, JSON.stringify({ task: 43, repo: { id: FIXTURE_P_ID, name: "LilMGenius/show-me-the-env" }, qRepo: { id: FIXTURE_Q_ID, name: Q, visibility: "PRIVATE" } }))
+  writeFileSync(receipt, JSON.stringify({ task: 43, repo: { id: FIXTURE_P_ID, name: "LilMGenius/show-me-the-env" }, qRepo: { id: FIXTURE_Q_ID, name: FIXTURE_Q, visibility: "PRIVATE" } }))
   const log = path.join(dir, "gh.log")
   writeFileSync(log, "")
-  const r = await ctx.run(process.execPath, [SCRIPT, "--verdict", verdictPath, "--q-receipt", receipt, "--repo", Q, "--archive", FIXTURE_Q_ID, "--outcome", path.join(dir, "outcome.json"), "--gh-shim", SHIM], { env: ctx.env({ GH_SHIM_LOG: log, GH_SHIM_ID: liveId }), expectExit: "any" })
+  const r = await ctx.run(process.execPath, [SCRIPT, "--verdict", verdictPath, "--q-receipt", receipt, "--repo", FIXTURE_Q, "--archive", FIXTURE_Q_ID, "--outcome", path.join(dir, "outcome.json"), "--gh-shim", SHIM], { env: ctx.env({ GH_SHIM_LOG: log, GH_SHIM_ID: liveId }), expectExit: "any" })
   const calls = readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
   return { exit: r.record.exit, out: json(r.stdout.toString().trim()), calls }
 }
 
 // The real Q, read-only through the operator's own gh sign-in: isArchived must still be false.
 async function qStillLive(ctx, id) {
+  const Q = ctx.params.interim
+  if (!Q) return ctx.notRun(id, "no interim repository passed (--param interim=<owner/repo>)")
   const r = await ctx.run("gh", ["repo", "view", Q, "--json", "isArchived"], { expectExit: "any", inheritHome: true })
   const v = json(r.stdout.toString())
   if (r.record.exit !== 0 || typeof v?.isArchived !== "boolean") return ctx.notRun(id, "gh cannot read " + Q + " here (exit " + r.record.exit + ")")
@@ -72,7 +74,8 @@ export async function happy(ctx) {
   const confirm = ctx.params.confirm
   const receipt = path.resolve(ctx.params.receipt ?? TASK43)
   const v = verdict && existsSync(verdict) ? json(readFileSync(verdict, "utf8")) : null
-  if (!confirm || v?.verdict !== "green" || !existsSync(receipt)) return ctx.inconclusive("retire-interim happy archives " + Q + " and is one-way; it runs only from the founder's session with --param verdict=<green migration-verdict.json> --param confirm=<the Q id the task-43 receipt records> [--param receipt=<task-43 happy.json>]")
+  const Q = ctx.params.interim
+  if (!Q || !confirm || v?.verdict !== "green" || !existsSync(receipt)) return ctx.inconclusive("archiving is one-way; pass --param interim=<owner/repo> --param verdict=<green migration-verdict.json> --param confirm=<the Q id the task-43 receipt records> [--param receipt=<task-43 happy.json>] from the founder's session")
   const outcome = path.join(path.dirname(verdict), "outcome.json")
   const r = await ctx.run(process.execPath, [SCRIPT, "--verdict", verdict, "--q-receipt", receipt, "--repo", Q, "--archive", confirm, "--outcome", outcome], { expectExit: 0, inheritHome: true })
   const o = json(r.stdout.toString().trim())

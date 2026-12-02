@@ -83,10 +83,13 @@ function checkClaims(ctx, docs) {
 function checkStructure(ctx, docs) {
   const readme = docs.find((d) => d.rel === "README.md").text
   const bad = []
+  const author = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).author
+  const authorUrl = typeof author === "string" ? author.match(/\((https?:\/\/[^)]+)\)$/)?.[1] : author?.url
   for (const d of docs) for (const m of d.text.matchAll(/\]\(([^)\s]+)\)/g)) {
     const target = m[1].split("#")[0]
-    if (/vibeghost|daedal-games|arcadia|arcadea/i.test(m[1])) bad.push({ file: d.rel, link: m[1], why: "a private repository" })
-    else if (!target || /^[a-z]+:/i.test(target)) continue
+    // The author's public profile is the one external link these documents cite.
+    if (!target || target === authorUrl) continue
+    if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(target)) bad.push({ file: d.rel, link: m[1], why: "outside the repository" })
     else {
       const abs = path.resolve(ROOT, path.dirname(d.rel), target)
       if (!abs.startsWith(ROOT + path.sep) || !existsSync(abs)) bad.push({ file: d.rel, link: m[1], why: "missing or outside the repository" })

@@ -99,7 +99,7 @@ Each milestone is a set of functional gates. None of them is a version number ye
 
 Five counts are kept apart and never added together: profile views, adoption attempts, working installs, repeat use and contributions. A repeated view is not a reach or an install. None is collected yet, and none has a source built into `agenv`.
 
-## Credits
+## Author and license
 
 Created by [LilMGenius](https://github.com/LilMGenius). MIT license, as `package.json` declares.
 

@@ -2,7 +2,7 @@
 // private path, its whole history carries no personal home path or email, the copy-forward tool
 // refuses private paths and copies nothing, and the repository is private. Runs on a public clean
 // runner without the personal repository: the check that needs it runs only when a checkout is
-// passed as --param personal=<path>, and is otherwise listed as not run.
+// passed as --param personal=<path>. Recording the interim id also needs --param interim=<owner/repo>.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { ROOT } from "../helpers/harness.mjs"
@@ -11,7 +11,6 @@ export const name = "repo-split"
 export const tier = "F"
 
 const PRIVATE_DIRS = ["secrets/", "configs/"]
-const Q_REPO = "LilMGenius/vibeghost"
 // Absolute home paths and email addresses. Reserved example domains with every name under them
 // (RFC 2606: git@git.example.com), a fixture file named after such an address
 // (claude-1-a@example.com.json), .invalid and GitHub noreply addresses are synthetic by definition,
@@ -68,11 +67,13 @@ async function personalSplit(ctx, repo) {
   ctx.check("no-shared-history", roots.record.exit === 0 && Boolean(root) && inPersonal.record.exit !== 0, { productRoot: root })
   // Q's own repository id, read live, so the retirement of Q (task 46) compares against Q and never
   // against the product repository the receipt also describes.
-  const q = await ctx.run("gh", ["repo", "view", Q_REPO, "--json", "id,visibility"], { inheritHome: true, timeoutMs: 30_000, expectExit: "any" })
+  const interim = ctx.params.interim
+  if (!interim) return ctx.notRun("q-repo-recorded", "pass --param interim=<owner/repo> to record the interim repository id")
+  const q = await ctx.run("gh", ["repo", "view", interim, "--json", "id,visibility"], { inheritHome: true, timeoutMs: 30_000, expectExit: "any" })
   const p = await ctx.run("gh", ["repo", "view", "LilMGenius/show-me-the-env", "--json", "id"], { inheritHome: true, timeoutMs: 30_000, expectExit: "any" })
   let qRepo = null
   let pId = null
-  try { const j = JSON.parse(q.stdout.toString()); qRepo = { name: Q_REPO, id: j.id, visibility: j.visibility, readAt: new Date().toISOString() } } catch {}
+  try { const j = JSON.parse(q.stdout.toString()); qRepo = { name: interim, id: j.id, visibility: j.visibility, readAt: new Date().toISOString() } } catch {}
   try { pId = JSON.parse(p.stdout.toString()).id } catch {}
   ctx.check("q-repo-recorded", q.record.exit === 0 && /^R_/.test(qRepo?.id ?? "") && qRepo.id !== pId && qRepo.visibility === "PRIVATE", { qRepo, productId: pId })
 }
