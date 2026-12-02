@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.88.1",
+      "tag": "v0.88.1",
+      "at": "2026-12-02T09:52:42+09:00",
+      "through": "1cb869a028aa37d156370af8f1ce3648b748076d",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "platform",
+          "subject": "an 8.3 temp path on Windows read as another home",
+          "breaking": false,
+          "sha": "1cb869a028aa37d156370af8f1ce3648b748076d"
+        }
+      ]
+    },
+    {
       "version": "0.88.0",
       "tag": "v0.88.0",
       "at": "2026-12-02T08:33:47+09:00",
