@@ -206,7 +206,7 @@ test('a name a skill lists under Former name keeps its scripts path through a fo
     // The merge: runlock's script moves into kit, whose SKILL.md lists both retired names.
     await fs.rename(path.join(skills, 'machine/runlock/scripts/runlock.mjs'), path.join(skills, 'machine/kit/scripts/runlock.mjs'));
     await fs.rm(path.join(skills, 'machine/runlock'), { recursive: true });
-    await fs.writeFile(path.join(skills, 'machine/kit/SKILL.md'), 'kit\n\n## Former name\n\n| Deprecated | Renamed to |\n| --- | --- |\n| `runlock` | `kit` (runlock module) |\n| `memtrim` | `kit` (trim module) |\n');
+    await fs.writeFile(path.join(skills, 'machine/kit/SKILL.md'), 'kit\n\n## Former name\n\n| Deprecated | Renamed to |\n| --- | --- |\n| `runlock` | `kit` (runlock module) |\n| `memtrim` | `kit` (trim module) |\n| `memory-trim` | `kit` (trim module) |\n');
     const merged = run('--apply');
     assert.match(merged, /Removed dangling link: .*runlock/);
     assert.match(merged, /Redirected former name: .*runlock/);
@@ -214,6 +214,8 @@ test('a name a skill lists under Former name keeps its scripts path through a fo
     assert.equal((await fs.lstat(path.join(target, 'runlock'))).isSymbolicLink(), false);
     assert.deepEqual(await fs.readdir(path.join(target, 'runlock')), ['scripts']);
     assert.deepEqual(await fs.readdir(path.join(target, 'memtrim')), ['notes.txt']);
+    // A former name no link held stays free.
+    await assert.rejects(fs.lstat(path.join(target, 'memory-trim')));
     assert.match(run(), /0 repairs/);
     // The new skill moves to another area: the redirect follows it on the next run.
     await fs.mkdir(path.join(skills, 'ops'), { recursive: true });

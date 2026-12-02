@@ -177,10 +177,11 @@ if (values.prune) {
   }
 }
 // A caller written before a skill was merged or renamed (a scheduled task, a running unit's
-// prompt, a rule) still runs <target>/<former name>/scripts/<file>. A plain folder of that name
-// holding one junction, scripts, to the new skill's scripts keeps that path working; with no
-// SKILL.md in it no host lists a second skill, and --prune leaves it, since it is no link. A
-// folder of that name holding anything else is someone's and stays as it is.
+// prompt, a rule) still runs <target>/<former name>/scripts/<file>. When --prune drops the link a
+// merge left dangling, a plain folder of that name takes its place, holding one junction, scripts,
+// to the new skill's scripts; with no SKILL.md in it no host lists a second skill, and --prune
+// leaves it, since it is no link. A name nothing holds stays free, and a folder of that name
+// holding anything else is someone's and stays as it is.
 if (junctionMode) {
   for (const { skill } of skills) {
     const scripts = path.join(skill, 'scripts');
@@ -190,7 +191,8 @@ if (junctionMode) {
       for (const target of targets) {
         const directory = path.join(target, former);
         const info = await lstat(directory);
-        if (!info || operations.some((op) => op.kind === 'prune' && op.directory === directory)) { operations.push({ kind: 'redirect', directory, scripts }); continue; }
+        if (!info) continue;
+        if (operations.some((op) => op.kind === 'prune' && op.directory === directory)) { operations.push({ kind: 'redirect', directory, scripts }); continue; }
         if (info.isSymbolicLink()) continue;
         const link = path.join(directory, 'scripts');
         const entries = await fs.readdir(directory);
