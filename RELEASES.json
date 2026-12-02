@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.4",
+      "tag": "v0.89.4",
+      "at": "2026-12-02T22:34:26+09:00",
+      "through": "fc75c2e5813283015d509ced8a88fed4d0e8f33e",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "a merged skill's old name broke every caller's scripts path",
+          "breaking": false,
+          "sha": "fc75c2e5813283015d509ced8a88fed4d0e8f33e"
+        }
+      ]
+    },
+    {
       "version": "0.89.3",
       "tag": "v0.89.3",
       "at": "2026-12-02T22:30:02+09:00",
