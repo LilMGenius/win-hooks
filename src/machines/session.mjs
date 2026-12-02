@@ -327,16 +327,20 @@ function copyTree(fleet, from, to, budget, skipped) {
 }
 
 // The inputs a unit names, staged for its session. inputs/<file> is that file at the root of the unit's repository; any other path is read
-// under the inputs root and copied when that repository does not track it, since a tracked path is already in the session's checkout.
-// A folder over SHARED_MIN is left for one shared copy per runner. { dir, bytes, skipped, shared }.
+// under the inputs root and copied, except a path the inputs root's repository tracks when the unit works in that same repository, since
+// that path is already in the session's checkout. A unit in another repository gets the tracked file copied: on 2026-12-02 and 12-03 the
+// launcher dropped docs/daedal/frontier/RENAME-CONTRACTS.md, IP-SCOPE.md and PRICING.md from sfxgen, coggs-auto and coggs units without a
+// SKIPPED line, and three of them stopped BLOCKED on the missing input. A folder over SHARED_MIN is left for one shared copy per runner.
+// { dir, bytes, skipped, shared }.
 export async function gatherInputs(fleet, tools, u) {
   const dir = path.join(fleet.inputsDir, u.name);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const skipped = [], shared = [], budget = { left: INPUT_MAX };
   const raws = (u.inputs ?? []).map(String);
+  const inRoot = path.resolve(fleet.workspace, String(u.repository ?? '')) === path.resolve(fleet.inputsRoot);
   const rels = raws.filter((r) => !/^inputs\//.test(r)).map((r) => r.split(' ')[0].replace(/\/+$/, ''));
-  const listed = rels.length ? await gitIn(tools.git, fleet.inputsRoot, ['ls-files', '-z', '--', ...rels], tools.env) : { ok: false, out: '' };
+  const listed = inRoot && rels.length ? await gitIn(tools.git, fleet.inputsRoot, ['ls-files', '-z', '--', ...rels], tools.env) : { ok: false, out: '' };
   const files = listed.ok ? listed.out.split('\0').filter(Boolean) : [];
   const tracked = (rel) => files.some((f) => f === rel || f.startsWith(rel + '/'));
   let bytes = 0;

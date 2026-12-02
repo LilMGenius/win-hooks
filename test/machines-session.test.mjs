@@ -66,7 +66,7 @@ test('launch settings: the wrapper on the runner gets the CLI, the routes, the s
   assert.deepEqual(launchFile(fleet, { mode: 'write', model: 'opus', minutes: 60, effort: 'high' }), { mode: 'write', model: 'opus', minutes: 60, effort: 'high', cli: 'D:\\runner\\agents\\cli\\agent.exe', cliVersion: '9.9.9', routes: fleet.routes, token: 'placeholder', env: { TOOL_HOME: 'D:\\runner\\tool' }, pathPrefix: ['D:\\runner\\bin'], continuePrompt: 'Go on.' });
 });
 
-test('inputs: inputs/<file> comes from the unit\'s repository, an untracked path is copied, a tracked one is left to the checkout, and media and scratch stay here', async (t) => {
+test('inputs: inputs/<file> comes from the unit\'s repository, an untracked path is copied, a tracked one is left to the checkout only in its own repository, and media and scratch stay here', async (t) => {
   const base = mkdtempSync(path.join(os.tmpdir(), 'agenv-session-gather-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const git = await findGit();
@@ -84,11 +84,18 @@ test('inputs: inputs/<file> comes from the unit\'s repository, an untracked path
   const got = await gatherInputs(fleet, { git, env: process.env }, u);
   const dir = path.join(base, 'staged', 'unit-one');
   assert.equal(readFileSync(path.join(dir, 'TODO.local.md'), 'utf8'), 'ledger\n');
-  assert.equal(existsSync(path.join(dir, 'docs', 'tracked.md')), false);
+  // The unit works in project, whose checkout holds no notes file, so a file notes tracks is copied (sfxgen and coggs units lost
+  // RENAME-CONTRACTS.md, IP-SCOPE.md and PRICING.md this way on 2026-12-02 and 12-03).
+  assert.equal(readFileSync(path.join(dir, 'docs', 'tracked.md'), 'utf8'), 'tracked\n');
   assert.equal(readFileSync(path.join(dir, 'records', 'run', 'result.json'), 'utf8'), '{}\n');
   for (const left of ['clip.mp4', 'cache.local', 'frames']) assert.equal(existsSync(path.join(dir, 'records', 'run', left)), false, left);
   assert.deepEqual([got.shared, got.skipped], [[], 4]);
   assert.match(readFileSync(path.join(dir, 'SKIPPED.txt'), 'utf8'), /records\/missing\.json \(not found\)/);
+  // A unit of the inputs root's own repository already has the tracked file in its checkout.
+  await gatherInputs(fleet, { git, env: process.env }, { name: 'unit-two', repository: 'notes', inputs: ['docs/tracked.md', 'records/run/'] });
+  const own = path.join(base, 'staged', 'unit-two');
+  assert.equal(existsSync(path.join(own, 'docs', 'tracked.md')), false);
+  assert.equal(readFileSync(path.join(own, 'records', 'run', 'result.json'), 'utf8'), '{}\n');
 });
 
 // A session's work/out can hold a git work tree, node_modules or a link the session made; copied file by file they once held a pass
