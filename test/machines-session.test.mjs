@@ -64,6 +64,34 @@ test('inputs: a folder holding a credential, by name or by text, never leaves th
 test('launch settings: the wrapper on the runner gets the CLI, the routes, the session environment and the person\'s own prompts', () => {
   const fleet = { agentCli: 'D:/runner/agents/cli/agent.exe', cliVersion: '9.9.9', routes: { claude: 'http://127.0.0.1:9001', gpt: 'http://127.0.0.1:9002' }, token: 'placeholder', sessionEnv: { TOOL_HOME: 'D:\\runner\\tool' }, sessionPath: ['D:\\runner\\bin'], sessionPrompts: { continuePrompt: 'Go on.' } };
   assert.deepEqual(launchFile(fleet, { mode: 'write', model: 'opus', minutes: 60, effort: 'high' }), { mode: 'write', model: 'opus', minutes: 60, effort: 'high', cli: 'D:\\runner\\agents\\cli\\agent.exe', cliVersion: '9.9.9', routes: fleet.routes, token: 'placeholder', env: { TOOL_HOME: 'D:\\runner\\tool' }, pathPrefix: ['D:\\runner\\bin'], continuePrompt: 'Go on.' });
+  // With the runner root known, every non-interactive bash of the session sources the guard; a setting the person names still wins.
+  assert.deepEqual(launchFile({ ...fleet, root: 'D:/runner' }, { mode: 'write', model: 'opus', minutes: 60 }).env, { BASH_ENV: 'D:/runner/bin/runner-guard.sh', TOOL_HOME: 'D:\\runner\\tool' });
+  assert.equal(launchFile({ ...fleet, root: 'D:/runner', sessionEnv: { BASH_ENV: 'D:/own.sh' } }, { mode: 'write', model: 'opus', minutes: 60 }).env.BASH_ENV, 'D:/own.sh');
+});
+
+// On 2026-12-03 at 01:33:45 KST a child session on a runner ran `pkill -f "node server.js" || taskkill //F //IM node.exe`; Git Bash had no
+// pkill, and taskkill ended every agent session on the machine. The guard a session's bash sources refuses a kill by image name or filter.
+// Every kill here names an image no machine runs, so a guard that lets one through still ends nothing: a mutation run of the first version
+// of this test, which named node.exe, ended every node process on the machine that ran it.
+test('bash guard: taskkill by image name or filter and killall are refused, in the shell and in a child bash', { skip: !existsSync(process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : '/bin/bash') && 'no bash here' }, async () => {
+  const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : '/bin/bash';
+  const guard = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', 'src', 'machines', 'runner-guard.sh').replaceAll('\\', '/');
+  const said = async (script) => (await run({ executable: bash, args: ['-c', script], env: { ...process.env, BASH_ENV: guard }, timeoutMs: 30_000 }));
+  const nobody = 'agenv-guard-test-no-such-image';
+  for (const kill of ['taskkill //F //IM ' + nobody + '.exe', 'taskkill /f /im ' + nobody + '.exe', 'taskkill.exe //FI "IMAGENAME eq ' + nobody + '.exe"', 'killall ' + nobody]) {
+    const r = await said(kill + '; echo rc=$?');
+    assert.match(r.stdout.text, /\brc=1\b/, kill);
+    assert.match(r.stderr.text, /refused on this shared runner/, kill);
+  }
+  const child = await said("bash -c 'taskkill //F //IM " + nobody + ".exe; echo child-rc=$?'");
+  assert.match(child.stdout.text, /child-rc=1\b/, 'a child bash inherits the guard');
+  // A runner's ~/.bashrc may source the guard for login shells, where BASH_ENV is unset: the exported functions still reach a child bash.
+  const sourced = await run({ executable: bash, args: ['-c', 'source "' + guard + '"; bash -c \'taskkill //F //IM ' + nobody + '.exe; echo child-rc=$?\''], env: { ...process.env, BASH_ENV: '' }, timeoutMs: 30_000 });
+  assert.match(sourced.stdout.text, /child-rc=1\b/, 'a child of a shell that sourced the guard inherits it');
+  // A kill by PID reaches the real command: here it finds no such process, or no taskkill at all off Windows, but it is never refused.
+  const byPid = await said('taskkill //PID 4294967 //F; echo rc=$?');
+  assert.doesNotMatch(byPid.stderr.text, /refused on this shared runner/);
+  assert.doesNotMatch(byPid.stdout.text, /rc=1\b/);
 });
 
 test('inputs: inputs/<file> comes from the unit\'s repository, an untracked path is copied, a tracked one is left to the checkout only in its own repository, and media and scratch stay here', async (t) => {

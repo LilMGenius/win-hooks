@@ -20,6 +20,9 @@ import { sshProgram, sshTransport } from './transport.mjs';
 // The half that runs on the runner, copied to <runner root>/bin under its own name when the runner's copy differs.
 const WRAPPER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'session-run.mjs');
 const WRAPPER_NAME = 'agenv-session-run.mjs';
+// The guard every non-interactive bash of a session sources through BASH_ENV: it refuses kills by image name or filter (runner-guard.sh).
+const GUARD = path.join(path.dirname(fileURLToPath(import.meta.url)), 'runner-guard.sh');
+const GUARD_NAME = 'runner-guard.sh';
 // An input file larger than this is a raw stream or a media file a reading session does not open whole.
 const FILE_MAX = 8 * 1024 * 1024;
 // About a minute of copying over a home network per unit.
@@ -140,7 +143,8 @@ export function secretFiles(dir) {
 
 // What the wrapper on the runner reads to start the session (session-run.mjs readLaunch).
 export function launchFile(fleet, { mode, model, minutes, effort }) {
-  return { mode, model, minutes, effort: effort ?? null, cli: win(fleet.agentCli), cliVersion: fleet.cliVersion, routes: fleet.routes, token: fleet.token, env: fleet.sessionEnv, pathPrefix: fleet.sessionPath, ...fleet.sessionPrompts };
+  const env = fleet.root ? { BASH_ENV: fleet.root + '/bin/' + GUARD_NAME, ...fleet.sessionEnv } : fleet.sessionEnv;
+  return { mode, model, minutes, effort: effort ?? null, cli: win(fleet.agentCli), cliVersion: fleet.cliVersion, routes: fleet.routes, token: fleet.token, env, pathPrefix: fleet.sessionPath, ...fleet.sessionPrompts };
 }
 
 // Starts the wrapper through WMI, so the session outlives the SSH connection, at the runner's priority class when it has one.
@@ -171,16 +175,17 @@ export async function startSession(fleet, tools, runner, { name, promptFile, rep
   const mk = await ps(tools, runner.host, 'New-Item -ItemType Directory -Force ' + ['work', 'out', 'config', 'tmp'].map((d) => q(D + '/' + d)).join(',') + ' | Out-Null; [IO.File]::WriteAllText(' + q(D + '/launch.json') + ', [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(' + q(b64(JSON.stringify(launchFile(fleet, { mode, model, minutes, effort }), null, 1) + '\n')) + "))); 'ok'");
   if (!mk.out.includes('ok')) return fail('could not make ' + D + ' on ' + runner.id + ': ' + mk.err.slice(0, 200));
   if (!(await scp(tools, [promptFile, runner.host + ':' + D + '/prompt.txt'])).ok) return fail('the prompt copy to ' + runner.id + ' failed');
-  // The wrapper is copied only when the runner's copy differs, and then by a rename, so a launch beside other launches never truncates the
-  // file under a session that is starting.
-  const want = createHash('sha256').update(fs.readFileSync(WRAPPER)).digest('hex').toUpperCase();
-  const wrapper = fleet.root + '/bin/' + WRAPPER_NAME;
-  const have = (await ps(tools, runner.host, 'if (Test-Path ' + q(wrapper) + ') { (Get-FileHash -Algorithm SHA256 -LiteralPath ' + q(wrapper) + ").Hash } else { 'none' }")).out.trim();
-  if (have !== want) {
-    const tmp = wrapper + '.' + name + '.tmp';
+  // The wrapper and the bash guard are copied only when the runner's copy differs, and then by a rename, so a launch beside other launches
+  // never truncates a file under a session that is starting.
+  for (const [file, fileName, what] of [[WRAPPER, WRAPPER_NAME, 'session wrapper'], [GUARD, GUARD_NAME, 'bash guard']]) {
+    const want = createHash('sha256').update(fs.readFileSync(file)).digest('hex').toUpperCase();
+    const target = fleet.root + '/bin/' + fileName;
+    const have = (await ps(tools, runner.host, 'if (Test-Path ' + q(target) + ') { (Get-FileHash -Algorithm SHA256 -LiteralPath ' + q(target) + ").Hash } else { 'none' }")).out.trim();
+    if (have === want) continue;
+    const tmp = target + '.' + name + '.tmp';
     await ps(tools, runner.host, 'New-Item -ItemType Directory -Force ' + q(fleet.root + '/bin') + ' | Out-Null');
-    if (!(await scp(tools, [WRAPPER, runner.host + ':' + tmp])).ok) return fail('the session wrapper copy to ' + runner.id + ' failed');
-    if (!(await ps(tools, runner.host, 'Move-Item -Force -LiteralPath ' + q(tmp) + ' -Destination ' + q(wrapper) + "; 'moved'")).out.includes('moved')) return fail('the session wrapper rename on ' + runner.id + ' failed');
+    if (!(await scp(tools, [file, runner.host + ':' + tmp])).ok) return fail('the ' + what + ' copy to ' + runner.id + ' failed');
+    if (!(await ps(tools, runner.host, 'Move-Item -Force -LiteralPath ' + q(tmp) + ' -Destination ' + q(target) + "; 'moved'")).out.includes('moved')) return fail('the ' + what + ' rename on ' + runner.id + ' failed');
   }
   if (repoDir) {
     const checkedOut = await checkout(fleet, tools, runner, { D, name, repoDir, sha, branch: branch ?? 'fleet/' + name });
