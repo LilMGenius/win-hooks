@@ -35,6 +35,7 @@ being seen; find the CASE-NN root-cause write-ups in the
 | `hook exited with code 1` on every hook of one plugin in an open Codex session, from the moment another Codex process started | that process upgraded the plugin and deleted the version directory the session loaded | CASE-35 |
 | win-hooks' own SessionStart and UserPromptSubmit hooks fail in every session opened before an upgrade, while `patch` from the new version prints `healthy` | the upgrade removed the loaded version directory whole, leaving no name to relink (fixed: `patch` now lists it as `missing root` and restores it) | CASE-36 |
 | `hook exited with code 1` on every prompt from a hook in `~/.codex/hooks.json` (or a `[[hooks.*.hooks]]` table in `config.toml`) whose command starts with a quoted path such as `"C:/Program Files/nodejs/node.exe" "...mjs"` | Codex runs it through the PowerShell session shell, which cannot start a program from a quoted path (`ParserError`); `patch` lists it as `quoted_command`, rewrites hooks.json's Windows command, and the person trusts the file again in `/hooks` | CASE-31 |
+| an open session reports `SKILL.md: failed to read file (os error 2)` for a skill under `~/.agents/skills` or `~/.claude/skills` after a skill install | the installer deleted and rewrote the skill folder, or removed it from one skills root while it stays installed in another (fixed: `patch` lists it as `missing skill` and links it to the other install) | CASE-37 |
 | `patch` restores the same newer version of another plugin (`missing root visualize/1.0.109`) on every run, and Codex logs `failed to load plugin: missing or invalid plugin.json` for it | the plugin's catalogue moved it back to an older version, Codex loads the highest version directory, and its next startup sync deleted the restore again (fixed: such a root is never restored, and one already there is `shadowing root` and removed) | CASE-36 |
 
 The two CP949-garbled errors look alike but are not: `<<(을)를 지정된 경로...` is a
@@ -86,7 +87,7 @@ it) and `emptied root` (left empty) block `healthy` until the repair restores
 them (CASE-35, CASE-36); `shadowing root` (empty or links only, ranked above the
 installed version, so Codex loads it instead) blocks `healthy` until the repair
 removes it (CASE-36); `restored root` is one already linked to the installed
-version, listed beside `healthy` for the sessions still running from it.
+version, listed beside `healthy` for the sessions still running from it. `missing skill`, `emptied skill` and `dangling skill` name a skill folder an open session listed and can no longer read, while the same skill is installed in another skills root; each blocks `healthy` until the repair links it there (CASE-37).
 
 The `last runs` block is the heartbeat: one line per run with its duration and
 how many plugins were scanned and patched. It does not prove the hook ran, since

@@ -58,6 +58,7 @@ You installed a plugin. It works fine for everyone on a Mac. On your machine it 
 | `Cannot find module 'C:\Users...'` | Backslashes in a path getting eaten before the hook runs |
 | `hook exited with code 1` on every hook, in a Codex session that was fine an hour ago | Another Codex window updated the plugin and deleted the version this session was running |
 | win-hooks' own hooks fail in sessions opened before its update, and `patch` says healthy | The update removed the version those sessions run from; win-hooks now remembers it and puts it back |
+| `SKILL.md: failed to read file (os error 2)` for a skill, in a session opened before a skill install | The installer deleted the skill folder that session listed; win-hooks remembers the folder and links it to the same skill installed elsewhere |
 | `hook exited with code 1` on every prompt, from a hook you wrote in `~/.codex/hooks.json` that starts with a quoted path | Codex runs it through PowerShell, which cannot start a program from a quoted path; win-hooks rewrites its Windows command, and you trust the file again in `/hooks` |
 
 None of that is your fault. Almost every plugin is written and tested on macOS or Linux, so its hooks assume Unix tools that Windows does not have.

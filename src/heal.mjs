@@ -16,12 +16,17 @@ import { HOSTS } from './hosts.mjs';
 import { findIncompatible, patchAll } from './patch.mjs';
 import { fixSettings, fixUserHooks } from './settings.mjs';
 import { recordRoot, restoreStaleRoots, staleRoots } from './stale.mjs';
+import { recordSkills, restoreSkills, staleSkills } from './skills.mjs';
 import { verify } from './verify.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TEMPLATE_CMD = join(ROOT, 'hooks/run-hook.cmd');
 
 const stateFile = (host, name) => join(host.stateDir, name);
+
+// Every skills root either host lists: a skill one host lost is linked to its
+// install in any of them (CASE-37).
+const SKILL_SOURCES = [...new Set(Object.values(HOSTS).flatMap((h) => h.skillRoots || []))];
 
 // Proof-of-run on disk. The happy path is silent, so without this a healthy
 // run, a run killed by the session-start timeout, and a hook that never
@@ -89,7 +94,8 @@ export function heal(hostId, { changedOnly = false } = {}) {
   // root this heal runs from is noted first, so the heal that runs after the
   // next upgrade knows to put it back (CASE-36).
   recordRoot(host, ROOT);
-  const restored = restoreStaleRoots(host);
+  const restored = [...restoreStaleRoots(host), ...restoreSkills(host, SKILL_SOURCES)];
+  recordSkills(host);
   if (changedOnly && unchanged(host)) {
     if (!restored.length) return null;
     record(host, { dur: (Date.now() - started) + 'ms', restored: restored.length });
@@ -127,6 +133,7 @@ export function inspect(hostId) {
     issues: verify(host, { templateCmd: TEMPLATE_CMD, plugins }).issues,
     settings: [...fixSettings(host.settingsFile), ...fixUserHooks(host)],
     roots: staleRoots(host),
+    skills: staleSkills(host, SKILL_SOURCES),
     log: readLog(host),
   };
 }

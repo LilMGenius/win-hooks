@@ -124,8 +124,8 @@ function brokenRoots(roots = []) {
   return roots.filter((r) => r.state !== 'restored');
 }
 
-function healthy({ incompatible, issues, settings, roots }) {
-  return !incompatible.length && !issues.length && !settings.length && !brokenRoots(roots).length;
+function healthy({ incompatible, issues, settings, roots, skills = [] }) {
+  return !incompatible.length && !issues.length && !settings.length && !brokenRoots(roots).length && !skills.length;
 }
 
 function rootName(r) {
@@ -140,7 +140,7 @@ function rootDetail(r) {
     + r.currentVersion + ' is installed';
 }
 
-function report({ host, plugins, incompatible, issues, settings, roots = [] }, heading) {
+function report({ host, plugins, incompatible, issues, settings, roots = [], skills = [] }, heading) {
   const title = '# ' + host.label + (heading ? ' ' + heading : '')
     + ' - ' + plugins.length + ' hook file(s) scanned';
   const lines = [title];
@@ -152,6 +152,8 @@ function report({ host, plugins, incompatible, issues, settings, roots = [] }, h
     ...issues.map((i) => [i.type, i.plugin, i.detail]),
     ...settings.map((s) => [s.type, s.path, s.to]),
     ...brokenRoots(roots).map((r) => [r.state + ' root', rootName(r), rootDetail(r)]),
+    // A skill folder an open session listed and cannot read (CASE-37).
+    ...skills.map((s) => [s.state + ' skill', s.name, 'listed by open sessions; installed at ' + s.source.replace(/\\/g, '/')]),
   ];
   const info = roots.filter((r) => r.state === 'restored')
     .map((r) => ['restored root', rootName(r), 'links to ' + r.currentVersion + ' for the sessions still running from it']);
