@@ -9,10 +9,24 @@ import { existsSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+// The name the file system gives a path; one that does not exist yet is named through its deepest existing parent, so an 8.3 alias
+// above it (a Windows TEMP like RUNNER~1) still resolves to its long name.
+const nativeName = (typed) => {
+  const rest = [];
+  let at = typed;
+  while (!existsSync(at)) {
+    const parent = path.dirname(at);
+    if (parent === at) return typed;
+    rest.unshift(path.basename(at));
+    at = parent;
+  }
+  return path.join(realpathSync.native(at), ...rest);
+};
+
 // A path as typed and as the file system names it (an 8.3 alias and its long name are one folder).
 const forms = (p) => {
   const typed = path.resolve(p);
-  return [...new Set([typed, existsSync(typed) ? realpathSync.native(typed) : typed].map((x) => x.replace(/[\\/]+$/, '').toLowerCase()))];
+  return [...new Set([typed, nativeName(typed)].map((x) => x.replace(/[\\/]+$/, '').toLowerCase()))];
 };
 const within = (dir, root) => forms(root).some((r) => forms(dir).some((d) => d === r || d.startsWith(r + path.sep)));
 

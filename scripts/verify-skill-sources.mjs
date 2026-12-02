@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +10,8 @@ export function verifySource(source) {
   git('fetch', '--quiet', 'origin');
   const remote = git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD');
   const behind = Number(git('rev-list', '--count', `HEAD..${remote}`));
-  const relative = path.relative(root, source).split(path.sep).join('/');
+  // git names the top level by its long path, so an 8.3 alias in the source (a Windows TEMP like RUNNER~1) is resolved first.
+  const relative = path.relative(root, realpathSync.native(source)).split(path.sep).join('/');
   const files = git('ls-tree', '-r', '--name-only', '-z', remote, '--', relative || '.').split('\0');
   const missing = files.filter(file => (file === 'SKILL.md' || file.endsWith('/SKILL.md')) && !existsSync(path.dirname(path.join(root, file))));
   if (!missing.length) return [];
