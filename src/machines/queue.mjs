@@ -189,8 +189,8 @@ export function candidatesFor(u, runners, free, place = {}) {
 // The units of one pass, in queue order. Each unit that is not started, skipped or held, belongs to a runner, has a checkout and collides
 // with no running or picked unit takes the first candidate runner with a free slot whose sessions can load every skill its prompt names.
 // Skill preflight: a runner lacking a named skill does not take the unit, since a session there would follow only the prompt's paraphrase
-// of the skill. Every unit starts from its repository's current main (commitOf), whatever base the queue pinned, since a pinned base met
-// checks main had already fixed. Returns the picks, the free slots left, the skill holds and the units with no checkout, and the lines
+// of the skill. Every unit starts from the base the queue pins (commitOf): origin/main for @origin/main, the named commit otherwise, so a
+// relaunch pinned to its cut session's work starts on that work (leader, 2026-12-02 23:2x). Returns the picks, the free slots left, the skill holds and the units with no checkout, and the lines
 // to log in order. A runner's own cap and free memory floor count, and --cap (capOverride) replaces every runner's cap for the pass.
 // One ledger entry has one live dispatch: a unit whose ledger entry a running or picked unit already serves waits until that one ends.
 // preflightOf, when the settings name a dispatch check, runs for a unit that has a runner, before it takes the slot: a unit it holds
@@ -241,7 +241,7 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
       block = check.block ?? null;
     }
     const sha = await commitOf(repo, ref);
-    if (!sha) { notes.push('skip ' + u.id + ': ' + u.base + ' resolves to no commit'); continue; }
+    if (!sha) { notes.push('launch REFUSED ' + u.id + ': its base ' + u.base + ' resolves to no commit in ' + repo + ', even after fetching origin and the commit by its id; fix the base or retry the unit'); continue; }
     picks.push({ unit: u, runner, repo, sha, block });
     free[runner] -= 1;
   }
@@ -435,9 +435,16 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   }
   const names = Object.fromEntries(q.units.map((u) => [u.id, runNameOf(u, st)]));
   say('pass: running ' + (running.join(',') || 'none') + ' | ' + fleet.runners.map((r) => { const l = loads[r.id]; return r.id + ' ' + (l ? l.running + '/' + (capOverride ?? r.cap) + ' sessions (' + (l.names.join(',') || '-') + '), ' + l.freeGB + ' GB free' : 'unread'); }).join(' | '));
+  // The commit a unit's base names in its checkout here, after this pass's fetch: origin/main when it names main, else the ref or commit it
+  // pins. A pinned full commit id the checkout lacks (a cut session's work sits on a rescue ref) is fetched once by its id; still none is null.
   const commitOf = async (repo, ref) => {
+    const dir = path.join(fleet.workspace, repo);
     if (!shadow) await fetchOrigin(repo);
-    return (await io.git(path.join(fleet.workspace, repo), ['rev-parse', 'origin/main'])).trim() || ref;
+    const want = !ref || ref === 'main' ? 'origin/main' : ref;
+    const resolve = async () => { try { return String(await io.git(dir, ['rev-parse', '--verify', '--quiet', want + '^{commit}'])).trim(); } catch { return ''; } };
+    let sha = await resolve();
+    if (!sha && !shadow && /^[0-9a-f]{40}$/.test(want)) { try { await io.git(dir, ['fetch', '-q', 'origin', want]); } catch {} sha = await resolve(); }
+    return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
   };
   const preflightOf = fleet.preflight ? (u) => (io.preflight ?? runPreflight)(fleet, u) : null;
   const choice = await chooseUnits({ units: q.units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf, preflightOf });

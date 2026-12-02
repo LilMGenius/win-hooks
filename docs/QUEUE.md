@@ -76,7 +76,7 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Placement | `--place`, else the GPU runners for a GPU unit, else the runner its start note names while that one has a slot, else the most free slots first, ties in settings order; a runner that avoids visual work takes no visual or GPU unit unless `--place` names it | placement, visual reserve |
 | Skill preflight | A runner whose sessions lack a skill the prompt names (`$name` or `namespace:name`, among the skills this machine has) does not take the unit; the hold is logged once | skill preflight, skill names |
 | Checkout | A unit whose repository has no checkout in the workspace is logged once and leaves the waiting count | checkout |
-| Commit | A pick starts from its repository's current `origin/main`, fetched once a pass, whatever base the queue pinned; none keeps the slot free | commit |
+| Commit | A pick starts from the base the queue pins: `origin/main` (fetched once a pass) for `@origin/main`, otherwise the named ref or commit, a full commit id the checkout lacks fetched once by that id; a base that resolves to no commit is refused with a log line and keeps the slot free | commit |
 | Run names | `--retry` counts and forgets the launch, and the unit runs as `<name>-r<n>` | state options |
 | Prompt | A retry's branch follows its run name, your replacements apply, your notes are appended | prompt |
 | Ended units | A unit no live wrapper holds and whose status is not running is fetched home and recorded; a 429, rate limit or overload marks its model throttled | pass: an ended unit |

@@ -177,7 +177,7 @@ test('commit: every pick starts from the commit its repository resolves now, and
   const r = await choose([unit('U1'), unit('U2')], { commitOf: async (repo, ref) => (ref === 'origin/main' ? null : 'b'.repeat(40)), loads: { 'RUNNER-A': load(5), 'RUNNER-B': load(6) } });
   assert.deepEqual(r.picks, []);
   assert.deepEqual(r.free, { 'RUNNER-A': 1, 'RUNNER-B': 0 });
-  assert.match(r.notes[0], /^skip U1: project@origin\/main resolves to no commit$/);
+  assert.match(r.notes[0], /^launch REFUSED U1: its base project@origin\/main resolves to no commit in project, even after fetching origin and the commit by its id; fix the base or retry the unit$/);
 });
 
 test('skill preflight: a runner whose sessions lack a skill the prompt names does not take the unit, and the hold is noted once', async () => {
@@ -412,4 +412,25 @@ test('watch: the settings are read again before each pass, so a cap changed ther
   const io = w.io({ readLoads: async (fleet) => { caps.push(fleet.runners.map((r) => r.cap).join('/')); if (caps.length === 1) writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS.map((r) => ({ ...r, cap: 2 })), runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'x' } })); if (caps.length === 2) stop.abort(); return { 'RUNNER-A': load(6), 'RUNNER-B': load(6) }; } });
   await watchQueue({ fleet: w.fleet(), fleetFile: w.fleetFile, home: w.home, queueFile: w.queueFile, io }, { gapMs: 10, signal: stop.signal });
   assert.deepEqual(caps, ['6/6', '2/2']);
+});
+
+test('commit: a pick starts from the commit its base pins, and a pinned commit the workspace lacks is fetched by its id or refused', async (t) => {
+  const w = world(t);
+  const pinned = 'a'.repeat(40), lost = 'e'.repeat(40), main = 'd'.repeat(40);
+  w.units([unit('U1', { base: 'project@' + pinned }), unit('U2'), unit('U3', { base: 'project@' + lost })]);
+  const asked = [];
+  const git = async (dir, args) => {
+    asked.push(args.join(' '));
+    if (args[0] !== 'rev-parse') return '';
+    const ref = args.at(-1).replace('^{commit}', '');
+    return ref === 'origin/main' ? main + '\n' : ref === pinned ? pinned + '\n' : '';
+  };
+  const lines = [];
+  await fillPass({ fleet: w.fleet(), queueFile: w.queueFile, io: w.io({ git, readLoads: async () => ({ 'RUNNER-A': load(0), 'RUNNER-B': load(0) }) }), onLine: (l) => lines.push(l) });
+  const started = Object.fromEntries(w.calls.started.map((c) => [c.name, c.sha]));
+  assert.equal(started.u1, pinned, 'a relaunch pinned to its cut work starts on that work');
+  assert.equal(started.u2, main, 'origin/main stays the default');
+  assert.equal(started.u3, undefined, 'a pinned commit nobody holds never starts');
+  assert.ok(asked.includes('fetch -q origin ' + lost), 'the missing pinned commit is fetched by its id first');
+  assert.ok(lines.some((l) => l.includes('U3') && l.includes(lost) && /no commit/.test(l)), 'the refusal is logged');
 });
