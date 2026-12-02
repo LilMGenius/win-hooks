@@ -225,3 +225,28 @@ test('a name a skill lists under Former name keeps its scripts path through a fo
     assert.match(run(), /0 repairs/);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
+
+test('a former name whose row names a module folder keeps that folder as its scripts path', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-former-folder-test-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const skills = path.join(repo, 'skills');
+    const target = path.join(root, 'runtime');
+    for (const s of ['agent/old-sessions', 'agent/tidy']) { await fs.mkdir(path.join(skills, s, 'scripts'), { recursive: true }); await fs.writeFile(path.join(skills, s, 'SKILL.md'), s); }
+    await fs.writeFile(path.join(skills, 'agent/old-sessions/scripts/scrub.mjs'), 'sessions');
+    await fs.writeFile(path.join(skills, 'agent/tidy/scripts/scrub.mjs'), 'not this one');
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    execFileSync('git', ['-C', repo, 'add', 'skills'], { windowsHide: true });
+    const run = (...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', skills, '--target', target, '--link-mode', 'junction', '--prune', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    run('--apply');
+    // Two retired skills each shipped scripts/scrub.mjs, so the merge keeps each in a module folder its row names.
+    await fs.mkdir(path.join(skills, 'agent/tidy/scripts/sessions'));
+    await fs.rename(path.join(skills, 'agent/old-sessions/scripts/scrub.mjs'), path.join(skills, 'agent/tidy/scripts/sessions/scrub.mjs'));
+    await fs.rm(path.join(skills, 'agent/old-sessions'), { recursive: true });
+    await fs.writeFile(path.join(skills, 'agent/tidy/SKILL.md'), 'tidy\n\n## Former name\n\n| Deprecated | Renamed to |\n| --- | --- |\n| `old-sessions` | `tidy` (sessions module, `scripts/sessions/`) |\n');
+    assert.match(run('--apply'), /Redirected former name: .*old-sessions/);
+    assert.equal(await fs.readFile(path.join(target, 'old-sessions/scripts/scrub.mjs'), 'utf8'), 'sessions');
+    assert.match(run(), /0 repairs/);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+

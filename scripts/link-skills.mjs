@@ -68,11 +68,13 @@ async function findSkills(dir) {
   }
   return found;
 }
-// The names a skill took over, as the first column of its "## Former name" table.
+// The names a skill took over, from the first column of its "## Former name" table, each with the scripts folder its row names
+// in backticks (`scripts/<module>/`, when several retired skills each kept a scripts/scrub.mjs) or else the skill's own.
 function formerNames(skillText) {
   const section = skillText.split(/^## /m).find((part) => /^Former names?\b/.test(part));
   if (!section) return [];
-  return section.split('\n').map((line) => line.match(/^\|\s*`([a-z0-9][a-z0-9-]*)`\s*\|/)?.[1]).filter(Boolean);
+  return section.split('\n').map((line) => line.match(/^\|\s*`([a-z0-9][a-z0-9-]*)`\s*\|(.*)$/)).filter(Boolean)
+    .map(([, name, rest]) => ({ name, folder: rest.match(/`(scripts\/[\w./-]*\/)`/)?.[1] ?? 'scripts' }));
 }
 // Removes a directory link entry alone; whatever it pointed at stays.
 async function removeLinkEntry(link) {
@@ -184,10 +186,9 @@ if (values.prune) {
 // holding anything else is someone's and stays as it is.
 if (junctionMode) {
   for (const { skill } of skills) {
-    const scripts = path.join(skill, 'scripts');
-    if (!(await exists(scripts))) continue;
-    for (const former of formerNames(await fs.readFile(path.join(skill, 'SKILL.md'), 'utf8'))) {
-      if (names.has(former)) continue;
+    for (const { name: former, folder } of formerNames(await fs.readFile(path.join(skill, 'SKILL.md'), 'utf8'))) {
+      const scripts = path.resolve(skill, folder);
+      if (names.has(former) || !(await exists(scripts))) continue;
       for (const target of targets) {
         const directory = path.join(target, former);
         const info = await lstat(directory);
