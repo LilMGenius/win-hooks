@@ -12,6 +12,7 @@ import { whichAll } from '../adapters.mjs';
 import { findGit, gitIn } from '../git.mjs';
 import { looksSecret, secretNamed } from '../redact.mjs';
 import { run } from '../runtime.mjs';
+import { carrySession, sessionWork } from './carry.mjs';
 import { localRoster } from './queue.mjs';
 import { repositoryName } from './remote-run.mjs';
 import { sshProgram, sshTransport } from './transport.mjs';
@@ -97,7 +98,7 @@ export function statusScript(root, name) {
     "$p = if (Test-Path \"$d/pid.txt\") { (Get-Content \"$d/pid.txt\").Split(' ')[0] } else { '' }",
     '$alive = $p -and (Get-Process -Id $p -ErrorAction SilentlyContinue)',
     '$ev = Get-Item "$d/out/stream.jsonl" -ErrorAction SilentlyContinue',
-    "$_.Name + ' | ' + $(if (Test-Path \"$d/out/DONE\") { 'done exit ' + $s.exit + ', ' + $s.turns + ' turns, ' + [math]::Round($s.durationMs / 1000) + ' s, cli estimate $' + $s.costUsdByCli + $k } elseif ($alive) { 'running since ' + (Get-Item \"$d/pid.txt\").LastWriteTime.ToString('HH:mm:ss') + ', ' + [math]::Round($ev.Length / 1KB) + ' KB of events, last output ' + [math]::Round(((Get-Date) - $ev.LastWriteTime).TotalMinutes) + ' min ago' + $k } else { 'stopped without DONE' + $k }) }",
+    "$_.Name + ' | ' + $(if (Test-Path \"$d/out/DONE\") { 'done exit ' + $s.exit + $(if ($s.timedOut) { ', time limit' } else { '' }) + ', ' + $s.turns + ' turns, ' + [math]::Round($s.durationMs / 1000) + ' s, cli estimate $' + $s.costUsdByCli + $k } elseif ($alive) { 'running since ' + (Get-Item \"$d/pid.txt\").LastWriteTime.ToString('HH:mm:ss') + ', ' + [math]::Round($ev.Length / 1KB) + ' KB of events, last output ' + [math]::Round(((Get-Date) - $ev.LastWriteTime).TotalMinutes) + ' min ago' + $k } else { 'stopped without DONE' + $k }) }",
   ].join('; ');
 }
 
@@ -410,5 +411,7 @@ export async function runnerIo(env = process.env, home = os.homedir()) {
     ensureShared: (fleet, runner, rel) => ensureShared(fleet, tools, runner, rel),
     startSession: (fleet, runner, opts) => startSession(fleet, tools, runner, opts),
     git: async (dir, args) => (await gitIn(tools.git, dir, args, env)).out,
+    // The runner is read over the ssh the fetch line names; the push to the repository's remote uses this machine's own git setup.
+    carry: (fleet, runner, opts) => carrySession({ git: tools.git, env, sourceEnv: { ...env, GIT_SSH_COMMAND: '"' + tools.ssh.replaceAll('\\', '/') + '" -o BatchMode=yes -o ConnectTimeout=15' }, source: runner.host + ':' + sessionWork(fleet.root, opts.name), ...opts }),
   };
 }

@@ -15,6 +15,10 @@ import { run } from '../runtime.mjs';
 export const WATCH_GAP_MS = 60_000;
 // Launches picked in one pass start this far apart, so their runner-side steps (push, clone, copy) do not all land at once.
 const STAGGER_MS = 3000;
+// Sessions that ended before their carry ran (or before carrying existed) are carried a few a pass, so a backlog cannot hold one.
+const CARRY_BACKLOG = 4;
+// A unit cut this many times is held rather than started again; --release starts it once more.
+const CUT_RETRIES = 3;
 // Results a pass brings home that nobody fetched: at most three a pass, since one fetch over a busy runner's SSH took 10 to 60 seconds
 // and the pass must still start the next units within minutes.
 const SWEEP_MAX = 3;
@@ -111,7 +115,10 @@ export function readFleet(file, { queueFile, home = os.homedir() } = {}) {
 const isPath = (word) => word.includes('/') || /\.[A-Za-z0-9]+\*?$/.test(word) || word.endsWith('*');
 export const touched = (u) => (u.files ?? []).map((f) => String(f).split(' ')[0].replace(/,$/, '')).filter(isPath).map((w) => w.replace(/\*.*$/, '')).filter(Boolean);
 export const isBatch = (u) => (u.files ?? []).some((f) => /\(batch;/.test(f));
-export const ledgerFile = (u) => (String(u.ledgerEntry ?? '').match(/TODO[A-Za-z0-9._-]*\.local\.md/) ?? [null])[0];
+// The entry a unit serves, without the cut notes a pass appended to its ledgerEntry (cutNote), so a cut and retried unit still serves
+// the same entry for one-entry-one-dispatch and the dispatch check.
+export const ledgerKey = (u) => String(u.ledgerEntry ?? '').replace(/;\s*cut: [\s\S]*$/, '').trim();
+export const ledgerFile = (u) => (ledgerKey(u).match(/TODO[A-Za-z0-9._-]*\.local\.md/) ?? [null])[0];
 
 // Two units collide when they could edit the same files of one repository. Units marked parallelSafe on both sides work disjoint rows
 // and write their own records. Two batch units collide only when they work the same ledger file, or either names none: with every two
@@ -194,7 +201,7 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
   const free = Object.fromEntries(runners.map((r) => [r.id, loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
   const picks = [], notes = [];
   const skillHeld = { ...(state.skillHeld ?? {}) }, preflightHeld = { ...(state.preflightHeld ?? {}) }, noCheckout = [...(state.noCheckout ?? [])];
-  const entryOf = (u) => String(u.ledgerEntry ?? '').trim();
+  const entryOf = ledgerKey;
   for (const u of units) {
     if (only && !only.includes(u.id)) continue;
     if (state.launched[u.id] || (state.skip ?? []).includes(u.id) || (state.hold ?? []).includes(u.id)) continue;
@@ -246,7 +253,7 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
 // {ledgerEntry}, {repository}, {workspace}, {files} (the unit's paths joined by ", "), {id} and {name}. An argument that is only a
 // placeholder with no value is left out with the flag before it, so a unit naming no path runs the check without that flag.
 export async function runPreflight(fleet, u, home = os.homedir()) {
-  const values = { ledgerEntry: String(u.ledgerEntry ?? ''), repository: String(u.repository ?? ''), workspace: fleet.workspace, files: touched(u).join(', '), id: u.id, name: u.name };
+  const values = { ledgerEntry: ledgerKey(u), repository: String(u.repository ?? ''), workspace: fleet.workspace, files: touched(u).join(', '), id: u.id, name: u.name };
   const args = [];
   for (const a of fleet.preflight.command) {
     const only = /^\{(\w+)\}$/.exec(a);
@@ -288,6 +295,37 @@ export function promptText(text, { unit, runName, notes = [], replace = [] }) {
   return t;
 }
 
+// Why an ended session counts as cut, from its status line (session.mjs statusScript), or null for a clean exit 0: its time limit, a
+// non-zero or missing exit, or a wrapper that stopped without writing DONE.
+export function cutReason(endStatus) {
+  const s = String(endStatus ?? '');
+  if (/\bdone exit [^,]*, time limit\b/.test(s)) return 'the time limit';
+  const exit = /\bdone exit (-?\d*)/.exec(s);
+  if (!exit) return 'it stopped without DONE';
+  return exit[1] === '0' ? null : exit[1] ? 'exit ' + exit[1] : 'no exit code';
+}
+
+// The note a cut session's ledger line gets: where its work checkout is, its last commit, and where the carry put it.
+export function cutNote({ machine, root, name, carry }) {
+  const where = carry?.ok ? (carry.to.startsWith('refs/') ? 'carried to ' : 'on ') + carry.to : 'not carried: ' + String(carry?.error ?? 'no carry ran').replace(/\s+/g, ' ').slice(0, 160);
+  return 'cut: ' + machine + ' ' + root + '/sessions/' + name + '/work, ' + (carry?.sha ? carry.sha.slice(0, 12) : 'no commit read') + ' (' + where + ')';
+}
+
+// Appends a note to one unit's ledgerEntry in the queue file, read again just before so an edit made since the pass read it is kept, and
+// written whole through a rename with the file's own indentation. Returns the new entry, or null when the queue no longer has the unit.
+export function markLedger(queueFile, id, note) {
+  const raw = fs.readFileSync(queueFile, 'utf8');
+  const data = JSON.parse(raw);
+  const u = (data.units ?? []).find((x) => x.id === id);
+  if (!u) return null;
+  u.ledgerEntry = (String(u.ledgerEntry ?? '').trim() ? String(u.ledgerEntry).trimEnd() + '; ' : '') + note;
+  const indent = (/^\{\r?\n([ \t]+)/.exec(raw) ?? [, ''])[1];
+  const tmp = queueFile + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, indent) + '\n');
+  fs.renameSync(tmp, queueFile);
+  return u.ledgerEntry;
+}
+
 function loadState(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return { launched: {}, skip: [], hold: [] }; throw new Error('The queue state ' + file + ' could not be read: ' + e.message); }
 }
@@ -303,7 +341,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   const q = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
   const st = applyOptions(loadState(fleet.state), { skip: list(options.skip), hold: list(options.hold), release: list(options.release), retry: list(options.retry) });
   const save = () => { if (!shadow) saveState(fleet.state, st); };
-  const names = Object.fromEntries(q.units.map((u) => [u.id, runNameOf(u, st)]));
+  const unitOf = Object.fromEntries(q.units.map((u) => [u.id, u]));
   const runnerOf = (id) => fleet.runners.find((r) => r.id === id);
   const place = Object.fromEntries(list(options.place).map((x) => x.split('=')));
   for (const [id, runner] of Object.entries(place)) if (!runnerOf(runner)) throw new Error('--place ' + id + '=' + runner + ': no runner ' + runner + ' in the fleet settings');
@@ -313,6 +351,52 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   for (const r of fleet.runners) if (loads[r.id]?.lowered) say('priority ' + r.priority + ': ' + loads[r.id].lowered + ' process(es) on ' + r.id + ' were at Normal and are lowered');
   const roster = io.roster();
   const wantsOf = (u) => { try { return namedSkills(fs.readFileSync(path.resolve(fleet.inputsRoot, u.prompt), 'utf8'), roster); } catch { return []; } };
+
+  const hasCheckout = (repo) => /^[A-Za-z0-9._-]+$/.test(repo) && fs.existsSync(path.join(fleet.workspace, repo, '.git'));
+  // Each repository's origin refs are fetched once a pass, for the carries and the picks alike.
+  const originFetch = new Map();
+  const fetchOrigin = (repo) => { if (!originFetch.has(repo)) originFetch.set(repo, io.git(path.join(fleet.workspace, repo), ['fetch', '-q', 'origin'])); return originFetch.get(repo); };
+
+  // Carry (carry.mjs): a session's head that no origin branch holds goes to refs/rescue/<name> on its repository's remote, pushed from
+  // here, and the state keeps under carried what each session's head was and where it went. A head unchanged since its last carry is only
+  // read; a carry that fails is logged when its reason changes. Returns the carry's answer, or null when this io has no carry.
+  const carryOf = async (id, l) => {
+    if (shadow || !io.carry) return null;
+    const runner = runnerOf(l.host), u = unitOf[id];
+    const repo = String(u?.base ?? '').split('@')[0] || String(u?.repository ?? '');
+    const before = st.carried?.[l.name];
+    const r = !runner ? { ok: false, sha: null, error: 'no runner ' + l.host + ' in the fleet settings' }
+      : !u ? { ok: false, sha: null, error: 'no unit ' + id + ' in the queue names its repository' }
+      : !hasCheckout(repo) ? { ok: false, sha: null, error: 'repository ' + repo + ' has no checkout in the workspace' }
+      : await io.carry(fleet, runner, { name: l.name, repoDir: path.join(fleet.workspace, repo), last: before?.to ? before : null, fetchOrigin: () => fetchOrigin(repo) });
+    st.carried ??= {};
+    if (r.ok) {
+      if (!r.unchanged || before?.error) st.carried[l.name] = { sha: r.sha, to: r.to, at: stamp() };
+      if (r.carried) say('carry ' + id + ' ' + l.name + ' on ' + l.host + ': ' + r.sha.slice(0, 12) + ' to ' + r.to + ', ' + r.count + ' commit(s) no origin ref held');
+    } else {
+      if (before?.error !== r.error) say('carry FAILED ' + id + ' ' + l.name + ' on ' + l.host + ': ' + r.error);
+      st.carried[l.name] = { ...(before?.to ? { sha: before.sha, to: before.to } : {}), error: r.error, at: stamp() };
+    }
+    return r;
+  };
+
+  // Cut mark: an ended session cut by its time limit, ended on a non-zero exit or without DONE, or whose head is on no remote after the
+  // carry, gets the cut note on its unit's ledgerEntry in the queue file and goes back to the queue as a retry candidate under its next
+  // run name; it is never closed. Its launch moves to cut in the state. A unit cut CUT_RETRIES times is held instead.
+  const markCut = (id, l, carry, why) => {
+    const u = unitOf[id];
+    const note = cutNote({ machine: runnerOf(l.host)?.machine ?? l.host, root: fleet.root, name: l.name, carry });
+    const cuts = (st.cut ??= {})[id] = [...(st.cut[id] ?? []), { name: l.name, host: l.host, at: l.at, ended: l.ended, endStatus: l.endStatus, sha: carry?.sha ?? null, why, note }];
+    const entry = u ? markLedger(queueFile, id, note) : null;
+    if (entry === null) { l.cut = note; say('cut ' + id + ' ' + l.name + ' on ' + l.host + ': ' + why + '; no unit ' + id + ' in the queue to mark, ' + note); return; }
+    u.ledgerEntry = entry;
+    delete st.launched[id];
+    st.retry[id] = (st.retry[id] ?? 0) + 1;
+    if (cuts.length >= CUT_RETRIES) {
+      st.hold = [...new Set([...(st.hold ?? []), id])];
+      say('cut ' + id + ' ' + l.name + ' on ' + l.host + ': ' + why + '; ledger line marked, held after ' + cuts.length + ' cuts (--release starts it as ' + runNameOf(u, st) + ')');
+    } else say('cut ' + id + ' ' + l.name + ' on ' + l.host + ': ' + why + '; ledger line marked, runs next as ' + runNameOf(u, st));
+  };
 
   // Which launched units still run: a session wrapper holding its folder, confirmed by the session status when it is gone.
   const running = [];
@@ -327,15 +411,30 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     // A session that ended on a 429 marks its model throttled; the model pick moves new units off it for a while.
     if (/\b429\b|rate.?limit|overloaded/i.test(l.endStatus + ' ' + (l.last ?? ''))) { (st.throttled ??= {})[l.model] = Date.now(); say('throttled ' + l.model + ': ' + id + ' ended on a 429'); }
     say('ended ' + id + ' ' + l.name + ' on ' + l.host + ': ' + (l.last || s.slice(0, 160)) + (l.fetch ? ' | ' + l.fetch + ' (tip ' + l.tip + ')' : ''));
+    // A runner that does not answer now still has its head on the remote when its branch tip is the commit an earlier carry placed.
+    const before = st.carried?.[l.name];
+    const placed = before?.to && before.sha === l.tip ? { ok: true, sha: before.sha, to: before.to } : null;
+    const carry = await carryOf(id, l);
+    const known = carry?.ok ? carry : placed ?? carry;
+    const why = cutReason(l.endStatus) ?? (!known || known.ok ? null : 'its head is on no remote');
+    if (why) markCut(id, l, known, why);
     save();
   }
+  if (!shadow && io.carry) {
+    await Promise.all(running.map((id) => carryOf(id, st.launched[id])));
+    let backlog = CARRY_BACKLOG;
+    for (const [id, l] of Object.entries(st.launched)) {
+      if (backlog <= 0) break;
+      if (l.ended && !st.carried?.[l.name]) { backlog -= 1; await carryOf(id, l); }
+    }
+    save();
+  }
+  const names = Object.fromEntries(q.units.map((u) => [u.id, runNameOf(u, st)]));
   say('pass: running ' + (running.join(',') || 'none') + ' | ' + fleet.runners.map((r) => { const l = loads[r.id]; return r.id + ' ' + (l ? l.running + '/' + (capOverride ?? r.cap) + ' sessions (' + (l.names.join(',') || '-') + '), ' + l.freeGB + ' GB free' : 'unread'); }).join(' | '));
-  const fetched = new Set();
   const commitOf = async (repo, ref) => {
-    if (!shadow && !fetched.has(repo)) { await io.git(path.join(fleet.workspace, repo), ['fetch', '-q', 'origin']); fetched.add(repo); }
+    if (!shadow) await fetchOrigin(repo);
     return (await io.git(path.join(fleet.workspace, repo), ['rev-parse', 'origin/main'])).trim() || ref;
   };
-  const hasCheckout = (repo) => /^[A-Za-z0-9._-]+$/.test(repo) && fs.existsSync(path.join(fleet.workspace, repo, '.git'));
   const preflightOf = fleet.preflight ? (u) => (io.preflight ?? runPreflight)(fleet, u) : null;
   const choice = await chooseUnits({ units: q.units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf, preflightOf });
   for (const n of choice.notes) say(n);
@@ -413,7 +512,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
 // holds and that no other pipeline brings home (sweep.skip), finished within sweep.hours, whether the queue or a person started it. Each
 // is fetched home, kept under found in the state and written as an alert line to the alert file beside the state.
 export async function sweepResults({ fleet, st, loads, io, say, save, shadow = false, now = Date.now() }) {
-  const known = new Set(Object.values(st.launched).map((l) => l.name));
+  const known = new Set([...Object.values(st.launched), ...Object.values(st.cut ?? {}).flat()].map((l) => l.name));
   const since = now - fleet.sweep.hours * 3600000;
   let budget = SWEEP_MAX;
   for (const runner of fleet.runners) {
