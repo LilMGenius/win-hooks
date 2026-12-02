@@ -27,7 +27,7 @@ function fakeHome() {
 
 test('a clean home with unrelated global skills has no twins', () => {
   const { home } = fakeHome();
-  skill(path.join(home, '.agents', 'skills', 'headless-reap'));
+  skill(path.join(home, '.agents', 'skills', 'machinekit'));
   skill(path.join(home, '.codex', 'skills', '.system', 'dev-visualizer'));
   assert.deepEqual(skillTwins(home), []);
 });

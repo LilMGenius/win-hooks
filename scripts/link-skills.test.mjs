@@ -188,3 +188,38 @@ test('a link is prepared beside its name before the entry it replaces moves, so 
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
+test('a name a skill lists under Former name keeps its scripts path through a folder that links only scripts', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agenv-former-test-'));
+  try {
+    const repo = path.join(root, 'repo');
+    const skills = path.join(repo, 'skills');
+    const target = path.join(root, 'runtime');
+    for (const s of ['machine/runlock', 'machine/kit']) { await fs.mkdir(path.join(skills, s, 'scripts'), { recursive: true }); await fs.writeFile(path.join(skills, s, 'SKILL.md'), s); }
+    await fs.writeFile(path.join(skills, 'machine/runlock/scripts/runlock.mjs'), 'lock');
+    execFileSync('git', ['init', repo], { stdio: 'ignore', windowsHide: true });
+    execFileSync('git', ['-C', repo, 'add', 'skills'], { windowsHide: true });
+    const run = (...args) => execFileSync(process.execPath, [fileURLToPath(new URL('./link-skills.mjs', import.meta.url)), '--source', skills, '--target', target, '--link-mode', 'junction', '--prune', ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    run('--apply');
+    // A folder someone keeps under another name the merge retires is theirs.
+    await fs.mkdir(path.join(target, 'memtrim'));
+    await fs.writeFile(path.join(target, 'memtrim/notes.txt'), 'mine');
+    // The merge: runlock's script moves into kit, whose SKILL.md lists both retired names.
+    await fs.rename(path.join(skills, 'machine/runlock/scripts/runlock.mjs'), path.join(skills, 'machine/kit/scripts/runlock.mjs'));
+    await fs.rm(path.join(skills, 'machine/runlock'), { recursive: true });
+    await fs.writeFile(path.join(skills, 'machine/kit/SKILL.md'), 'kit\n\n## Former name\n\n| Deprecated | Renamed to |\n| --- | --- |\n| `runlock` | `kit` (runlock module) |\n| `memtrim` | `kit` (trim module) |\n');
+    const merged = run('--apply');
+    assert.match(merged, /Removed dangling link: .*runlock/);
+    assert.match(merged, /Redirected former name: .*runlock/);
+    assert.equal(await fs.readFile(path.join(target, 'runlock/scripts/runlock.mjs'), 'utf8'), 'lock');
+    assert.equal((await fs.lstat(path.join(target, 'runlock'))).isSymbolicLink(), false);
+    assert.deepEqual(await fs.readdir(path.join(target, 'runlock')), ['scripts']);
+    assert.deepEqual(await fs.readdir(path.join(target, 'memtrim')), ['notes.txt']);
+    assert.match(run(), /0 repairs/);
+    // The new skill moves to another area: the redirect follows it on the next run.
+    await fs.mkdir(path.join(skills, 'ops'), { recursive: true });
+    await fs.rename(path.join(skills, 'machine/kit'), path.join(skills, 'ops/kit'));
+    run('--apply');
+    assert.equal(await fs.readFile(path.join(target, 'runlock/scripts/runlock.mjs'), 'utf8'), 'lock');
+    assert.match(run(), /0 repairs/);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});

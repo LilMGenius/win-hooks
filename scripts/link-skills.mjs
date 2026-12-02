@@ -68,6 +68,16 @@ async function findSkills(dir) {
   }
   return found;
 }
+// The names a skill took over, as the first column of its "## Former name" table.
+function formerNames(skillText) {
+  const section = skillText.split(/^## /m).find((part) => /^Former names?\b/.test(part));
+  if (!section) return [];
+  return section.split('\n').map((line) => line.match(/^\|\s*`([a-z0-9][a-z0-9-]*)`\s*\|/)?.[1]).filter(Boolean);
+}
+// Removes a directory link entry alone; whatever it pointed at stays.
+async function removeLinkEntry(link) {
+  await fs.rm(link, { recursive: false, force: false }).catch(async e => { if (e.code === 'EISDIR' || e.code === 'EPERM' || e.code === 'ERR_FS_EISDIR') await fs.rmdir(link); else throw e; });
+}
 const sources = await Promise.all(values.source.map(s => fs.realpath(path.resolve(s))));
 const skills = [];
 for (const source of sources) {
@@ -166,6 +176,31 @@ if (values.prune) {
     }
   }
 }
+// A caller written before a skill was merged or renamed (a scheduled task, a running unit's
+// prompt, a rule) still runs <target>/<former name>/scripts/<file>. A plain folder of that name
+// holding one junction, scripts, to the new skill's scripts keeps that path working; with no
+// SKILL.md in it no host lists a second skill, and --prune leaves it, since it is no link. A
+// folder of that name holding anything else is someone's and stays as it is.
+if (junctionMode) {
+  for (const { skill } of skills) {
+    const scripts = path.join(skill, 'scripts');
+    if (!(await exists(scripts))) continue;
+    for (const former of formerNames(await fs.readFile(path.join(skill, 'SKILL.md'), 'utf8'))) {
+      if (names.has(former)) continue;
+      for (const target of targets) {
+        const directory = path.join(target, former);
+        const info = await lstat(directory);
+        if (!info || operations.some((op) => op.kind === 'prune' && op.directory === directory)) { operations.push({ kind: 'redirect', directory, scripts }); continue; }
+        if (info.isSymbolicLink()) continue;
+        const link = path.join(directory, 'scripts');
+        const entries = await fs.readdir(directory);
+        if (entries.length !== 1 || entries[0] !== 'scripts' || !(await lstat(link))?.isSymbolicLink()) continue;
+        if (await exists(link) && await fs.realpath(link) === scripts) continue;
+        operations.push({ kind: 'redirect', directory, scripts, existing: true });
+      }
+    }
+  }
+}
 if (conflicts.length) throw new Error(conflicts.join('\n'));
 console.log(`${skills.length} skills; ${operations.length} repairs; link=${values['link-mode']}; mode=${values.apply ? 'apply' : 'audit'}`);
 if (values.apply) {
@@ -173,10 +208,19 @@ if (values.apply) {
     if (op.kind === 'prune' || op.kind === 'relink') {
       const prepared = op.kind === 'relink' ? await linkBeside(op) : null;
       // Removes the link entry alone; its target is already gone.
-      await fs.rm(op.directory, { recursive: false, force: false }).catch(async e => { if (e.code === 'EISDIR' || e.code === 'EPERM' || e.code === 'ERR_FS_EISDIR') await fs.rmdir(op.directory); else throw e; });
+      await removeLinkEntry(op.directory);
       console.log(op.kind === 'prune' ? `Removed dangling link: ${op.directory} -> ${op.pointed}` : `Relinked dangling link: ${op.directory}`);
       if (op.kind === 'prune') continue;
       await moveIntoPlace(prepared, op.directory, op.skill);
+      continue;
+    }
+    if (op.kind === 'redirect') {
+      const link = path.join(op.directory, 'scripts');
+      await fs.mkdir(op.directory, { recursive: true });
+      if (op.existing) await removeLinkEntry(link);
+      await fs.symlink(op.scripts, link, 'junction');
+      if (await fs.realpath(link) !== op.scripts) throw new Error(`Identity check failed: ${link}`);
+      console.log(`Redirected former name: ${link} -> ${op.scripts}`);
       continue;
     }
     if (op.kind === 'junction') {
