@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.2",
+      "tag": "v0.89.2",
+      "at": "2026-12-02T20:28:24+09:00",
+      "through": "dfa75b74000198688909b8af7f5e970da42e4141",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "a skill link swap left its name missing to open sessions",
+          "breaking": false,
+          "sha": "dfa75b74000198688909b8af7f5e970da42e4141"
+        }
+      ]
+    },
+    {
       "version": "0.89.1",
       "tag": "v0.89.1",
       "at": "2026-12-02T17:41:09+09:00",
