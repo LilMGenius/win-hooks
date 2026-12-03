@@ -1,6 +1,7 @@
 // Task 43's repository-split assertions as a repeatable case. The product repository holds no
 // private path, its whole history carries no personal home path or email, the copy-forward tool
-// refuses private paths and copies nothing, and the repository is private. Runs on a public clean
+// refuses private paths and copies nothing, and the repository is public, as the founder ruled when
+// win-hooks became this repository (2026-12-03). Runs on a public clean
 // runner without the personal repository: the check that needs it runs only when a checkout is
 // passed as --param personal=<path>. Recording the interim id also needs --param interim=<owner/repo>.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs"
@@ -27,7 +28,9 @@ async function inspect(ctx, repo, { copyTool }) {
   const privatePaths = tracked.filter((p) => PRIVATE_DIRS.some((d) => p.startsWith(d)))
   ctx.check("no-private-paths", files.record.exit === 0 && tracked.length > 0 && privatePaths.length === 0, { tracked: tracked.length, privatePaths })
 
-  const hist = await ctx.run("git", ["-C", repo, "log", "--all", "-p", "--format=", "--no-color", "--no-ext-diff"], { timeoutMs: 120_000 })
+  // The archive/ branches keep win-hooks' own history as it stood when win-hooks became this
+  // repository; it has been public since 2026-03 and is not this product's history.
+  const hist = await ctx.run("git", ["-C", repo, "log", "--exclude=refs/remotes/origin/archive/*", "--exclude=refs/heads/archive/*", "--all", "-p", "--format=", "--no-color", "--no-ext-diff"], { timeoutMs: 120_000 })
   const text = hist.stdout.toString("utf8")
   const homes = [...new Set(text.match(HOME_PATH) ?? [])]
   const emails = [...new Set((text.match(EMAIL) ?? []).filter((e) => !SYNTHETIC_EMAIL.test(e)))]
@@ -90,7 +93,7 @@ async function visibility(ctx) {
     ctx.inconclusive("gh could not read the repository visibility (exit " + v.record.exit + (v.record.error ? ", " + v.record.error : "") + ")")
     return
   }
-  ctx.check("repository-private", v.stdout.toString().trim() === "PRIVATE", { visibility: v.stdout.toString().trim() })
+  ctx.check("repository-public", v.stdout.toString().trim() === "PUBLIC", { visibility: v.stdout.toString().trim() })
 }
 
 export async function happy(ctx) {
