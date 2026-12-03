@@ -15,7 +15,7 @@ const exe = (n) => (win ? n + ".exe" : n)
 
 function world(t, { withOcx }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "agenv-lazy-cat-"))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }))
   const bin = path.join(dir, "bin")
   mkdirSync(bin)
   // codex and ocx are copies of node; the preload logs each start and, for ocx sync, writes the catalog.

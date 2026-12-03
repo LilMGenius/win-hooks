@@ -16,7 +16,7 @@ const machine = (t, opts) => fakeMachine(tmp(t, 'home'), opts);
 
 function tmp(t, label) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-cc-' + label + '-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   return dir;
 }
 

@@ -12,7 +12,7 @@ const win = process.platform === 'win32';
 
 function tmp(t, label) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-vsc-' + label + '-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   return dir;
 }
 
