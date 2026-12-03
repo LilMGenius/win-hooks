@@ -424,6 +424,23 @@ const healRuns = (sb) => {
   }
 };
 
+test('CASE-30: patch repairs a broken plugin and reports healthy in one run', (sb) => {
+  const plugin = sb.install('shScript', 'case30broken');
+  const { out } = sb.run('patch', 'claude');
+  assert(out.includes('incompatible'), 'the report must show what was wrong first: ' + out);
+  assert(out.includes('healthy'), 'and prove it is fixed afterwards: ' + out);
+  assertContains(join(plugin, 'hooks/hooks.json'), '_hooks/run-hook.cmd');
+});
+
+test('CASE-30: patch on a healthy host reports without repairing', (sb) => {
+  sb.install('shScript', 'case30healthy');
+  sb.run('heal', 'claude');
+  const before = healRuns(sb);
+  const { out } = sb.run('patch', 'claude');
+  assert(out.includes('healthy'), 'a healthy host still gets a report: ' + out);
+  assert(healRuns(sb) === before, 'a healthy host must not be repaired again: ' + before + ' -> ' + healRuns(sb));
+});
+
 // -- Stale plugin roots (Codex) ----------------------------------------
 
 // A Codex cache laid out the way a marketplace upgrade run by another Codex
