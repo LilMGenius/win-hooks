@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.93.3": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "runner sessions could not run python, uv, ffmpeg, docker",
+          "breaking": false,
+          "bullets": [
+            "The write session's tool list held git, node and the package managers but no python, uv, ffmpeg or docker, so three runner units stopped BLOCKED on 2026-12-04: earshot-engine-pick-1204 (a refused sound measurement), server-leaderboards-1204 (docker run postgres:17 for its test database) and imagegen-route-entry-1204 (a uv-run test suite)",
+            "python, python3, uv, uvx, ffmpeg, ffprobe and docker join the write list; a read session keeps its read-only tools",
+            "machines-session-run.test.mjs plants a write session and reads the tools its CLI was given: it failed on python before and passes after, with the file's 14 tests green"
+          ]
+        }
+      ]
+    },
     "0.93.2": {
       "commits": [
         {

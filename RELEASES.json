@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.93.3",
+      "tag": "v0.93.3",
+      "at": "2026-12-04T08:36:19+09:00",
+      "through": "bc6090844e42f3521b6d5c6406c85fd72aba2908",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "runner sessions could not run python, uv, ffmpeg, docker",
+          "breaking": false,
+          "sha": "bc6090844e42f3521b6d5c6406c85fd72aba2908"
+        }
+      ]
+    },
+    {
       "version": "0.93.2",
       "tag": "v0.93.2",
       "at": "2026-12-04T06:59:15+09:00",
