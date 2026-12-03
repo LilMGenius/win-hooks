@@ -57,13 +57,15 @@ const same = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLower
 // A machine name as a word of a note: not a part of a longer name.
 const namesWord = (text, name) => new RegExp('(?<![\\w-])' + String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])', 'i').test(String(text ?? ''));
 
-// Why a runner is the leader, or null: its register row's role or its settings role says leader, its machine is a leader the register
-// names, or it is this machine (its ssh host is localhost, or its machine is this machine's name) while this machine is the leader.
+// Why a runner is the leader, or null: its register row's role or its settings role says leader, its machine or its ssh host is a leader
+// the register names (a row's host is what agenv machine register --host was given), or it is this machine (its ssh host is localhost,
+// or its machine is this machine's name) while this machine is the leader.
 export function leaderOf(runner, row, { leaders = [], hostname = os.hostname() } = {}) {
   const machine = runner.machine ?? runner.id;
   if (LEADER_ROLE.test(String(row?.role ?? ''))) return 'its register row ' + (row.id ?? machine) + ' has role ' + JSON.stringify(row.role);
   if (LEADER_ROLE.test(String(runner.role ?? ''))) return 'its settings role is ' + JSON.stringify(runner.role);
   if (leaders.some((n) => same(n, machine))) return 'its machine ' + machine + ' is the leader in the register';
+  if (leaders.some((n) => same(n, runner.host))) return 'its ssh host ' + runner.host + ' is the leader in the register';
   const local = LOCAL_HOSTS.has(String(runner.host).toLowerCase()) || same(machine, hostname);
   if (local && leaders.some((n) => same(n, hostname))) return 'it is this machine (' + hostname + '), the leader in the register';
   return null;
@@ -98,15 +100,14 @@ export function readFleet(file, { queueFile, home = os.homedir(), hostname = os.
   const register = raw.register ? raw.register.replace(/^~(?=[\\/]|$)/, home) : null;
   const rows = registerRows(register);
   const rowOf = (machine) => rows.find((row) => String(row.host ?? '').toLowerCase() === String(machine).toLowerCase());
-  // The leader's machine names: each register row whose role says leader, and each runner whose settings role does. The word leader itself
-  // is no machine name, since a start note says "not on the leader" of any unit.
-  const leaders = [...new Set([...rows.filter((row) => LEADER_ROLE.test(String(row.role ?? ''))).map((row) => row.host), ...raw.runners.filter((r) => LEADER_ROLE.test(String(r.role ?? ''))).map((r) => r.machine ?? r.id)].filter((n) => n && !LEADER_ROLE.test(String(n))).map(String))];
+  // The leader's machine names: each register row whose role says leader (a row registered with --host local is this machine), and each
+  // runner whose settings role does. The word leader itself is no machine name, since a start note says "not on the leader" of any unit.
+  const leaders = [...new Set([...rows.filter((row) => LEADER_ROLE.test(String(row.role ?? ''))).map((row) => (LOCAL_HOSTS.has(String(row.host ?? '').toLowerCase()) ? hostname : row.host)), ...raw.runners.filter((r) => LEADER_ROLE.test(String(r.role ?? ''))).map((r) => r.machine ?? r.id)].filter((n) => n && !LEADER_ROLE.test(String(n))).map(String))];
   const runners = raw.runners.map((r) => {
     const leader = leaderOf(r, rowOf(r.machine ?? r.id), { leaders, hostname });
     // A leader runner has no session slot, so no pass and no --runner auto picks it.
     return { id: r.id, host: r.host, machine: r.machine ?? r.id, gpu: r.gpu === true, ...runnerLimits(r, rowOf(r.machine ?? r.id), defaults), ...(leader ? { cap: 0, leader } : { leader: null }) };
   });
-  for (const r of runners) if (r.leader && !LEADER_ROLE.test(r.machine) && !leaders.some((n) => same(n, r.machine))) leaders.push(r.machine);
   return {
     runners,
     leaders,
