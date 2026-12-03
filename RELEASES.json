@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.91.0",
+      "tag": "v0.91.0",
+      "at": "2026-12-03T13:36:03+09:00",
+      "through": "211e2cb9327426deb9dba43596e4effa9db92cf2",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "release",
+          "subject": "show-me-the-env had no versions, tags or release record",
+          "breaking": false,
+          "sha": "211e2cb9327426deb9dba43596e4effa9db92cf2"
+        }
+      ]
+    },
+    {
       "version": "0.90.0",
       "tag": "v0.90.0",
       "at": "2026-12-03T13:34:32+09:00",
