@@ -27,7 +27,8 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'schedule' && '["macos-latest"]' || github.event_name == 'workflow_dispatch' && vars.RUNNER_MODE != 'self-hosted' && '["windows-latest","macos-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
     runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON(matrix.os == 'windows-latest' && '["self-hosted","Windows"]' || '["self-hosted","Linux"]') || matrix.os }}
     # A lab guest starts from its checkpoint with a cold npm cache on 4 vCPUs and 4 GB, against a hosted runner's 16 GB.
-    timeout-minutes: ${{ vars.RUNNER_MODE == 'self-hosted' && 40 || 15 }}
+    # Hosted: 78 green Windows qa jobs up to 2026-12-03 took a median 13.3 and at most 14.6 minutes, so 15 cancelled passing runs; 25 leaves that tail room.
+    timeout-minutes: ${{ vars.RUNNER_MODE == 'self-hosted' && 40 || 25 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
