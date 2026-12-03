@@ -708,6 +708,69 @@ const replayHook = (sb, root, ...args) => spawnSync(join(process.env.SystemRoot 
   { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true,
     env: { ...process.env, HOME: sb.home, USERPROFILE: sb.home, PATH: sb.dir + ';' + process.env.PATH } });
 
+for (const host of ['codex', 'claude']) {
+  test('CASE-36: a ' + host + ' root an upgrade removed whole is restored by heal and patch', (sb) => {
+    sb.install('shScript', 'case36', host);
+    const hostArgs = host === 'codex' ? ['codex'] : [];
+    const old = stageWinHooks(sb, host, '1.0.0');
+    sb.runAt(old, 'heal', ...hostArgs, '--announce');
+
+    // The upgrade: the next version installed, the loaded one removed whole.
+    const installed = stageWinHooks(sb, host, '1.1.0');
+    rmSync(old, { recursive: true, force: true });
+
+    const status = sb.runAt(installed, 'status', host).out;
+    assert(!status.includes('healthy') && status.includes('1.0.0'),
+      'status must name the missing root and not call the host healthy, got:\n' + status);
+
+    const healed = sb.runAt(installed, 'heal', ...hostArgs, '--changed-only').out;
+    assert(healed.includes('1.0.0'), 'the restore should be reported, got: ' + healed);
+    for (const args of [['--changed-only'], ['--announce']]) {
+      const r = replayHook(sb, old, 'heal', ...hostArgs, ...args);
+      assert(r.status === 0, 'the session\'s hook should run the installed version, got '
+        + r.status + ': ' + r.stdout + r.stderr);
+    }
+    assert(!existsSync(join(old, CACHE_OF[host][1])), 'a restored root must not read as an installed version');
+
+    // The host's cleanup removes it again; a person's patch puts it back.
+    rmSync(old, { recursive: true, force: true });
+    assert(existsSync(join(installed, 'src/heal.mjs')), 'removing a restored root must not follow its links');
+    const patched = sb.runAt(installed, 'patch', host).out;
+    assert(/missing root.*1\.0\.0/.test(patched) && /restored.*1\.0\.0/.test(patched),
+      'patch must name the missing root and its restore, got:\n' + patched);
+    assert(patched.split('after repair')[1]?.includes('healthy'), 'and be healthy after repair:\n' + patched);
+    assert(replayHook(sb, old, 'heal', ...hostArgs, '--changed-only').status === 0, 'patch should restore it too');
+  });
+}
+
+test('CASE-36: another plugin\'s version directory removed whole is restored', (sb) => {
+  sb.install('shScript', 'case36b', 'codex');
+  const old = stageCodexCache(sb, '1.0.0');
+  sb.run('heal', 'codex');
+  // The upgrade: the next version installed, the loaded one removed whole.
+  stageCodexCache(sb, '1.1.0');
+  rmSync(old, { recursive: true, force: true });
+  assert(runFrom(old).status !== 0, 'the removed root should fail before the repair');
+  const status = sb.run('status', 'codex').out;
+  assert(!status.includes('healthy') && status.includes('demo') && status.includes('1.0.0'),
+    'status must name the missing version and not say healthy, got:\n' + status);
+  sb.run('heal', 'codex', '--changed-only');
+  const after = runFrom(old);
+  assert(after.status === 0 && after.stdout.includes('ran 1.1.0'), 'the hook should run the installed version, got ' + after.stderr);
+  assert(!existsSync(join(old, '.codex-plugin')), 'a restored root must not read as an installed version');
+});
+
+test('CASE-36: an expired root record restores nothing', (sb) => {
+  const installed = stageWinHooks(sb, 'codex', '1.1.0');
+  const gone = join(sb.home, '.codex/plugins/cache/win-hooks/win-hooks/1.0.0').replace(/\\/g, '/');
+  mkdirSync(join(sb.home, '.codex/win-hooks'), { recursive: true });
+  writeFileSync(join(sb.home, '.codex/win-hooks/roots.json'),
+    JSON.stringify({ [gone]: new Date(Date.now() - 8 * 86400000).toISOString() }));
+  assert(sb.runAt(installed, 'status', 'codex').out.includes('healthy'), 'an expired record is no longer a session');
+  sb.runAt(installed, 'heal', 'codex');
+  assert(!existsSync(gone), 'an expired record must not be restored');
+});
+
 // A skill folder a live session listed at its start, removed or emptied by
 // an installer swapping it, while the same skill is still installed in another
 // skills root the host does not read (CASE-37).
@@ -717,6 +780,41 @@ const writeSkill = (dir, name) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'SKILL.md'), '---\nname: ' + name + '\ndescription: "x"\n---\n');
 };
+test('CASE-36: versions rank the way Codex ranks them when it picks the one to load', () => {
+  const above = [['1.0.109', '1.0.89'], ['5.1.90', '5.1.9'], ['1.0.0', '1.0.0-beta'],
+    ['1.0.0-beta.11', '1.0.0-beta.2'], ['0.2.48+codex.2', '0.2.48'], ['0722921e', '0722921d']];
+  for (const [high, low] of above) {
+    assert(compareVersions(high, low) > 0 && compareVersions(low, high) < 0, high + ' should rank above ' + low);
+  }
+  assert(compareVersions('1.2.3', '1.2.3') === 0, 'a version ranks equal to itself');
+});
+
+// Measured 2026-12-02: openai-curated-remote moved visualize back from 1.0.109
+// to 1.0.89. Every heal restored 1.0.109, Codex loaded it as the highest
+// version, found no plugin.json, and its next startup sync removed it again.
+test('CASE-36: a root above the installed version is never restored, and one restored is taken away', (sb) => {
+  sb.install('shScript', 'case36down', 'codex');
+  const newer = stageCodexCache(sb, '1.0.109');
+  sb.run('heal', 'codex');
+  // The catalogue moves the plugin back: 1.0.89 installed, 1.0.109 removed whole.
+  rmSync(newer, { recursive: true, force: true });
+  const installed = stageCodexCache(sb, '1.0.89');
+  sb.run('heal', 'codex', '--changed-only');
+  assert(!existsSync(newer), 'a root above the installed version must not be restored, Codex would load it');
+  healthy(sb, 'codex');
+
+  // A root an earlier release restored there is taken away.
+  mkdirSync(newer);
+  symlinkSync(join(installed, 'components'), join(newer, 'components'), 'junction');
+  const status = statusOf(sb, 'codex');
+  assert(/shadowing root\s+demo\/1\.0\.109/.test(status) && !status.includes('healthy'),
+    'status must name the root Codex loads in place of the install, got:\n' + status);
+  sb.run('heal', 'codex', '--changed-only');
+  assert(!existsSync(newer), 'heal must remove the restored root that shadows the install');
+  assert(existsSync(join(installed, 'components/check/dist/cli.js')), 'removing it must not follow its links');
+  healthy(sb, 'codex');
+});
+
 summarize('win-hooks test suite', {
   'CASE-14': 'a work principle - never repair a machine by hand - not a code path a test can exercise',
 });
