@@ -46,6 +46,10 @@ test('CASE-08: a bare command is flagged only when it is not installed', () => {
   assert(!isIncompatible('wh-nonexistent --check', { ...claude, isInstalled: () => true }), 'installed binary is fine');
 });
 
+test('CASE-09: bare python3 is always wrapped, even with a path argument', () => {
+  assert(isIncompatible('python3 ' + R + '/hooks/x.py', claude), 'bare python3 should be flagged');
+});
+
 test('hook names are extensionless and derived from the target', () => {
   assert(hookName('bash ' + R + '/hooks/my_hook.sh', 'CLAUDE_PLUGIN_ROOT') === 'my-hook', 'underscore -> dash, no extension');
   assert(hookName('tool mcp -k inject-defaults', 'CLAUDE_PLUGIN_ROOT') === 'inject-defaults', 'keyed invocation names itself');
@@ -104,6 +108,15 @@ test('CASE-07: a patched .sh hook runs end to end', (sb) => {
   const r = sb.exec(plugin, 'check');
   assert(r.status === 0, 'the dispatched hook should succeed: ' + JSON.stringify(r));
   assert(r.out === 'checked', 'and run the plugin\'s own script: ' + JSON.stringify(r));
+});
+
+test('CASE-09: a bare python3 hook is wrapped with a resolved interpreter', (sb) => {
+  const plugin = sb.install('barePython', 'case09');
+  sb.run('heal', 'claude');
+  const entry = hookMap(plugin).x;
+  assert(entry.target === 'hooks/x.py', 'the descriptor should still target the script: ' + JSON.stringify(entry));
+  assert(/[\\/]/.test(entry.exec || ''), 'and name a probed absolute interpreter, not a bare one: ' + entry.exec);
+  healthy(sb, 'claude');
 });
 
 test('CASE-01: a BOM-corrupted hooks.json is sanitized before patching', (sb) => {
