@@ -199,6 +199,15 @@ test('an already-healthy plugin is left untouched', (sb) => {
   assert(!out.includes('patched'), 'a second run should report no work: ' + out);
 });
 
+// -- Verification and repair -------------------------------------------
+
+test('CASE-15: verify reports what the scanner cannot see', (sb) => {
+  sb.install('recursiveWrapper', 'case15');
+  const out = statusOf(sb);
+  assert(!out.includes('incompatible'), 'the scanner sees an already-patched command, so it reports nothing: ' + out);
+  assert(out.includes('recursive_wrapper'), 'verify is the pass that must catch it: ' + out);
+});
+
 // -- State directory and the per-prompt guard --------------------------
 
 test('CASE-11: every heal records its own install path for the slash commands', (sb) => {
