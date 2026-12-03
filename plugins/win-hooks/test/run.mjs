@@ -168,6 +168,16 @@ test('CASE-12: only the registered install path is patched', (sb) => {
   assert(!existsSync(join(stale, '_hooks')), 'and must not gain a hook directory');
 });
 
+test('CASE-13: a plugin update that reverts hooks.json is re-patched', (sb) => {
+  const plugin = sb.install('shScript', 'case13');
+  const hooks = join(plugin, 'hooks/hooks.json');
+  sb.run('heal', 'claude');
+  const patched = read(hooks);
+  writeFileSync(hooks, read(hooks + '.bak'));   // what a /plugin update does
+  sb.run('heal', 'claude');
+  assert(read(hooks) === patched, 'the next run should restore the patch');
+});
+
 test('CASE-08: a missing-binary hook gets a dependency-checked descriptor', (sb) => {
   const plugin = sb.install('bareMissing', 'case08');
   sb.run('heal', 'claude');
