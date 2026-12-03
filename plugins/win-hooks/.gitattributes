@@ -1,0 +1,5 @@
+# Everything in this plugin ships with LF: its hook scripts run under bash, where CRLF breaks the shebang (CASE-02, CASE-03).
+* text=auto eol=lf
+
+# run-hook.cmd is a cmd.exe/bash polyglot and ships with LF and no BOM (CASE-01), against the repository's *.cmd CRLF rule.
+hooks/run-hook.cmd text eol=lf
