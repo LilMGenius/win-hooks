@@ -84,14 +84,20 @@ if ($Scope -in 'All', 'Npm') {
     # tree's trustedDependencies (https://bun.com/docs/cli/pm, `bun pm trust`). Approving scripts only on the
     # npm side left `bun update -g` reporting "Blocked 1 postinstall" (2026-11-25, protobufjs under omo-ai),
     # so every bun update here trusts what it installed, and a blocked script left afterwards fails the run.
+    # `bun pm trust --all` exits 1 when nothing is left to trust ("0 scripts ran", bun 1.4.5), so it runs only
+    # while `bun pm -g untrusted` lists a blocked script.
     if (Get-Command bun -CommandType Application -ErrorAction SilentlyContinue) {
+        function Get-BunUntrusted { & bun pm -g untrusted 2>&1 | Where-Object { "$_" -match '\[(preinstall|install|postinstall|prepare)\]' } }
         if ($Mode -eq 'Apply') {
             & bun update -g
             if ($LASTEXITCODE -ne 0) { $failed += 'bun update -g' }
+        }
+        $untrusted = @(Get-BunUntrusted)
+        if ($untrusted.Count -and $Mode -eq 'Apply') {
             & bun pm -g trust --all
             if ($LASTEXITCODE -ne 0) { $failed += 'bun pm -g trust --all' }
+            $untrusted = @(Get-BunUntrusted)
         }
-        $untrusted = @(& bun pm -g untrusted 2>&1 | Where-Object { "$_" -match '\[(preinstall|install|postinstall|prepare)\]' })
         Write-Output "bun $(& bun --version) blockedScripts=$($untrusted.Count)"
         if ($untrusted.Count -and $Mode -eq 'Apply') { $failed += 'bun blocked lifecycle scripts' }
     }
