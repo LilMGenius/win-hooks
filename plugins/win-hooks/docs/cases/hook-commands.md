@@ -18,3 +18,7 @@
   - `src/settings.mjs` drops a non-functional interpreter through the same probe (CASE-23). `verify` reports `python3_stub` only when an unwrapped hook uses python and **no** working interpreter exists at all.
 - **Issue type**: `python3_stub`
 
+## CASE-10: Bare command extra_args redundancy
+- **Symptom**: Hook runs with duplicated arguments.
+- **Root cause**: The patcher re-appended the script path the descriptor already carries.
+- **Fix**: `trailingArgs` returns only what follows the plugin-root path, and it is the sole source of preserved arguments.
