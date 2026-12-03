@@ -7,6 +7,10 @@
 # No loop: the bump commit is chore(release), which the tool counts as no change, and the job skips pushes by the bot itself. The bump commit does
 # not run the hosted check (the check workflow skips it) and a host that deploys from main skips its build (Vercel: vercel.json ignoreCommand), so no second production deploy runs migrations.
 # The job runs only while the repository variable RELEASES_ENABLED is 'true', so merging this file releases nothing until the owner turns it on.
+#
+# This repository adds one job to the canonical copy: npm publishes each version the release job tagged, as show-me-the-env, through npm trusted
+# publishing. npm trades the job's OIDC token for a one-time publish credential, so the repository holds no npm token and the package carries
+# provenance. The trust is set on npmjs.com for release.yml in this repository, and npm accepts it only from a GitHub-hosted runner.
 
 name: release
 
@@ -29,6 +33,8 @@ jobs:
     # RUNNER_MODE=self-hosted moves a private repository onto lab runners while hosted minutes are blocked (repokit runner.mjs).
     runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","Linux"]') || 'ubuntu-24.04' }}
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,6 +51,36 @@ jobs:
       # The tool plans from this checkout, writes the version commit with the compare-and-swap on the head it planned from (a push that lands in between
       # refuses it and the run plans again on the new main), tags only a commit it just wrote and never moves a tag, and finishes a release commit left without its tag.
       - name: release the next version
+        id: publish
         env:
           GH_TOKEN: ${{ steps.ping.outputs.token }}
         run: node tools/release/publish.mjs
+
+  # publish.mjs names the version only when this run tagged one (a new release, or one an earlier run left without its tag), and a version npm
+  # already has is skipped, so a re-run of this job never publishes twice.
+  npm:
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ needs.release.outputs.version }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          registry-url: https://registry.npmjs.org
+      - name: publish the tagged version to npm
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
+          if npm view "show-me-the-env@$VERSION" version >/dev/null 2>&1; then
+            echo "show-me-the-env@$VERSION is already on npm"
+          else
+            npm publish
+          fi

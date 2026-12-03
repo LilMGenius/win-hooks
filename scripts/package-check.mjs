@@ -49,7 +49,9 @@ export function checkPackage(root) {
   const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const include = allowlist.include;
   if (JSON.stringify(pkg.files ?? null) !== JSON.stringify(include)) problems.push('package.json files differs from packaging/allowlist.json include');
-  if (pkg.private !== true) problems.push('package.json is not private');
+  // The release workflow publishes every version to npm through trusted publishing, so the package must be public and carry provenance.
+  if (pkg.private) problems.push('package.json is private, so the release workflow cannot publish it');
+  if (pkg.publishConfig?.access !== 'public' || pkg.publishConfig?.provenance !== true) problems.push('package.json publishConfig must publish public with provenance');
 
   // Every path git ever held, so a profile file committed once and deleted still fails.
   for (const p of new Set(git(root, ['log', '--all', '--format=', '--name-only']).split('\n').filter(Boolean))) {

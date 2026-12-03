@@ -2,7 +2,7 @@
 
 `agenv` saves the agent and coding environment of one machine (the tools a person relies on and their settings files) into a folder they keep in git, and restores it on another machine. Every change is shown first as a plan with a digest, and nothing is written until the person approves that exact digest.
 
-Status: versioned from its first commit, with a tag and a GitHub Release for every version; nothing is published to npm yet, and the commands below may still change. This page states only what has been run and checked; [references/support.md](references/support.md) holds the support state of every tool and platform.
+Status: versioned from its first commit, with a tag and a GitHub Release for every version, and published to npm with provenance from the first npm release on; the commands below may still change. This page states only what has been run and checked; [references/support.md](references/support.md) holds the support state of every tool and platform.
 
 ![The agenv window on the This machine view, showing the profile folder and Secrets: not included](references/window.jpg)
 
@@ -20,7 +20,7 @@ Verified here means each of these journeys passed on both guests from the instal
 
 ## Install
 
-[references/install.md](references/install.md) is the one place that says how to get `agenv`. While the project is private there is no public download.
+With Node 22 or newer, `npx show-me-the-env doctor --gaps` runs `agenv` without installing it, and `npm install -g show-me-the-env` puts `agenv` on your PATH. [references/install.md](references/install.md) is the one place that says how to get `agenv`, the native binaries included.
 
 ## Quickstart
 

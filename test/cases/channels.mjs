@@ -2,7 +2,7 @@
 // through npx from an empty folder with no checkout around it, and its load plan for a disposable
 // profile must equal the plan bin/agenv.mjs makes for the same profile (and the native binary's,
 // when a release candidate is given). Every skill must point to the one install reference, which
-// must name no anonymous clone, raw file URL or public release page. Failure removes the engine
+// must name the npm package and no raw file URL or release page. Failure removes the engine
 // from a skill-only home (a skill must still point somewhere that resolves) and plants a private
 // file in the package (npm pack must refuse it through package-check).
 import { execFileSync } from "node:child_process"
@@ -57,7 +57,7 @@ export async function happy(ctx) {
   const skills = readdirSync(path.join(ROOT, "skills")).map((s) => [s, readFileSync(path.join(ROOT, "skills", s, "SKILL.md"), "utf8")])
   ctx.check("every-skill-points-to-one-install-route", skills.every(([, t]) => /references\/install\.md/.test(t) && !/\b(curl|irm|iwr|Invoke-WebRequest|bootstrap\.ps1|git clone)\b/.test(t)), skills.filter(([, t]) => !/references\/install\.md/.test(t)).map(([s]) => s))
   const install = readFileSync(path.join(ROOT, "references", "install.md"), "utf8")
-  ctx.check("install-route-works-while-private", !/raw\.githubusercontent|github\.com\/[^ ]+\/releases|git clone https?:\/\/|npm install -g show-me-the-env\b|npx show-me-the-env\b/.test(install) && /gh repo clone/.test(install), null)
+  ctx.check("install-route-names-the-npm-package", /npx show-me-the-env\b/.test(install) && !/raw\.githubusercontent|github\.com\/[^ ]+\/releases/.test(install), null)
 }
 
 export async function failure(ctx) {

@@ -42,6 +42,9 @@ test('help explains every command and malformed input exits 2', async (t) => {
   const help = await cli('--help');
   assert.equal(help.exit, 0);
   for (const c of ['init', 'save', 'load', 'doctor', '--approve', 'Exit codes']) assert.match(help.out, new RegExp(c));
+  const version = await cli('--version');
+  assert.equal(version.exit, 0);
+  assert.equal(version.out.trim(), JSON.parse(readFileSync(path.join(path.dirname(bin), '..', 'package.json'), 'utf8')).version);
   assert.equal((await cli('--bogus')).exit, 2);
   assert.equal((await cli('fly')).exit, 2);
   assert.equal((await cli('load', '--jobs', '99')).exit, 2);

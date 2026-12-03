@@ -8,7 +8,7 @@ import { checkPackage } from './package-check.mjs';
 
 const include = ['README.md', 'scripts/'];
 
-// A throwaway repository shaped like the product: an allowlist, a private package and one script.
+// A throwaway repository shaped like the product: an allowlist, a package published with provenance and one script.
 function fixture(t, { files = include } = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'agenv-package-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -16,7 +16,7 @@ function fixture(t, { files = include } = {}) {
   const write = (rel, text) => { mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); writeFileSync(path.join(root, rel), text); };
   git('init', '-q');
   write('packaging/allowlist.json', JSON.stringify({ include }));
-  write('package.json', JSON.stringify({ name: 'fixture', version: '0.0.0', private: true, files }));
+  write('package.json', JSON.stringify({ name: 'fixture', version: '0.0.0', publishConfig: { access: 'public', provenance: true }, files }));
   write('README.md', 'fixture\n');
   write('scripts/run.mjs', 'export const ok = true;\n');
   git('add', '-A');
@@ -64,4 +64,12 @@ test('a home path in an allowlisted file is refused', (t) => {
 test('package.json files that drift from the allowlist fail', (t) => {
   const { root } = fixture(t, { files: ['README.md', 'scripts/', 'extra/'] });
   assert.match(checkPackage(root).join('\n'), /package\.json files differs from packaging\/allowlist\.json include/);
+});
+
+test('a private package, or one that publishes without provenance, fails', (t) => {
+  const { root, write } = fixture(t);
+  write('package.json', JSON.stringify({ name: 'fixture', version: '0.0.0', private: true, files: include }));
+  assert.match(checkPackage(root).join('\n'), /package\.json is private/);
+  write('package.json', JSON.stringify({ name: 'fixture', version: '0.0.0', publishConfig: { access: 'public' }, files: include }));
+  assert.match(checkPackage(root).join('\n'), /must publish public with provenance/);
 });
