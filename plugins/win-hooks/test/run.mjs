@@ -1,0 +1,170 @@
+// One test per documented CASE, each driving the real CLI against a fixture
+// plugin in an isolated sandbox. Zero dependencies beyond node.
+//
+//   node test/run.mjs
+//
+// Coverage is derived by the harness from these test names, so a test that
+// proves a CASE must name it.
+
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import {
+  addBom, assert, assertContains, assertLacks, dispatchThrough, hookMap, read, REPO, summarize, test,
+  toCrlf,
+} from './harness.mjs';
+import { DISPATCHER_FILES, isDispatchable, isIncompatible, MAP_FILE, orphanHookFiles, trailingArgs, hookName } from '../src/rules.mjs';
+import { eachHook, HOSTS } from '../src/hosts.mjs';
+import { compareVersions } from '../src/stale.mjs';
+
+const healthy = (sb, host) => {
+  const { out } = sb.run('status', host);
+  assert(out.includes('healthy'), 'expected a clean bill of health, got:\n' + out);
+};
+
+const statusOf = (sb, host = 'claude') => sb.run('status', host).out;
+
+const writeSettings = (sb, command) => {
+  writeFileSync(sb.settingsFile, JSON.stringify({
+    hooks: { SessionStart: [{ hooks: [{ type: 'command', command }] }] },
+  }, null, 2));
+};
+
+// -- Rules: pure decisions, no sandbox ---------------------------------
+
+const claude = { rootVar: 'CLAUDE_PLUGIN_ROOT', isInstalled: () => false };
+const R = '${CLAUDE_PLUGIN_ROOT}';
+
+test('hook names are extensionless and derived from the target', () => {
+  assert(hookName('bash ' + R + '/hooks/my_hook.sh', 'CLAUDE_PLUGIN_ROOT') === 'my-hook', 'underscore -> dash, no extension');
+  assert(hookName('tool mcp -k inject-defaults', 'CLAUDE_PLUGIN_ROOT') === 'inject-defaults', 'keyed invocation names itself');
+});
+
+// -- Shipped files: what win-hooks cannot repair for itself ------------
+
+// A broken manifest means the engine never dispatches. `timeout` is in SECONDS
+// for both hosts, and shipped once as 60000 - not a wider safety margin but the
+// absence of one, since a hung run would have hung the session for 16 hours.
+test('the shipped hook manifests declare timeouts in seconds', () => {
+  for (const name of ['hooks/hooks.json', 'hooks/codex-hooks.json']) {
+    const raw = read(join(REPO, name));
+    assert(!raw.startsWith('\uFEFF'), name + ' must not carry a BOM');
+    for (const [, value] of raw.matchAll(/"timeout":\s*(\d+)/g)) {
+      assert(Number(value) <= 600, name + ' timeout ' + value + ' is not seconds');
+    }
+  }
+});
+
+// hooks/run.mjs ships alone into foreign plugins, so it cannot import the
+// name of the descriptor file it reads. That copy is deliberate; this is what
+// stops it drifting from the module that owns the name.
+test('the shipped dispatcher reads the descriptor file src/rules.mjs names', () => {
+  assertContains(join(REPO, 'hooks/run.mjs'), "join(HOOK_DIR, '" + MAP_FILE + "'");
+});
+
+test('CASE-01: a BOM-corrupted hooks.json is sanitized before patching', (sb) => {
+  const plugin = sb.install('shScript', 'case01');
+  addBom(join(plugin, 'hooks/hooks.json'));
+  sb.run('heal', 'claude');
+  assertLacks(join(plugin, 'hooks/hooks.json'), '\uFEFF');
+  assert(hookMap(plugin).check, 'the hook should still have been patched');
+  healthy(sb, 'claude');
+});
+
+test('an already-healthy plugin is left untouched', (sb) => {
+  const plugin = sb.install('shScript', 'idempotent');
+  sb.run('heal', 'claude');
+  const before = read(join(plugin, 'hooks/hooks.json'));
+  const { out } = sb.run('heal', 'claude');
+  assert(read(join(plugin, 'hooks/hooks.json')) === before, 'a second run should change nothing');
+  assert(!out.includes('patched'), 'a second run should report no work: ' + out);
+});
+
+test('--changed-only skips when no plugin hooks changed', (sb) => {
+  sb.install('shScript', 'guard');
+  sb.run('heal', 'claude');
+  const { out } = sb.run('heal', 'claude', '--changed-only');
+  assert(out.trim() === '', 'the hot path should be silent, got: ' + out);
+});
+
+// -- Codex -------------------------------------------------------------
+//
+// Codex keeps the portable `command` and adds `commandWindows`. This guards
+// the CASE-09-parity regression where a python hook exec'd the bare .py.
+
+// Codex hooks name the root PLUGIN_ROOT, not CLAUDE_PLUGIN_ROOT.
+const installCodexPython = (sb, name) => {
+  const plugin = sb.install('barePython', name, 'codex');
+  const hooks = join(plugin, 'hooks/hooks.json');
+  writeFileSync(hooks, read(hooks).replace(/CLAUDE_PLUGIN_ROOT/g, 'PLUGIN_ROOT'));
+  return { plugin, hooks };
+};
+
+// Every commandWindows in a hooks file, read as data rather than matched as
+// text - the field is JSON-escaped, so backslashes do not survive a substring
+// assertion intact.
+const codexPatches = (file) =>
+  [...eachHook(JSON.parse(read(file)))].map(({ hook }) => hook.commandWindows).filter(Boolean);
+
+// How many times the engine has run a repair: every heal appends one line.
+const healRuns = (sb) => {
+  try {
+    return read(sb.state('last-run.log')).split('\n').filter(Boolean).length;
+  } catch {
+    return 0;
+  }
+};
+
+// -- Stale plugin roots (Codex) ----------------------------------------
+
+// A Codex cache laid out the way a marketplace upgrade run by another Codex
+// process leaves it on Windows: the new version installed beside the old one,
+// and the old one emptied but still on disk because a live session holds it.
+function stageCodexCache(sb, version, { emptied = false } = {}) {
+  const root = join(sb.home, '.codex/plugins/cache/mkt/demo', version);
+  mkdirSync(root, { recursive: true });
+  if (emptied) return root;
+  mkdirSync(join(root, '.codex-plugin'), { recursive: true });
+  writeFileSync(join(root, '.codex-plugin/plugin.json'), JSON.stringify({ name: 'demo', version }));
+  mkdirSync(join(root, 'components/check/dist'), { recursive: true });
+  writeFileSync(join(root, 'components/check/dist/cli.js'), "console.log('ran " + version + "');\n");
+  return root;
+}
+
+// What a live session's hook does: run a script under the root it loaded.
+const runFrom = (root) => spawnSync(process.execPath, [join(root, 'components/check/dist/cli.js')], { encoding: 'utf8' });
+
+// -- Removed plugin roots (both hosts) ---------------------------------
+
+// win-hooks itself, installed into a host's plugin cache the way the host
+// installs it: one directory per version, the manifest directory marking it
+// as installed. Its own sessions' hooks name the root it was loaded from.
+const CACHE_OF = { codex: ['.codex/plugins/cache', '.codex-plugin'], claude: ['.claude/plugins/cache', '.claude-plugin'] };
+
+function stageWinHooks(sb, host, version) {
+  const [cache, manifest] = CACHE_OF[host];
+  const root = join(sb.home, cache, 'win-hooks/win-hooks', version);
+  for (const dir of ['bin', 'src', 'hooks']) cpSync(join(REPO, dir), join(root, dir), { recursive: true });
+  mkdirSync(join(root, manifest), { recursive: true });
+  writeFileSync(join(root, manifest, 'plugin.json'), JSON.stringify({ name: 'win-hooks', version }));
+  return root;
+}
+
+// What an open session does on its next prompt: run the hook command it
+// loaded, under the root that command names, through cmd.exe.
+const replayHook = (sb, root, ...args) => spawnSync(join(process.env.SystemRoot || 'C:\\Windows', 'System32/cmd.exe'),
+  ['/d', '/s', '/c', '"cmd /c "' + join(root, 'hooks/run-hook.cmd') + '" win-hooks ' + args.join(' ') + '"'],
+  { encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true,
+    env: { ...process.env, HOME: sb.home, USERPROFILE: sb.home, PATH: sb.dir + ';' + process.env.PATH } });
+
+// A skill folder a live session listed at its start, removed or emptied by
+// an installer swapping it, while the same skill is still installed in another
+// skills root the host does not read (CASE-37).
+const SKILL_ROOTS = { claude: ['.claude/skills'], codex: ['.agents/skills', '.codex/skills'] };
+const OTHER_ROOT = { claude: '.agents/skills', codex: '.claude/skills' };
+const writeSkill = (dir, name) => {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'SKILL.md'), '---\nname: ' + name + '\ndescription: "x"\n---\n');
+};
+summarize('win-hooks test suite', {
+});

@@ -1,0 +1,26 @@
+name: win-hooks
+
+# The plugin under plugins/win-hooks is Windows-only (it exits 0 off-Windows), so its suite only means anything on a
+# Windows runner. The manifest check keeps its version and descriptions equal to its package.json.
+on:
+  push:
+    branches: [main]
+    paths: [plugins/win-hooks/**, .claude-plugin/marketplace.json, .agents/plugins/marketplace.json, .github/workflows/win-hooks.yml]
+  pull_request:
+    paths: [plugins/win-hooks/**, .claude-plugin/marketplace.json, .agents/plugins/marketplace.json, .github/workflows/win-hooks.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # RUNNER_MODE=self-hosted moves a private repository onto lab runners while hosted minutes are blocked (repokit runner.mjs).
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","Windows"]') || 'windows-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: node plugins/win-hooks/test/run.mjs
+      - run: node plugins/win-hooks/scripts/sync-manifests.mjs --check
