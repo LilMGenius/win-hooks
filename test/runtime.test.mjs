@@ -117,9 +117,12 @@ test('the deadline ends the whole process tree', async (t) => {
   assert.equal(existsSync(started), true);
   // The run reports only once the tree is gone, so the grandchild is already dead here.
   const pid = Number(readFileSync(started, 'utf8'));
-  const alive = (() => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } })();
+  // On Linux a killed grandchild stays a zombie until the process it was handed to reaps it, and a
+  // zombie still answers signal 0. It runs nothing, so it counts as ended, as the runtime counts it.
+  const state = (() => { try { return readFileSync('/proc/' + pid + '/stat', 'utf8').replace(/^.*\) /s, '')[0]; } catch { return null; } })();
+  const alive = (() => { try { process.kill(pid, 0); return state !== 'Z' && state !== 'X'; } catch (e) { return e.code === 'EPERM'; } })();
   if (alive) try { process.kill(pid, 'SIGKILL'); } catch {}
-  assert.equal(alive, false, 'the grandchild outlived the deadline');
+  assert.equal(alive, false, 'the grandchild outlived the deadline (process state ' + state + ')');
   assert.equal(existsSync(marker), false);
 });
 
