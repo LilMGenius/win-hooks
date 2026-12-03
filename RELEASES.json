@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.92.0",
+      "tag": "v0.92.0",
+      "at": "2026-12-04T02:39:07+09:00",
+      "through": "1c88e22fd32df78e980cc2bafdd798c55a77b244",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "release",
+          "subject": "versions never reached npm, so npx could not run agenv",
+          "breaking": false,
+          "sha": "ee0ce7d710b769110740781a76e8062d3aa2c266"
+        }
+      ]
+    },
+    {
       "version": "0.91.2",
       "tag": "v0.91.2",
       "at": "2026-12-03T19:24:11+09:00",

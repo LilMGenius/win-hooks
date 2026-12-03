@@ -1,6 +1,43 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.92.0": {
+      "commits": [
+        {
+          "type": "test",
+          "scope": "runtime",
+          "subject": "the tree test read a killed zombie grandchild as alive",
+          "breaking": false,
+          "bullets": [
+            "test/runtime.test.mjs counts a grandchild in state Z or X as ended, as src/runtime.mjs does: a killed process stays a zombie until the process it was handed to reaps it, and a zombie still answers signal 0",
+            "Measured on Linux (Ubuntu under WSL, Node 26.13.0): 2 of 40 runs of the test scenario found the grandchild a zombie when the run returned, the failure the Linux qa leg hit on 3 of 14 case pull request heads on 2026-12-03",
+            "The failure message names the process state it read"
+          ]
+        },
+        {
+          "type": "docs",
+          "scope": "license",
+          "subject": "the package declared MIT but shipped no license text",
+          "breaking": false,
+          "bullets": [
+            "LICENSE carries the MIT text with the holder package.json names, byte-equal to the file win-hooks shipped before it became this repository",
+            "package.json files and packaging/allowlist.json name LICENSE, so the published tarball carries it and the channels case still finds the tarball equal to the allowlist"
+          ]
+        },
+        {
+          "type": "feat",
+          "scope": "release",
+          "subject": "versions never reached npm, so npx could not run agenv",
+          "breaking": false,
+          "bullets": [
+            "package.json drops private and publishes public with provenance, and the package check now requires that instead of a private package",
+            "release.yml gains an npm job that runs only when the release job tagged a version, checks out that tag and publishes it through npm trusted publishing on a GitHub-hosted runner, skipping a version npm already has",
+            "Agenv --version prints the package version, so npx show-me-the-env --version answers",
+            "README, the install reference, AGENTS.md and the load, save and contribute skills name the npm package as the public route, and the channels case checks that the install reference names it"
+          ]
+        }
+      ]
+    },
     "0.91.2": {
       "commits": [
         {
