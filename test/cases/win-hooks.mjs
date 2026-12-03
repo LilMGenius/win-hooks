@@ -62,7 +62,7 @@ export async function happy(ctx) {
   ctx.check("default-profile-plans-no-win-hooks", !out.defaultPlan.includes("win-hooks"), out.defaultPlan)
   if (!out.win) return ctx.notRun("windows-lifecycle", "win-hooks installs on Windows only; this runner checks the explicit cells and the default profile")
   ctx.check("pinned-install-launch-verified", out.install.status === "changed" && /win-hooks 1\.14\.0 is found by a fresh launch/.test(out.install.summary), out.install)
-  ctx.check("activation-names-one-host", out.activate.status === "changed" && JSON.stringify(out.calls.filter((c) => /^(claude|codex) /.test(c))) === JSON.stringify(["codex plugin marketplace add LilMGenius/win-hooks --ref v1.14.0", "codex plugin add win-hooks@win-hooks"]), out.calls)
+  ctx.check("activation-names-one-host", out.activate.status === "changed" && JSON.stringify(out.calls.filter((c) => /^(claude|codex) /.test(c))) === JSON.stringify(["codex plugin marketplace add LilMGenius/show-me-the-env", "codex plugin add win-hooks@win-hooks"]), out.calls)
   ctx.check("repair-through-the-cli", out.repair.status === "changed" && out.calls.includes("win-hooks patch claude codex"), out.repair)
 }
 

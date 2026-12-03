@@ -49,8 +49,8 @@ test('install runs npm at the pinned release and counts only a fresh launch of t
   assert.deepEqual([seen.installed, seen.executable, seen.route.version, seen.hosts.claude.healthy, seen.hosts.codex.healthy], [true, true, '1.14.0', true, true]);
 });
 
-test('activation registers the plugin only with the hosts named, pinned on Codex, and repair calls win-hooks patch', { skip: !win && 'the package installs on win32 only' }, async (t) => {
-  assert.deepEqual(activationSteps(['codex'], '1.14.0').map((s) => s.run.join(' ')), ['codex plugin marketplace add LilMGenius/win-hooks --ref v1.14.0', 'codex plugin add win-hooks@win-hooks']);
+test('activation registers the plugin only with the hosts named, from this repository on both hosts, and repair calls win-hooks patch', { skip: !win && 'the package installs on win32 only' }, async (t) => {
+  assert.deepEqual(activationSteps(['codex']).map((s) => s.run.join(' ')), ['codex plugin marketplace add LilMGenius/show-me-the-env', 'codex plugin add win-hooks@win-hooks']);
   assert.throws(() => activationSteps(['cursor']), /claude and codex only/);
   const m = machine(t);
   const wh = (await builtinRegistry()).get('win-hooks');
@@ -58,7 +58,7 @@ test('activation registers the plugin only with the hosts named, pinned on Codex
   assert.equal(nobody.status, 'satisfied');
   assert.deepEqual(m.calls(), [], 'declined activation registers nothing');
   await applyOperation(wh, 'configure', m.ctx, { version: '1.14.0', hosts: ['claude'] }, { observation: { installed: true } });
-  assert.deepEqual(m.calls().map((c) => c.join(' ')), ['claude plugin marketplace add LilMGenius/win-hooks', 'claude plugin install win-hooks@win-hooks']);
+  assert.deepEqual(m.calls().map((c) => c.join(' ')), ['claude plugin marketplace add LilMGenius/show-me-the-env', 'claude plugin install win-hooks@win-hooks']);
   await applyOperation(wh, 'install', m.ctx, { version: '1.14.0' }, { observation: { installed: false } });
   writeFileSync(m.env.FAKE_HOOKS_STATE, 'broken');
   const fixed = await applyOperation(wh, 'repair', m.onPath(), {}, { observation: { installed: true } });

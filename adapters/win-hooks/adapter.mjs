@@ -1,13 +1,13 @@
-// win-hooks (https://github.com/LilMGenius/win-hooks), an optional Windows repair for Claude Code
-// and Codex plugin hooks. agenv only calls its published CLI (@lilmgenius/win-hooks, whose package
-// declares os win32): it copies none of its patch rules. Nothing installs or activates it unless a
+// win-hooks (plugins/win-hooks in this repository), an optional Windows repair for Claude Code
+// and Codex plugin hooks. agenv calls its published CLI (@lilmgenius/win-hooks, whose package
+// declares os win32) and registers the plugin this repository ships. Nothing installs or activates it unless a
 // profile names it: a lifecycle adapter runs only for a tool a profile selects, and registering
 // its plugin with a host is a separate configure action that names the hosts. Its version is
 // pinned on its own, apart from the hosts it repairs. On macOS and Linux every cell is
 // unsupported with the reason the project gives: hooks already run natively there.
 //   install, update  npm install -g @lilmgenius/win-hooks@<pin>, after node, which brings npm
 //   configure        registers the plugin with each named host through that host's own commands
-//                    (the routes the README documents), pinned to the same release on Codex
+//                    (the routes the README documents), from this repository's main on both hosts
 //   repair           win-hooks patch <host>: report, repair what is not healthy, prove the result
 //   detect           the CLI's version from its package.json and win-hooks status, which changes nothing
 import { readFileSync } from 'node:fs';
@@ -18,8 +18,8 @@ import { freshWhich, lifecycleAdapter, notApplicable, route, unsupported, versio
 import { probe, run } from '../../src/runtime.mjs';
 
 export const PACKAGE = '@lilmgenius/win-hooks';
-export const REPO = 'LilMGenius/win-hooks';
-export const SOURCES = Object.freeze({ readme: 'https://github.com/LilMGenius/win-hooks#readme', npm: 'https://www.npmjs.com/package/@lilmgenius/win-hooks' });
+export const REPO = 'LilMGenius/show-me-the-env';
+export const SOURCES = Object.freeze({ readme: 'https://github.com/LilMGenius/show-me-the-env/blob/main/plugins/win-hooks/README.md', npm: 'https://www.npmjs.com/package/@lilmgenius/win-hooks' });
 export const NOT_WINDOWS = 'win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only';
 const HOSTS = Object.freeze({ claude: 'claude-code', codex: 'codex' });
 
@@ -113,26 +113,27 @@ async function installed(after, { version }, ctx) {
 
 const npm = route({ os: ['windows'], manager: 'npm', managerFrom: 'node', requires: ['node'], owner: 'npm', pin: 'exact', permissions: ['network'], installRoot: "npm's global prefix (%APPDATA%\\npm), for this user", integrity: 'npm checks the package tarball against the registry integrity hash', source: SOURCES.npm, plan: () => [], apply: npmApply, verify: installed });
 
-// The host commands that register the plugin, as the README gives them; Codex takes a ref, so the
-// marketplace stays on the pinned release.
-export function activationSteps(hosts, version) {
+// The host commands that register the plugin, as the README gives them. Both hosts follow this
+// repository's main, where the plugin ships from plugins/win-hooks: the tags of the win-hooks
+// releases went away when win-hooks became this repository, so a Codex ref would name nothing.
+export function activationSteps(hosts) {
   const steps = [];
   for (const host of hosts) {
     if (!HOSTS[host]) throw new Error('win-hooks repairs claude and codex only, not ' + host);
     if (host === 'claude') steps.push({ run: ['claude', 'plugin', 'marketplace', 'add', REPO] }, { run: ['claude', 'plugin', 'install', 'win-hooks@win-hooks'] });
-    else steps.push({ run: ['codex', 'plugin', 'marketplace', 'add', REPO, ...(version ? ['--ref', 'v' + version] : [])] }, { run: ['codex', 'plugin', 'add', 'win-hooks@win-hooks'] });
+    else steps.push({ run: ['codex', 'plugin', 'marketplace', 'add', REPO] }, { run: ['codex', 'plugin', 'add', 'win-hooks@win-hooks'] });
   }
   return steps;
 }
 
 // Activation needs the hosts named: an empty list registers nothing, so selecting the tool alone
 // never changes a host's plugins.
-async function activateApply(ctx, { hosts = [], version }, { runSteps }) {
+async function activateApply(ctx, { hosts = [] }, { runSteps }) {
   if (!hosts.length) return { status: 'satisfied', summary: 'no host named for win-hooks activation; nothing registered', records: [] };
-  return { records: await runSteps(activationSteps(hosts, version), ctx), detail: { hosts } };
+  return { records: await runSteps(activationSteps(hosts), ctx), detail: { hosts } };
 }
 
-const activate = route({ os: ['windows'], requires: ['win-hooks'], permissions: ['network', 'write-home'], installRoot: 'each named host plugin directory', integrity: 'each host fetches the marketplace from GitHub; Codex at the pinned tag', source: SOURCES.readme, plan: () => [], apply: activateApply, satisfied: activated, verify: (after, inputs) => activated(after, inputs) });
+const activate = route({ os: ['windows'], requires: ['win-hooks'], permissions: ['network', 'write-home'], installRoot: 'each named host plugin directory', integrity: "each host fetches the marketplace from GitHub at this repository's main", source: SOURCES.readme, plan: () => [], apply: activateApply, satisfied: activated, verify: (after, inputs) => activated(after, inputs) });
 
 async function patchApply(ctx, { hosts = Object.keys(HOSTS) }, { runSteps }) {
   return { records: await runSteps([{ run: ['win-hooks', 'patch', ...hosts] }], ctx) };
