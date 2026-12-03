@@ -91,6 +91,12 @@ test('CASE-03: the repo pins LF, and the files bash executes carry no CRLF', () 
   }
 });
 
+test('CASE-17: no blanket error suppression in the engine', () => {
+  for (const file of readdirSync(join(REPO, 'src'))) {
+    assertLacks(join(REPO, 'src', file), '|| true');
+  }
+});
+
 // -- Claude Code pipeline ----------------------------------------------
 
 test('CASE-07: a bash-prefixed .sh hook gets a descriptor', (sb) => {
@@ -216,6 +222,13 @@ test('CASE-16: a missing hook entry is rebuilt from hooks.json.bak', (sb) => {
   assert(entry.exec === 'bash' && entry.target === 'hooks/my-hook.sh',
     'expected the pre-patch command recovered: ' + JSON.stringify(entry));
   healthy(sb, 'claude');
+});
+
+test('CASE-17: an unparseable hooks.json is reported, not swallowed', (sb) => {
+  sb.install('invalidJson', 'case17');
+  const { out } = sb.run('heal', 'claude');
+  assert(out.includes('not valid JSON'), 'the failure must reach stderr: ' + out);
+  assert(statusOf(sb).includes('json_invalid'), 'and must still be reported afterwards');
 });
 
 // -- State directory and the per-prompt guard --------------------------

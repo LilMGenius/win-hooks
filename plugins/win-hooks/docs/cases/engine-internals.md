@@ -17,3 +17,8 @@
 - **Note**: `verify` heals the *disk* only, so a running session stays broken under the CASE-13 mid-session caveat.
 - **Issue types**: `wrapper_missing` and `cmd_missing` — same detection pass, same root-cause family, both auto-repaired.
 
+## CASE-17: Silent error suppression hides failures
+- **Symptom**: No error output, but hooks don't work.
+- **Root cause**: An earlier version applied `>/dev/null 2>&1 || true` to everything.
+- **Fix**: Failures surface on stderr and in the heartbeat. Suppression is scoped to exactly the places where a no-op is the *correct* outcome (a missing runtime, an unwritable log), never to real work.
+
