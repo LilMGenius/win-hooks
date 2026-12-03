@@ -180,6 +180,14 @@ test('an already-healthy plugin is left untouched', (sb) => {
   assert(!out.includes('patched'), 'a second run should report no work: ' + out);
 });
 
+// -- State directory and the per-prompt guard --------------------------
+
+test('CASE-11: every heal records its own install path for the slash commands', (sb) => {
+  sb.install('shScript', 'case11');
+  sb.run('heal', 'claude');
+  assertContains(sb.state('root'), REPO);
+});
+
 test('--changed-only skips when no plugin hooks changed', (sb) => {
   sb.install('shScript', 'guard');
   sb.run('heal', 'claude');
