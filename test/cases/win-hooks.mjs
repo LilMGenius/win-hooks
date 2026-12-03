@@ -78,12 +78,12 @@ export async function failure(ctx) {
   ctx.expectFail(out.win ? ["installed-off-windows", "unhealed-repair-succeeds"] : ["installed-off-windows"])
 }
 
-// Tier G: Node through winget, then win-hooks 1.14.0 through npm on a clean Windows guest; a fresh
+// Tier G: Node through winget, then win-hooks 1.17.0 through npm on a clean Windows guest; a fresh
 // launch must start the pinned release and a second load must have nothing to do. No host plugin
 // is registered, since the profile names no host. See test/fixtures/guest-load.mjs.
 export async function live(ctx, target) {
   if (target.variant === "failure") return ctx.inconclusive("the failure variant's planted defects run at tier F")
   const { guestLoad } = await import("../fixtures/guest-load.mjs")
-  return guestLoad(ctx, target, { windows: [{ id: "node", version: "24.22.1", command: "node" }, { id: "win-hooks", version: "1.14.0", command: "win-hooks" }] })
+  return guestLoad(ctx, target, { windows: [{ id: "node", version: "24.22.1", command: "node" }, { id: "win-hooks", version: "1.17.0", command: "win-hooks" }] })
 }
 
