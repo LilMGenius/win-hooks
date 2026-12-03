@@ -552,6 +552,30 @@ test('CASE-32: session start announces the run, and nothing else writes to stdou
   }
 });
 
+// Codex skips an untrusted hook in silence, so the tempting repair is to write
+// the trust hash back. A tool that can trust itself is a supply-chain hole, and
+// a sentence in docs/cases/plugin-discovery-and-hosts.md does not survive the
+// next session that meets the symptom - so the ban is a gate over the shipped bytes.
+test('CASE-33: nothing shipped can grant win-hooks its own Codex hook trust', () => {
+  const shipped = ['bin/win-hooks.mjs', 'hooks/run.mjs', 'hooks/run-hook.cmd',
+    ...readdirSync(join(REPO, 'src')).map((f) => 'src/' + f)];
+  for (const rel of shipped) {
+    const body = read(join(REPO, rel));
+    assert(!body.includes('trusted_hash'), rel + ' must never write a Codex trust hash');
+    assert(!body.includes('hooks.state'), rel + ' must never touch Codex hook trust state');
+  }
+
+  // config.toml is named in one module, as a path whose mtime is watched
+  // (CASE-26) and a file whose inline hooks are read (CASE-31), and that module
+  // cannot write at all.
+  const named = shipped.filter((rel) => read(join(REPO, rel)).includes('config.toml'));
+  assert(named.length === 1 && named[0] === 'src/hosts.mjs',
+    'only the host descriptor may name config.toml, got: ' + named.join(', '));
+  const hosts = read(join(REPO, 'src/hosts.mjs'));
+  assert(!/writeText|writeJson|writeFileSync|appendFileSync/.test(hosts),
+    'src/hosts.mjs reads the Codex registry and must never write it');
+});
+
 // How many times the engine has run a repair: every heal appends one line.
 const healRuns = (sb) => {
   try {
