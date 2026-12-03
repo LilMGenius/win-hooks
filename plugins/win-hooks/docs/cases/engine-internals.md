@@ -26,3 +26,12 @@
 - **Root cause**: An earlier version applied `>/dev/null 2>&1 || true` to everything.
 - **Fix**: Failures surface on stderr and in the heartbeat. Suppression is scoped to exactly the places where a no-op is the *correct* outcome (a missing runtime, an unwritable log), never to real work.
 
+## CASE-25: SessionStart self-heal silently times out / leaves no proof of run
+- **Symptom**: The auto-patch never seems to fire — a plugin that reverts to an incompatible form stays unpatched across sessions, with no `.bak` and no descriptor, yet running the repair by hand fixes it instantly. No error, and no way to tell whether the hook ran at all.
+- **Root cause**: Two compounding gaps. (1) **Too slow.** The shell pipeline double-scanned every plugin and spawned `node`/`powershell` per plugin (~21-28s across ~18 plugins), crossing the SessionStart timeout under load — and a timeout-kill emits no error, so Claude Code killed the hook **silently**. (2) **No observability.** The happy path wrote nothing, so a healthy run, a timeout-kill, and "never dispatched" were indistinguishable.
+- **Fix**:
+  - **Make it fast instead of making the timeout bigger.** The Node rewrite put a full repair run well under a second, ~100× under the flat `60` second timeout in `hooks/hooks.json`. An earlier version self-sized that timeout by rewriting its own `hooks.json`; that machinery is **deleted**. It compensated for fork cost rather than removing it, dirtied the working tree, forced `--changed-only` to special-case win-hooks' own plugin to avoid a self-trigger loop, and made the shipped default meaningless.
+  - **The `timeout` field is in SECONDS**, in both hosts. It shipped as `60000` — nominally 16.6 hours — which is not a longer safety margin but the absence of one: a hung run would have hung the session instead of being killed. Any new value goes in seconds.
+  - **Heartbeat.** Every run appends one line to `~/.claude/win-hooks/last-run.log` — disk only, rotated at 50 lines — recording duration, plugins scanned, plugins patched, settings repairs, verify fixes, and remaining issues. Reading it answers "did it heal?"; `patch` surfaces the last few lines. It does *not* answer "did the hook fire", because a hand-run repair writes the same line — that is CASE-32.
+- **Note**: win-hooks' own reliability infrastructure, not a detected defect, so it adds **no issue type**.
+

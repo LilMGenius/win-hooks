@@ -295,6 +295,17 @@ test('CASE-11: every heal records its own install path for the slash commands', 
   assertContains(sb.state('root'), REPO);
 });
 
+test('CASE-25: every heal leaves a heartbeat line on disk', (sb) => {
+  sb.install('shScript', 'case25');
+  const { out } = sb.run('heal', 'claude');
+  const log = read(sb.state('last-run.log')).trim().split('\n');
+  assert(log.length === 1, 'expected exactly one heartbeat, got: ' + log.length);
+  for (const field of ['dur=', 'plugins=', 'patched=', 'settings=', 'fixed=', 'issues=']) {
+    assert(log[0].includes(field), 'heartbeat is missing ' + field + ': ' + log[0]);
+  }
+  assert(!out.includes('dur='), 'the heartbeat belongs on disk, not in the output');
+});
+
 test('--changed-only skips when no plugin hooks changed', (sb) => {
   sb.install('shScript', 'guard');
   sb.run('heal', 'claude');
