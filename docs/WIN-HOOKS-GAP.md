@@ -1,6 +1,6 @@
 # win-hooks cases against show-me-the-env
 
-win-hooks became this repository on 2026-12-03, and its plugin ships from [plugins/win-hooks](../plugins/win-hooks/README.md). This table holds every case number win-hooks catalogued, CASE-01 to CASE-37, beside what proves it here. Each case closes its gap in a pull request of its own, and the npm pin that four cases share closes in one more. A pull request merges only when the case's test and the rest of CI pass on GitHub's runners. win-hooks' history, with its tests and catalogue as they stood, is the branch `archive/win-hooks-20261203-130954`.
+win-hooks became this repository on 2026-12-03, and its plugin ships from [plugins/win-hooks](../plugins/win-hooks/README.md). This table holds every case number win-hooks catalogued, CASE-01 to CASE-37, beside what proves it here. Each case closes its gap in a pull request of its own, and the npm pin that four cases share closes in one more. A pull request merges only when the case's test and the rest of CI pass on GitHub's runners. win-hooks' history, with its tests and catalogue as they stood, is the branch `win-hooks/20261203-130954`.
 
 - G1: no test in this repository's CI proves the case. The plugin's runtime arrived byte for byte from win-hooks 1.17.0, while the win-hooks tests named after each case stayed on the archive branch.
 - G2: agenv's repair and detect run the npm package `@lilmgenius/win-hooks` at the profile's pin 1.14.0, which predates the fix. The hooks themselves run from the plugin this repository's main ships, at 1.17.0.

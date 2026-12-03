@@ -24,7 +24,7 @@
 
 **Commit messages:** a `type(scope): problem` subject of at most 72 characters, then one bullet per line, no wrapping inside a bullet, no co-author tags, no version-bump lines. The repository root's `hooks/commit-msg` checks each commit, and `.github/workflows/commits.yml` every pushed one.
 
-**Releases.** This plugin ships from `plugins/win-hooks` of show-me-the-env, whose release workflow versions the repository as a whole. The plugin keeps its own version in `package.json`, and the hosts read it from the manifests. win-hooks published `@lilmgenius/win-hooks` to npm from its own tags up to 1.17.0; that workflow and its runbook stay on the branch `archive/win-hooks-20261203-130954`, and nothing in this repository publishes the package.
+**Releases.** This plugin ships from `plugins/win-hooks` of show-me-the-env, whose release workflow versions the repository as a whole. The plugin keeps its own version in `package.json`, and the hosts read it from the manifests. win-hooks published `@lilmgenius/win-hooks` to npm from its own tags up to 1.17.0; that workflow and its runbook stay on the branch `win-hooks/20261203-130954`, and nothing in this repository publishes the package.
 
 ---
 

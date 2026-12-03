@@ -28,9 +28,11 @@ async function inspect(ctx, repo, { copyTool }) {
   const privatePaths = tracked.filter((p) => PRIVATE_DIRS.some((d) => p.startsWith(d)))
   ctx.check("no-private-paths", files.record.exit === 0 && tracked.length > 0 && privatePaths.length === 0, { tracked: tracked.length, privatePaths })
 
-  // The archive/ branches keep win-hooks' own history as it stood when win-hooks became this
-  // repository; it has been public since 2026-03 and is not this product's history.
-  const hist = await ctx.run("git", ["-C", repo, "log", "--exclude=refs/remotes/origin/archive/*", "--exclude=refs/heads/archive/*", "--all", "-p", "--format=", "--no-color", "--no-ext-diff"], { timeoutMs: 120_000 })
+  // An archive branch, named <what it was>/<yyyymmdd-hhmmss> (win-hooks/20261203-130954), keeps a
+  // history as it stood when it ended, here win-hooks' own, public since 2026-03; it is not this
+  // product's history.
+  const ARCHIVE = "*/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]"
+  const hist = await ctx.run("git", ["-C", repo, "log", "--exclude=refs/remotes/origin/" + ARCHIVE, "--exclude=refs/heads/" + ARCHIVE, "--all", "-p", "--format=", "--no-color", "--no-ext-diff"], { timeoutMs: 120_000 })
   const text = hist.stdout.toString("utf8")
   const homes = [...new Set(text.match(HOME_PATH) ?? [])]
   const emails = [...new Set((text.match(EMAIL) ?? []).filter((e) => !SYNTHETIC_EMAIL.test(e)))]
