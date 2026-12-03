@@ -62,6 +62,14 @@ test('the shipped dispatcher reads the descriptor file src/rules.mjs names', () 
   assertContains(join(REPO, 'hooks/run.mjs'), "join(HOOK_DIR, '" + MAP_FILE + "'");
 });
 
+test('CASE-03: the repo pins LF, and the files bash executes carry no CRLF', () => {
+  assertContains(join(REPO, '.gitattributes'), '* text=auto eol=lf');
+  for (const name of ['hooks/run-hook.cmd']) {
+    assertContains(join(REPO, '.gitattributes'), name + ' text eol=lf');
+    assertLacks(join(REPO, name), '\r\n');
+  }
+});
+
 test('CASE-01: a BOM-corrupted hooks.json is sanitized before patching', (sb) => {
   const plugin = sb.install('shScript', 'case01');
   addBom(join(plugin, 'hooks/hooks.json'));

@@ -12,3 +12,7 @@
 - **Fix**: Same structural guarantee as CASE-01 — writes are always LF. `verify --fix` reports and repairs.
 - **Issue type**: `json_crlf`
 
+## CASE-03: CRLF in bash scripts breaks execution
+- **Symptom**: `bash: ./script: /bin/bash^M: bad interpreter`
+- **Root cause**: `core.autocrlf=true` converts LF→CRLF on checkout.
+- **Fix**: `.gitattributes` pins `* text=auto eol=lf`, with an explicit entry for the one file that must never be touched (`hooks/run-hook.cmd`).

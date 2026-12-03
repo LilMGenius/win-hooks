@@ -9,7 +9,7 @@ win-hooks became this repository on 2026-12-03, and its plugin ships from [plugi
 | --- | --- | --- | --- | --- | --- | --- |
 | CASE-01 | UTF-8 BOM in hook files | `plugins/win-hooks/src/env.mjs`, `plugins/win-hooks/src/patch.mjs`, `plugins/win-hooks/src/verify.mjs` | 1 test in `plugins/win-hooks/test/run.mjs`, run on Windows by the win-hooks workflow | carried by the pinned npm 1.14.0 | none | #3 |
 | CASE-02 | CRLF line endings in hooks.json | `plugins/win-hooks/src/env.mjs` | 1 test in `plugins/win-hooks/test/run.mjs`, run on Windows by the win-hooks workflow | carried by the pinned npm 1.14.0 | none | #4 |
-| CASE-03 | CRLF in bash scripts breaks execution | the engine in `plugins/win-hooks/src` | none: the 1 test named after it stayed on the archive branch | carried by the pinned npm 1.14.0 | G1 | not opened |
+| CASE-03 | CRLF in bash scripts breaks execution | the engine in `plugins/win-hooks/src` | 1 test in `plugins/win-hooks/test/run.mjs`, run on Windows by the win-hooks workflow | carried by the pinned npm 1.14.0 | none | #5 |
 | CASE-04 | a patched hooks.json kept the BOM of its original; win-hooks folded it into CASE-01 in bf63c42 (2026-04-09) | as CASE-01 | the CASE-01 test proves it | as CASE-01 | none | none of its own: #3 |
 | CASE-05 | Patched JSON validation failure | the engine in `plugins/win-hooks/src` | none: the 1 test named after it stayed on the archive branch | carried by the pinned npm 1.14.0 | G1 | not opened |
 | CASE-06 | installed_plugins.json v2 format | `plugins/win-hooks/src/hosts.mjs` | none: the 1 test named after it stayed on the archive branch | carried by the pinned npm 1.14.0 | G1 | not opened |
