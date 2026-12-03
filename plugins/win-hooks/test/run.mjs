@@ -517,6 +517,41 @@ test('CASE-31: a quoted-path hook inline in config.toml is reported, never rewri
     'patch must name the inline hook and the command to set, got:\n' + out);
 });
 
+// -- The merged patch verb ---------------------------------------------
+
+// A hook whose happy path is silent is indistinguishable from a hook the host
+// never dispatched, and the run log cannot tell them apart either: a manual
+// repair writes the same line. So one surface says so out loud - stdout at
+// session start, which both hosts inject into the session as it stands - and
+// every other surface stays silent, because a UserPromptSubmit hook's stdout
+// lands in the model's context on every prompt.
+test('CASE-32: session start announces the run, and nothing else writes to stdout', (sb) => {
+  sb.install('shScript', 'case32');
+
+  const quiet = sb.run('heal', 'claude');
+  assert(quiet.stdout.trim() === '', 'a plain heal must leave stdout empty, got: ' + quiet.stdout);
+
+  const loud = sb.run('heal', 'claude', '--announce');
+  assert(/^win-hooks: /m.test(loud.stdout), 'an announced heal must report the run: ' + loud.stdout);
+  assert(loud.stdout.includes('hook file(s)'), 'and say what was scanned: ' + loud.stdout);
+
+  // Healing every host in one invocation announces each of them, so a session
+  // that repaired two hosts cannot read as though it repaired one.
+  const both = sb.run('heal', '--announce');
+  assert(both.stdout.split('\n').filter((l) => l.includes('hook file(s)')).length === 2,
+    'every host must announce its own run: ' + both.stdout);
+
+  // The shipped manifests are what actually decide this, per host and event.
+  for (const name of ['hooks/hooks.json', 'hooks/codex-hooks.json']) {
+    const data = JSON.parse(read(join(REPO, name)));
+    for (const { event, hook } of eachHook(data)) {
+      const announced = (hook.command + ' ' + (hook.commandWindows || '')).includes('--announce');
+      assert(announced === (event === 'SessionStart'),
+        name + ' ' + event + ' should ' + (event === 'SessionStart' ? '' : 'not ') + 'announce');
+    }
+  }
+});
+
 // How many times the engine has run a repair: every heal appends one line.
 const healRuns = (sb) => {
   try {
