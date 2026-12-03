@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.15",
+      "tag": "v0.89.15",
+      "at": "2026-12-03T13:32:18+09:00",
+      "through": "265eacd8bdbf1f87b26f52fbc9c8feb29cb0516d",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "names",
+          "subject": "the repository kept retired names in a contract of its own",
+          "breaking": false,
+          "sha": "265eacd8bdbf1f87b26f52fbc9c8feb29cb0516d"
+        }
+      ]
+    },
+    {
       "version": "0.89.14",
       "tag": "v0.89.14",
       "at": "2026-12-03T12:04:58+09:00",
