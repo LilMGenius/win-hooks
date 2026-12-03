@@ -41,6 +41,11 @@ test('CASE-07: a .sh target is incompatible, a .cmd command is not', () => {
   assert(!isIncompatible('node ' + R + '/hooks/check.js', claude), 'node resolves under both dispatchers');
 });
 
+test('CASE-08: a bare command is flagged only when it is not installed', () => {
+  assert(isIncompatible('wh-nonexistent --check', claude), 'missing binary should be flagged');
+  assert(!isIncompatible('wh-nonexistent --check', { ...claude, isInstalled: () => true }), 'installed binary is fine');
+});
+
 test('hook names are extensionless and derived from the target', () => {
   assert(hookName('bash ' + R + '/hooks/my_hook.sh', 'CLAUDE_PLUGIN_ROOT') === 'my-hook', 'underscore -> dash, no extension');
   assert(hookName('tool mcp -k inject-defaults', 'CLAUDE_PLUGIN_ROOT') === 'inject-defaults', 'keyed invocation names itself');
@@ -133,6 +138,18 @@ test('CASE-06: a v1 installed_plugins.json is enumerated too', (sb) => {
   sb.downgradeRegistry();
   sb.run('heal', 'claude');
   assert(hookMap(plugin).check, 'a v1 registry should enumerate the same plugins');
+});
+
+test('CASE-08: a missing-binary hook gets a dependency-checked descriptor', (sb) => {
+  const plugin = sb.install('bareMissing', 'case08');
+  sb.run('heal', 'claude');
+  const entries = Object.values(hookMap(plugin));
+  assert(entries.length === 1, 'expected exactly one entry, got: ' + JSON.stringify(entries));
+  assert(entries[0].requires === 'wh-test-nonexistent-binary-xyz',
+    'the dependency is re-checked at run time, not decided at patch time: ' + JSON.stringify(entries[0]));
+  assert(entries[0].command.includes('--check'),
+    'and the original command survives whole: ' + entries[0].command);
+  healthy(sb, 'claude');
 });
 
 test('an already-healthy plugin is left untouched', (sb) => {
