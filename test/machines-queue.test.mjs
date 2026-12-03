@@ -145,6 +145,72 @@ test('register: a runner\'s row in the register of machines sets its limits over
   assert.throws(() => runnerLimits({ id: 'A' }, { sessionCap: 2.5 }, defaults), /whole number/);
 });
 
+// On 2026-12-04 the person's own laptop froze in a game while about 80 agent node and chrome processes ran on it; the queue starts no
+// unit there (leader 04:4x). Every machine name here is invented.
+const LEADER_RUNNERS = [...RUNNERS, { id: 'RUNNER-L', host: 'runner-l.example', machine: 'MACHINE-L', gpu: true }];
+const plantRegister = (w, rows, runners = LEADER_RUNNERS) => {
+  const register = path.join(w.base, 'machines.json');
+  writeFileSync(register, JSON.stringify({ machines: rows }));
+  writeFileSync(w.fleetFile, JSON.stringify({ runners, runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'http://127.0.0.1:9' }, register }));
+};
+
+test('leader: the register\'s leader row makes its runner the leader, with no session slot; this machine is the leader when the register says so', (t) => {
+  const w = world(t);
+  plantRegister(w, [{ id: 'lead', host: 'machine-l', role: 'leader (the person\'s own laptop)' }, { id: 'a', host: 'MACHINE-A', role: 'runner' }]);
+  const fleet = w.fleet();
+  assert.deepEqual(fleet.runners.map((r) => [r.id, r.cap, Boolean(r.leader)]), [['RUNNER-A', 6, false], ['RUNNER-B', 6, false], ['RUNNER-L', 0, true]]);
+  assert.match(fleet.runners[2].leader, /register row lead has role "leader/);
+  assert.deepEqual(fleet.leaders, ['machine-l']);
+  // A runner that is this machine (localhost, or this machine's own name) is the leader when the register names this machine as leader.
+  const local = [...RUNNERS, { id: 'HERE', host: 'localhost' }, { id: 'SELF', host: 'self.example', machine: 'THIS-PC' }];
+  plantRegister(w, [{ id: 'me', host: 'this-pc', role: 'leader' }], local);
+  const here = readFleet(w.fleetFile, { queueFile: w.queueFile, home: w.home, hostname: 'THIS-PC' });
+  assert.deepEqual(here.runners.map((r) => [r.id, Boolean(r.leader)]), [['RUNNER-A', false], ['RUNNER-B', false], ['HERE', true], ['SELF', true]]);
+  assert.match(here.runners[2].leader, /it is this machine \(THIS-PC\), the leader in the register/);
+  // Without a leader row, this machine is no leader, and a settings role says it as well as a register row.
+  plantRegister(w, [{ id: 'me', host: 'this-pc', role: 'runner' }], [...local.slice(0, 3), { id: 'OWN', host: 'own.example', role: 'leader' }]);
+  const plain = readFleet(w.fleetFile, { queueFile: w.queueFile, home: w.home, hostname: 'THIS-PC' });
+  assert.deepEqual(plain.runners.map((r) => [r.id, Boolean(r.leader)]), [['RUNNER-A', false], ['RUNNER-B', false], ['HERE', false], ['OWN', true]]);
+});
+
+test('leader: a pass starts no unit on the leader even when only the leader has a free slot, and says so in the pass line', async (t) => {
+  const w = world(t);
+  w.units([unit('U1'), unit('U2', { machineClass: 'GPU' })]);
+  plantRegister(w, [{ id: 'lead', host: 'MACHINE-L', role: 'leader' }]);
+  const fleet = w.fleet();
+  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(6), 'RUNNER-B': load(6), 'RUNNER-L': load(0) }) });
+  const r = await fillPass({ fleet, queueFile: w.queueFile, io });
+  assert.deepEqual([r.picks, r.launched, w.calls.started], [[], [], []], 'the free leader slot places no unit there');
+  const log = readFileSync(fleet.log, 'utf8');
+  assert.match(log, /RUNNER-L leader, takes no unit \(its register row lead has role "leader"\), 0 sessions/);
+  assert.match(log, /pass done: launched none, 0 started so far, 2 waiting, free RUNNER-A 0 RUNNER-B 0 RUNNER-L 0/);
+  const capped = await fillPass({ fleet, queueFile: w.queueFile, io: w.io({ readLoads: async () => ({ 'RUNNER-A': load(6), 'RUNNER-B': load(6), 'RUNNER-L': load(0) }) }), shadow: true, options: { cap: '6' } });
+  assert.deepEqual([capped.picks, capped.free], [[], { 'RUNNER-A': 0, 'RUNNER-B': 0, 'RUNNER-L': 0 }], '--cap gives the leader no slot');
+  // A runner with room takes the unit the leader could not.
+  const next = await fillPass({ fleet, queueFile: w.queueFile, io: w.io({ readLoads: async () => ({ 'RUNNER-A': load(0), 'RUNNER-B': load(6), 'RUNNER-L': load(0) }) }) });
+  assert.deepEqual(next.picks, [{ id: 'U1', runner: 'RUNNER-A' }, { id: 'U2', runner: 'RUNNER-A' }]);
+});
+
+test('leader: a unit placed on the leader by --place, its start note or its class is refused with one log line, never moved or started', async () => {
+  const runners = [{ ...RUNNERS[0], leader: null }, { ...RUNNERS[1], leader: null }, { id: 'RUNNER-L', host: 'runner-l.example', machine: 'MACHINE-L', gpu: true, cap: 0, leader: 'its settings role is "leader"' }];
+  const loads = { 'RUNNER-A': load(0), 'RUNNER-B': load(0), 'RUNNER-L': load(0) };
+  const units = [unit('U1'), unit('U2', { startNow: 'start on machine-l now' }), unit('U3', { machineClass: 'RUNNER-L GPU' }), unit('U4', { machineClass: 'leader' }), unit('U5', { startNow: 'queued; any runner, not the leader' }), unit('U6', { startNow: 'MACHINE-LX' }), unit('U7', { startNow: 'on DESK-HOME' })];
+  const r = await choose(units, { runners, loads, place: { U1: 'RUNNER-L' }, leaders: ['DESK-HOME'] });
+  assert.deepEqual(r.picks.map((p) => [p.unit.id, p.runner]), [['U5', 'RUNNER-A'], ['U6', 'RUNNER-B']], 'the leader lane unit stays unlaunched as before, and a note that only says the word leader is no placement');
+  assert.deepEqual(r.notes, [
+    'launch REFUSED U1: --place names RUNNER-L, the leader (its settings role is "leader"); the queue starts no unit on the leader',
+    'launch REFUSED U2: its start note names MACHINE-L, the leader; the queue starts no unit on the leader',
+    'launch REFUSED U3: its machineClass names RUNNER-L, the leader; the queue starts no unit on the leader',
+    'launch REFUSED U7: its start note names DESK-HOME, the leader; the queue starts no unit on the leader',
+  ]);
+  assert.deepEqual(Object.keys(r.leaderRefused), ['U1', 'U2', 'U3', 'U7']);
+  const again = await choose(units, { runners, loads, place: { U1: 'RUNNER-L' }, leaders: ['DESK-HOME'], state: { launched: {}, leaderRefused: r.leaderRefused } });
+  assert.deepEqual(again.notes, [], 'a refusal is logged once while its reason stands');
+  assert.deepEqual(candidatesFor(unit('U1'), runners, { 'RUNNER-A': 0, 'RUNNER-B': 0, 'RUNNER-L': 9 }), ['RUNNER-A', 'RUNNER-B']);
+  assert.deepEqual(candidatesFor(unit('U1'), runners, {}, { U1: 'RUNNER-L' }), []);
+  assert.deepEqual(runnableBy([unit('U1'), unit('U2', { machineClass: 'GPU' })], { runners, loads, running: [], units: [], wantsOf: () => [] }), { 'RUNNER-A': 2, 'RUNNER-B': 1, 'RUNNER-L': 0 });
+});
+
 test('selection: launched, skipped and held units, units for the person\'s machine and units outside --only are passed over', async () => {
   const units = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6'].map((id) => unit(id));
   units[4].machineClass = 'leader';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { doneScript, FETCH_MS, fetchSession, gatherInputs, launchFile, loadScript, outStageScript, parseDone, parseLoad, publicRemote, secretFiles, startScript, statusScript } from '../src/machines/session.mjs';
+import { doneScript, FETCH_MS, fetchSession, gatherInputs, launchFile, leaderCheck, loadScript, outStageScript, parseDone, parseLoad, publicRemote, secretFiles, startScript, startSession, statusScript } from '../src/machines/session.mjs';
 import { findGit, gitIn } from '../src/git.mjs';
 import { run } from '../src/runtime.mjs';
 
@@ -22,6 +22,35 @@ test('load: a runner\'s load line gives its agent CLIs, free memory, live sessio
   assert.match(lowering, /-like 'D:\\runner\\\*'/);
   assert.match(lowering, /if \(\$g\.PriorityClass -eq 'Normal'\) \{ \$g\.PriorityClass = 'BelowNormal'/);
   assert.match(lowering, /'LOWERED ' \+ \$low$/);
+});
+
+// The queue, agenv run --session --runner <id> and --runner auto all start through startSession, so it refuses the leader itself: a runner
+// the settings mark as the leader before anything is sent, and a runner whose ssh answers from a machine the register names as the leader.
+test('leader: a session never starts on the leader, by its runner entry or by the machine its ssh reaches', async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-session-leader-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const promptFile = path.join(dir, 'prompt.txt');
+  writeFileSync(promptFile, 'Do it.\n');
+  const fleet = { root: 'C:/runner', agentCli: 'C:/runner/agents/cli/agent.exe', routes: { claude: 'http://127.0.0.1:9' }, token: 'relay', sessionEnv: {}, sessionPath: [], sessionPrompts: {}, cap: 6, leaders: ['MACHINE-L'] };
+  const calls = [];
+  const io = (answer) => ({ ps: async (tools, host, script) => { calls.push(script); return { ok: true, out: answer + '\r\n', err: '' }; }, scp: async (tools, args) => { calls.push(args); return { ok: true, err: '' }; } });
+  const opts = { name: 'unit-one', promptFile, model: 'opus', minutes: 30 };
+  const marked = await startSession(fleet, {}, { id: 'RUNNER-L', host: 'runner-l.example', leader: 'its register row lead has role "leader"' }, opts, io('relay 200'));
+  assert.deepEqual([marked, calls], [{ ok: false, message: 'RUNNER-L is the leader (its register row lead has role "leader"); no session starts there' }, []]);
+  const alias = await startSession(fleet, {}, { id: 'RUNNER-A', host: 'alias.example' }, opts, io('leader MACHINE-L'));
+  assert.deepEqual(alias, { ok: false, message: 'RUNNER-A (alias.example) answers as MACHINE-L, the leader in the register; no session starts there' });
+  assert.equal(calls.length, 1, 'only the start check ran');
+  assert.match(calls[0], /^if \(@\('MACHINE-L'\) -contains \$env:COMPUTERNAME\) \{ 'leader ' \+ \$env:COMPUTERNAME \} elseif \(Test-Path 'C:\/runner\/sessions\/unit-one'\)/);
+  assert.equal(leaderCheck([]), '', 'with no leader known the start check is as before');
+  assert.equal(leaderCheck(["it's; bad", 'OK-1']), "if (@('OK-1') -contains $env:COMPUTERNAME) { 'leader ' + $env:COMPUTERNAME } else");
+});
+
+test('leader: the start check\'s leader step is PowerShell that names this machine when it is a leader and passes on otherwise', { skip: process.platform !== 'win32' && 'PowerShell is a Windows program here' }, async () => {
+  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const said = async (script) => (await run({ executable: powershell, args: ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], timeoutMs: 60_000 })).stdout.text.trim();
+  const here = process.env.COMPUTERNAME ?? os.hostname();
+  assert.equal(await said(leaderCheck(['NOT-THIS-ONE', here.toLowerCase()]) + "if ($false) { 'no' } else { 'next check' }"), 'leader ' + here);
+  assert.equal(await said(leaderCheck(['NOT-THIS-ONE']) + "if ($true) { 'next check' }"), 'next check');
 });
 
 test('priority: a session starts at its runner\'s priority class, and at the default without one', () => {
