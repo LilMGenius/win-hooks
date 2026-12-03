@@ -88,6 +88,15 @@ test('CASE-02: a CRLF hooks.json is normalized before patching', (sb) => {
   healthy(sb, 'claude');
 });
 
+test('CASE-05: the patched hooks.json is still valid JSON', (sb) => {
+  const plugin = sb.install('shScript', 'case05');
+  addBom(join(plugin, 'hooks/hooks.json'));
+  toCrlf(join(plugin, 'hooks/hooks.json'));
+  sb.run('heal', 'claude');
+  const parsed = JSON.parse(read(join(plugin, 'hooks/hooks.json')));
+  assert(parsed.hooks.PreToolUse[0].hooks[0].command.includes('run-hook.cmd'), 'the parsed command should be the patched one');
+});
+
 test('an already-healthy plugin is left untouched', (sb) => {
   const plugin = sb.install('shScript', 'idempotent');
   sb.run('heal', 'claude');
