@@ -97,6 +97,13 @@ test('CASE-05: the patched hooks.json is still valid JSON', (sb) => {
   assert(parsed.hooks.PreToolUse[0].hooks[0].command.includes('run-hook.cmd'), 'the parsed command should be the patched one');
 });
 
+test('CASE-06: a v1 installed_plugins.json is enumerated too', (sb) => {
+  const plugin = sb.install('shScript', 'case06');
+  sb.downgradeRegistry();
+  sb.run('heal', 'claude');
+  assert(hookMap(plugin).check, 'a v1 registry should enumerate the same plugins');
+});
+
 test('an already-healthy plugin is left untouched', (sb) => {
   const plugin = sb.install('shScript', 'idempotent');
   sb.run('heal', 'claude');

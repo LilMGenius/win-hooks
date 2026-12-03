@@ -109,4 +109,5 @@ Coverage is measured against the CASE catalogue: the runner reads every `CASE-NN
 Every Windows compatibility issue win-hooks detects, fixes, or documents. Sections run outward from what a user sees in a broken session to the engine that keeps it fixed; within a section, in the order the engine meets them. **CASE-NN are stable IDs in discovery order, so they are intentionally not sequential here.**
 
 - [Encoding & Line Endings](docs/cases/encoding-and-line-endings.md)
+- [Plugin Discovery & Hosts](docs/cases/plugin-discovery-and-hosts.md)
 - [Engine Internals](docs/cases/engine-internals.md)
