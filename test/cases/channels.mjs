@@ -42,7 +42,8 @@ export async function happy(ctx) {
   const { tarball, meta } = await pack(ctx)
   const allow = JSON.parse(readFileSync(path.join(ROOT, "packaging", "allowlist.json"), "utf8")).include
   const roots = [...new Set(meta.files.map((f) => (f.path.includes("/") ? f.path.split("/")[0] + "/" : f.path)))].sort()
-  ctx.check("tarball-matches-allowlist", meta.name === "show-me-the-env" && meta.version === "0.0.0" && meta.files.every((f) => f.path === "package.json" || allow.some((a) => (a.endsWith("/") ? f.path.startsWith(a) : f.path === a))) && meta.files.some((f) => f.path === "references/install.md"), { roots, version: meta.version })
+  const version = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).version
+  ctx.check("tarball-matches-allowlist", meta.name === "show-me-the-env" && meta.version === version && meta.files.every((f) => f.path === "package.json" || allow.some((a) => (a.endsWith("/") ? f.path.startsWith(a) : f.path === a))) && meta.files.some((f) => f.path === "references/install.md"), { roots, version: meta.version })
   const dataRoot = profile(ctx)
   const empty = ctx.tmp("empty")
   const viaNpx = await npx(ctx, ["--yes", "--package", tarball, "agenv", "load", "--data-root", dataRoot, "--json"], { cwd: empty, env, expectExit: 3 })

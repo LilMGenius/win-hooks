@@ -1,0 +1,50 @@
+# Release versioning for a DaedalGames repository (canonical copy: LilMSkills repokit assets/release): on every push to main, tools/release/release.mjs reads the commits since the last release and decides the next
+# semver by Conventional Commits (feat minor, fix and perf patch, breaking minor below 1.0; docs, test, refactor, chore, ci, build and style alone
+# make no release). A release is one GitHub-signed chore(release): v<version> commit by the company bot Daedal Ping that writes package.json and
+# RELEASES.json (the one record the Docs Changelog is made from), then the tag v<version> and a GitHub Release whose notes come from the commit subjects.
+# Ported from daedal-games .github/workflows/release.yml (same bot, same signed createCommitOnBranch, same skip of the bot's own pushes).
+#
+# No loop: the bump commit is chore(release), which the tool counts as no change, and the job skips pushes by the bot itself. The bump commit does
+# not run the hosted check (the check workflow skips it) and a host that deploys from main skips its build (Vercel: vercel.json ignoreCommand), so no second production deploy runs migrations.
+# The job runs only while the repository variable RELEASES_ENABLED is 'true', so merging this file releases nothing until the owner turns it on.
+
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A push that arrives while a release runs waits its turn, so two runs never race for one tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.actor != 'daedal-ping[bot]' && vars.RELEASES_ENABLED == 'true'
+    # RUNNER_MODE=self-hosted moves a private repository onto lab runners while hosted minutes are blocked (repokit runner.mjs).
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","Linux"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - name: mint the Daedal Ping token
+        id: ping
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.PING_APP_ID }}
+          private-key: ${{ secrets.PING_APP_PRIVATE_KEY }}
+      # The tool plans from this checkout, writes the version commit with the compare-and-swap on the head it planned from (a push that lands in between
+      # refuses it and the run plans again on the new main), tags only a commit it just wrote and never moves a tag, and finishes a release commit left without its tag.
+      - name: release the next version
+        env:
+          GH_TOKEN: ${{ steps.ping.outputs.token }}
+        run: node tools/release/publish.mjs

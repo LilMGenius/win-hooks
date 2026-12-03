@@ -1,0 +1,139 @@
+{
+  "reader": "users",
+  "areas": [
+    {
+      "id": "save-load",
+      "en": "Save and load",
+      "ko": "저장과 불러오기",
+      "scopes": [
+        "save",
+        "load",
+        "restore",
+        "snapshot",
+        "follow",
+        "lists",
+        "migration",
+        "profiles",
+        "init",
+        "download",
+        "executor",
+        "lifecycle",
+        "runtime",
+        "inventory",
+        "schema",
+        "contribute",
+        "contract",
+        "environment"
+      ]
+    },
+    {
+      "id": "tools",
+      "en": "Tools and adapters",
+      "ko": "도구와 어댑터",
+      "scopes": [
+        "adapters",
+        "claude",
+        "codex",
+        "lazycodex",
+        "opencodex",
+        "cursor",
+        "gemini",
+        "gh",
+        "gjc",
+        "grok-build",
+        "hermes",
+        "aside",
+        "vscode",
+        "proxy",
+        "quota",
+        "launchers",
+        "win-hooks",
+        "plugin"
+      ]
+    },
+    {
+      "id": "machines",
+      "en": "Machines and runners",
+      "ko": "기계와 러너",
+      "scopes": [
+        "machines",
+        "machine",
+        "queue",
+        "lab",
+        "run",
+        "topology"
+      ]
+    },
+    {
+      "id": "upkeep",
+      "en": "Upkeep and checks",
+      "ko": "관리와 검사",
+      "scopes": [
+        "maintain",
+        "maintenance",
+        "verify",
+        "skills",
+        "skill-twins",
+        "names",
+        "openness",
+        "doctor",
+        "startup",
+        "path",
+        "platform",
+        "prerequisites"
+      ]
+    },
+    {
+      "id": "desktop",
+      "en": "Desktop and install",
+      "ko": "데스크톱과 설치",
+      "scopes": [
+        "ui",
+        "desktop",
+        "distribution",
+        "packaging",
+        "install",
+        "cli"
+      ]
+    },
+    {
+      "id": "platform",
+      "en": "Platform",
+      "ko": "플랫폼",
+      "scopes": []
+    }
+  ],
+  "names": {
+    "qa": "QA",
+    "ui": "UI",
+    "cli": "CLI",
+    "gh": "GitHub CLI",
+    "gjc": "gajae-code",
+    "vscode": "VS Code",
+    "win-hooks": "win-hooks",
+    "grok-build": "Grok Build",
+    "lazycodex": "LazyCodex",
+    "opencodex": "OpenCodex",
+    "ci": "CI",
+    "release": "Release process"
+  },
+  "inside": [
+    "qa",
+    "test",
+    "ci",
+    "docs",
+    "parity",
+    "support",
+    "release",
+    "repo",
+    "hooks",
+    "history",
+    "readme",
+    "roadmap",
+    "product",
+    "architecture",
+    "channels",
+    "src",
+    "claims"
+  ]
+}
