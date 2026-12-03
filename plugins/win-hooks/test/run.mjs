@@ -131,6 +131,14 @@ test('CASE-09: a bare python3 hook is wrapped with a resolved interpreter', (sb)
   healthy(sb, 'claude');
 });
 
+test('CASE-21: with no working Python the hook degrades to a no-op', (sb) => {
+  const plugin = sb.install('barePython', 'case21');
+  sb.runWithoutPython('heal', 'claude');
+  const entry = hookMap(plugin).x;
+  assert(entry.disabled, 'expected a disabled descriptor, got: ' + JSON.stringify(entry));
+  assert(!entry.target, 'and nothing left for run.mjs to start: ' + JSON.stringify(entry));
+});
+
 test('CASE-01: a BOM-corrupted hooks.json is sanitized before patching', (sb) => {
   const plugin = sb.install('shScript', 'case01');
   addBom(join(plugin, 'hooks/hooks.json'));
