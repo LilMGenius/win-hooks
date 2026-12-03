@@ -35,6 +35,12 @@ const writeSettings = (sb, command) => {
 const claude = { rootVar: 'CLAUDE_PLUGIN_ROOT', isInstalled: () => false };
 const R = '${CLAUDE_PLUGIN_ROOT}';
 
+test('CASE-07: a .sh target is incompatible, a .cmd command is not', () => {
+  assert(isIncompatible('bash ' + R + '/hooks/check.sh', claude), '.sh should be flagged');
+  assert(!isIncompatible('"' + R + '/_hooks/run-hook.cmd" check', claude), 'already-patched should be skipped');
+  assert(!isIncompatible('node ' + R + '/hooks/check.js', claude), 'node resolves under both dispatchers');
+});
+
 test('hook names are extensionless and derived from the target', () => {
   assert(hookName('bash ' + R + '/hooks/my_hook.sh', 'CLAUDE_PLUGIN_ROOT') === 'my-hook', 'underscore -> dash, no extension');
   assert(hookName('tool mcp -k inject-defaults', 'CLAUDE_PLUGIN_ROOT') === 'inject-defaults', 'keyed invocation names itself');
@@ -68,6 +74,31 @@ test('CASE-03: the repo pins LF, and the files bash executes carry no CRLF', () 
     assertContains(join(REPO, '.gitattributes'), name + ' text eol=lf');
     assertLacks(join(REPO, name), '\r\n');
   }
+});
+
+// -- Claude Code pipeline ----------------------------------------------
+
+test('CASE-07: a bash-prefixed .sh hook gets a descriptor', (sb) => {
+  const plugin = sb.install('shScript', 'case07');
+  sb.run('heal', 'claude');
+  assertContains(join(plugin, 'hooks/hooks.json'), '_hooks/run-hook.cmd');
+  const entry = hookMap(plugin).check;
+  assert(entry.exec === 'bash' && entry.target === 'hooks/check.sh',
+    'expected a bash descriptor for the script, got: ' + JSON.stringify(entry));
+  healthy(sb, 'claude');
+});
+
+// The one fixture that is ever executed. Every other test proves the engine
+// decided correctly; this proves the decision runs, through the whole real
+// chain - cmd.exe, run-hook.cmd, run.mjs, bash, the plugin's own script - on
+// this machine's PATH. A descriptor no dispatcher can execute would pass
+// every assertion above it.
+test('CASE-07: a patched .sh hook runs end to end', (sb) => {
+  const plugin = sb.install('shScript', 'case07run');
+  sb.run('heal', 'claude');
+  const r = sb.exec(plugin, 'check');
+  assert(r.status === 0, 'the dispatched hook should succeed: ' + JSON.stringify(r));
+  assert(r.out === 'checked', 'and run the plugin\'s own script: ' + JSON.stringify(r));
 });
 
 test('CASE-01: a BOM-corrupted hooks.json is sanitized before patching', (sb) => {
