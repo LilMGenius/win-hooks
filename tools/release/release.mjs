@@ -65,11 +65,21 @@ export function bump(base, commits) {
   return { level: top, version: [major, minor, patch + 1] };
 }
 
+// The record and the notes are tracked files every clone keeps, and a message can quote an address or an absolute home path (a planted test value, a
+// runner's folder, a person's own path), so nothing copied from a message into them carries either: an address outside the reserved example domains,
+// .invalid and GitHub's noreply domain reads <address>, and the account folder of a home path reads <name>. The shapes are those the history canary
+// and the home-path gate of a repository read, Windows paths with doubled separators included, so a text JSON escaped is read the same.
+const ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const RESERVED_ADDRESS = /@(?:[a-z0-9-]+\.)*(?:example\.(?:com|org|net)(?:\.(?:json|txt|md|toml|ya?ml))?|[a-z0-9-]+\.invalid|users\.noreply\.github\.com)$/i;
+const HOME = /((?:[A-Za-z]:(?:\\{1,4}|\/{1,2})|\/)(?:Users|home)(?:\\{1,4}|\/{1,2}))(?!(?:Public|Default)(?![A-Za-z0-9._~-]))[A-Za-z0-9._~-]+/g;
+export const scrub = (s) => s.replace(ADDRESS, (a) => (RESERVED_ADDRESS.test(a) ? a : '<address>')).replace(HOME, '$1<name>');
+export const unscrubbed = (s) => [...(s.match(ADDRESS) ?? []).filter((a) => !RESERVED_ADDRESS.test(a)), ...(s.match(HOME) ?? [])];
+
 // What a reader of the record sees of one releasable commit: its type, its scope, the subject without the type, and where it came from.
 export function entryOf({ subject, body = '', sha = '', files = [] }) {
   const m = SUBJECT.exec(subject);
   if (!m || !classify({ subject, body, files })) return null;
-  return { type: m[1], scope: m[2] ?? '', subject: m[4], breaking: m[3] === '!' || /^BREAKING[ -]CHANGE: /m.test(body), sha };
+  return { type: m[1], scope: m[2] ?? '', subject: scrub(m[4]), breaking: m[3] === '!' || /^BREAKING[ -]CHANGE: /m.test(body), sha };
 }
 
 const git = (cwd, args) => {
@@ -150,13 +160,19 @@ export const NOTES_SCHEMA = 'coggs/release-notes@1';
 const cap = (s) => (s && /^[a-z]+(?:\s|$)/.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
 export const bulletsOf = (body) => body.split('\n').map((l) => l.trim()).filter((l) => /^[-*] /.test(l)).map((l) => cap(l.slice(2).trim().replace(/\.$/, ''))).filter(Boolean);
 export function factsOf(commits) {
-  return commits.map((c) => { const m = /^chore\(release\)/.test(c.subject) ? null : SUBJECT.exec(c.subject); return m ? { type: m[1], scope: m[2] ?? '', subject: m[4], breaking: m[3] === '!' || /^BREAKING[ -]CHANGE: /m.test(c.body ?? ''), bullets: bulletsOf(c.body ?? '') } : null; }).filter(Boolean);
+  return commits.map((c) => { const m = /^chore\(release\)/.test(c.subject) ? null : SUBJECT.exec(c.subject); return m ? { type: m[1], scope: m[2] ?? '', subject: scrub(m[4]), breaking: m[3] === '!' || /^BREAKING[ -]CHANGE: /m.test(c.body ?? ''), bullets: bulletsOf(c.body ?? '').map(scrub) } : null; }).filter(Boolean);
 }
 export function readNotes(cwd = root) {
   const file = process.env.COGGS_NOTES ?? join(cwd, NOTES);
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { schema: NOTES_SCHEMA, versions: {} };
 }
 export const notesText = (n) => JSON.stringify({ schema: NOTES_SCHEMA, versions: n.versions }, null, 2) + '\n';
+// The versions whose entry, a hand-written summary included, still holds an address or a home folder: the notes are refused while any is left.
+export const unscrubbedVersions = (n) => Object.entries(n.versions).filter(([, entry]) => unscrubbed(JSON.stringify(entry)).length > 0).map(([version]) => version);
+function refuseUnscrubbed(n) {
+  const bad = unscrubbedVersions(n);
+  if (bad.length) { console.error('release.mjs: ' + NOTES + ' would keep an address or a home folder in ' + bad.join(', ') + '; write it as <address> or <name>'); process.exit(1); }
+}
 export function notes(release, options = {}) {
   const facts = options.facts ?? readNotes().versions[release.version] ?? null;
   return renderBody(release, { ...options, facts });
@@ -237,6 +253,15 @@ function selftest() {
   expect('entry of docs', entryOf({ subject: 'docs(x): a page' }), null);
   expect('entry breaking keeps its type and sets the flag', [entryOf({ subject: 'feat(x)!: a key moved' })?.type, entryOf({ subject: 'feat(x)!: a key moved' })?.breaking], ['feat', true]);
   expect('a record entry holds facts only', Object.keys(entryOf({ subject: 'fix(x): a', sha: 'a' })), ['type', 'scope', 'subject', 'breaking', 'sha']);
+  // Built from parts, so this file holds no address or home path of its own for a history canary to read.
+  const planted = 'planted' + '@' + 'notexample.com', windowsHome = ['C:', 'Users', 'someone', 'x'].join('\\'), posixHome = '/' + ['home', 'someone', 'y'].join('/');
+  const copied = factsOf([{ subject: 'fix(x): ' + planted + ' was quoted', body: '- plants ' + planted + ' beside ' + windowsHome + ' and ' + posixHome + '\n- keeps git@git.example.com, a@b.invalid and C:\\Users\\Public\n' }])[0];
+  expect('a copied subject drops an address', copied.subject, '<address> was quoted');
+  expect('a copied bullet drops an address and a home folder', copied.bullets, ['Plants <address> beside C:\\Users\\<name>\\x and /home/<name>/y', 'Keeps git@git.example.com, a@b.invalid and C:\\Users\\Public']);
+  expect('a record subject drops an address', entryOf({ subject: 'fix(x): ' + planted + ' was quoted', sha: 'a' }).subject, '<address> was quoted');
+  expect('scrubbed notes hold nothing to refuse', unscrubbedVersions({ versions: { '0.2.0': copied } }), []);
+  expect('a summary that keeps an address is refused', unscrubbedVersions({ versions: { '0.2.0': { commits: [], summary: { en: 'Ask ' + planted } } } }), ['0.2.0']);
+  expect('a JSON escaped home path is read', unscrubbed(JSON.stringify(windowsHome)).length, 1);
   expect('a release holds facts only', Object.keys(releaseOf('0.2.0', [{ subject: 'fix(x): a', sha: 'a', date: '2026-11-24T10:00:00+09:00' }])), ['version', 'tag', 'at', 'through', 'entries']);
   expect('seoul day', seoulDay('2026-11-24T20:30:00+00:00'), '2026-11-25');
   expect('seoul day offset', seoulDay('2026-11-25T00:30:00+09:00'), '2026-11-25');
@@ -326,6 +351,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       if (have.versions[rel.version]) continue;
       have.versions[rel.version] = { commits: factsOf(commitsIn(root, releases[i + 1].tag + '..' + rel.tag)) };
     }
+    refuseUnscrubbed(have);
     writeFileSync(join(root, NOTES), notesText(have));
     console.log('release.mjs: ' + Object.keys(have.versions).length + ' versions in ' + NOTES);
   } else if (arg === '--bodies') {
@@ -366,6 +392,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       const facts = { commits: factsOf(commits) };
       const kept = readNotes(root);
       kept.versions = { [release.version]: facts, ...kept.versions };
+      refuseUnscrubbed(kept);
       writeFileSync(join(root, NOTES), notesText(kept));
       const body = notes(release, { surface: 'release', prev: prevTag, repo: repoUrl(root), facts });
       const bad = checkBody(body, { surface: 'release' });
