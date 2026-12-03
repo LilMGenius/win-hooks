@@ -8,6 +8,8 @@ show-me-the-env (command `agenv`) saves and restores a whole agent and coding en
 | Product values: command, data-root variable, `agenv-` task identities, launchers, snapshot defaults, the profile layout a profile may carry | [`manifest.json`](./manifest.json) |
 | Which files the package may carry | [`packaging/allowlist.json`](./packaging/allowlist.json), enforced by `scripts/package-check.mjs` |
 | Restore, snapshot and verification procedure, failure gates, platform coverage | [`docs/CONTRACT.md`](./docs/CONTRACT.md) |
+| Updates, npm lifecycle payload replay, skill links on this machine and on the runners | [`docs/UPDATES.md`](./docs/UPDATES.md) |
+| Runtime boundary preflight, Windows-hosted provider from WSL, complete review evidence | [`docs/RUNTIME-PREFLIGHT.md`](./docs/RUNTIME-PREFLIGHT.md) |
 | Every program the product knows and its support level | [`support.json`](./support.json), rendered into [`docs/SUPPORT-MATRIX.md`](./docs/SUPPORT-MATRIX.md) |
 | Restore levels and planned work | [`docs/ROADMAP.md`](./docs/ROADMAP.md) |
 | Keeping ignored ledgers, evidence and notes in the profile | [`docs/IGNORED.md`](./docs/IGNORED.md) |

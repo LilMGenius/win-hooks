@@ -409,7 +409,7 @@ if ($Mode -eq 'Live') {
         $default = (& wsl.exe --list --quiet 2>$null | ForEach-Object { ($_ -replace "`0", '').Trim() } | Where-Object { $_ -and $_ -notmatch '^docker-desktop' } | Select-Object -First 1)
         $route = if ($default) { & wsl.exe -d $default --exec /bin/sh -c 'ip route show default' 2>$null } else { '' }
         Write-Info "distribution=$default route=$route"
-        Test-Check ([bool]$route) 'the WSL guest has a default route under mirrored networking; when it has only loopback, read docs/CONTRACT.md#windows-hosted-provider-from-wsl for the 4095-port reservation'
+        Test-Check ([bool]$route) 'the WSL guest has a default route under mirrored networking; when it has only loopback, read docs/RUNTIME-PREFLIGHT.md#windows-hosted-provider-from-wsl for the 4095-port reservation'
     }
 
     Write-Step 'Live tooling'
