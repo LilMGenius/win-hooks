@@ -214,6 +214,16 @@ test('an already-healthy plugin is left untouched', (sb) => {
   assert(!out.includes('patched'), 'a second run should report no work: ' + out);
 });
 
+// -- settings.json ------------------------------------------------------
+
+test('CASE-20: a backslash path in a settings.json hook is rewritten', (sb) => {
+  writeSettings(sb, 'node C:\\Users\\<name>\\hook.js');
+  sb.run('heal', 'claude');
+  assertContains(sb.settingsFile, 'C:/Users/<name>/hook.js');
+  assertLacks(sb.settingsFile, 'Users\\<name>');
+  assert(existsSync(sb.settingsFile + '.winhooks.bak'), 'the original settings.json should be backed up');
+});
+
 // -- Verification and repair -------------------------------------------
 
 test('CASE-15: verify reports what the scanner cannot see', (sb) => {
