@@ -271,6 +271,15 @@ test('CASE-22: a self-recursive script is neutralized to a no-op', (sb) => {
   healthy(sb, 'claude');
 });
 
+test('CASE-24: an entry naming the interpreter is rebuilt from the backup', (sb) => {
+  const plugin = sb.install('brokenWrapper', 'case24');
+  assert(hookMap(plugin)['session-start'].target === 'bash', 'fixture should start pointing at the interpreter');
+  sb.run('heal', 'claude');
+  const entry = hookMap(plugin)['session-start'];
+  assert(entry.target === 'hooks/session-start.sh', 'expected the real script back: ' + JSON.stringify(entry));
+  healthy(sb, 'claude');
+});
+
 test('CASE-17: an unparseable hooks.json is reported, not swallowed', (sb) => {
   sb.install('invalidJson', 'case17');
   const { out } = sb.run('heal', 'claude');
