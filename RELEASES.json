@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.13",
+      "tag": "v0.89.13",
+      "at": "2026-12-03T10:45:24+09:00",
+      "through": "1d2e5c926ec2a920f0e4a916d6791d7b0d3abbaf",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "quota",
+          "subject": "two accounts with one local part shared one name in the log",
+          "breaking": false,
+          "sha": "1d2e5c926ec2a920f0e4a916d6791d7b0d3abbaf"
+        }
+      ]
+    },
+    {
       "version": "0.89.12",
       "tag": "v0.89.12",
       "at": "2026-12-03T10:13:40+09:00",
