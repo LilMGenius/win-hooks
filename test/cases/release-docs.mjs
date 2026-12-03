@@ -99,11 +99,13 @@ function checkStructure(ctx, docs) {
   const { MACOS_REASON } = SUPPORT
   const row = (p) => readme.split(/\r?\n/).find((l) => l.startsWith("| " + p)) ?? ""
   ctx.check("platform-rows-honest", /\| verified/.test(row("Windows")) && /\| verified/.test(row("Linux")) && /\| unverified/.test(row("macOS")) && row("macOS").includes("Apple hardware") && readFileSync(path.join(ROOT, "references", "support.md"), "utf8").includes(MACOS_REASON), { windows: row("Windows"), linux: row("Linux"), macos: row("macOS") })
-  const ladder = (readme.split(/^## Milestones\s*$/m)[1] ?? "").split(/^## /m)[0]
+  // The milestones and the adoption counts live in the roadmap the README links.
+  const roadmap = readFileSync(path.join(ROOT, "docs", "ROADMAP.md"), "utf8")
+  const ladder = (roadmap.split(/^## Milestones\s*$/m)[1] ?? "").split(/^## /m)[0]
   const rows = ["v0.1", "v0.2", "v0.3", "v0.5", "v1.0", "Sustained"].filter((m) => new RegExp("^\\| " + m.replace(".", "\\.") + " \\|", "m").test(ladder))
   const stripped = ladder.replace(/\bv?\d+\.\d+\b/g, "")
   ctx.check("milestones-are-gates", rows.length === 6 && !/\d/.test(stripped) && !/\bstars?\b/i.test(ladder), { rows, digits: stripped.match(/\S*\d\S*/g) ?? [] })
-  ctx.check("adoption-counts-kept-apart", /profile views, adoption attempts, working installs, repeat use and contributions/.test(readme) && /never added together/.test(readme), null)
+  ctx.check("adoption-counts-kept-apart", /profile views, adoption attempts, working installs, repeat use and contributions/.test(roadmap) && /never added together/.test(roadmap), null)
   const have = readFileSync(path.join(ROOT, "references", "support.md"), "utf8")
   ctx.check("support-page-rendered-from-cells", have === SUPPORT.render(), { file: "references/support.md" })
 }

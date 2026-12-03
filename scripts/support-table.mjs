@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Renders support.json as docs/SUPPORT-MATRIX.md and the roadmap's coverage
-// counts, and checks that
+// Renders support.json as docs/SUPPORT-MATRIX.md, the README's counts per category
+// and the roadmap's coverage counts, and checks that
 // every captures entry names something the product manifest really declares (a
 // profile layout file, directory or key, or a product key such as a task), so the
 // table cannot claim support the scripts do not give.
@@ -13,6 +13,8 @@ const START = '<!-- support-table:start -->';
 const END = '<!-- support-table:end -->';
 const PROGRESS_START = '<!-- support-progress:start -->';
 const PROGRESS_END = '<!-- support-progress:end -->';
+const SUMMARY_START = '<!-- support-summary:start -->';
+const SUMMARY_END = '<!-- support-summary:end -->';
 const LABEL = { full: '✅ Full', partial: '🟡 Partial', detect: '👀 Detected', planned: '🗓️ Planned' };
 
 function lookup(obj, dotted) {
@@ -79,6 +81,16 @@ export function progress(registry) {
     '| ' + registry.levels.map(count).join(' | ') + ' | ' + count('full') + ' of ' + installed + ' (' + share + '%) |'].join('\n');
 }
 
+// One row per category with its count at each level (blank for none), each category linked to its section of the matrix.
+export function summary(registry) {
+  const anchor = (category) => category.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-');
+  const rows = registry.categories.map((category) => {
+    const counts = registry.levels.map((l) => registry.programs.filter((p) => p.category === category && p.level === l).length);
+    return '| [' + category + '](docs/SUPPORT-MATRIX.md#' + anchor(category) + ') | ' + counts.map((n) => (n ? String(n) : '')).join(' | ') + ' |';
+  });
+  return ['| Category | ' + registry.levels.map((l) => LABEL[l]).join(' | ') + ' |', '| --- | ' + registry.levels.map(() => '---:').join(' | ') + ' |', ...rows].join('\n');
+}
+
 function fill(text, start, end, body, name) {
   const a = text.indexOf(start);
   const b = text.indexOf(end);
@@ -88,12 +100,13 @@ function fill(text, start, end, body, name) {
 
 export const render = (doc, registry) => fill(doc, START, END, table(registry), 'docs/SUPPORT-MATRIX.md');
 export const renderProgress = (roadmap, registry) => fill(roadmap, PROGRESS_START, PROGRESS_END, progress(registry), 'docs/ROADMAP.md');
+export const renderSummary = (readme, registry) => fill(readme, SUMMARY_START, SUMMARY_END, summary(registry), 'README.md');
 
 if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const registry = JSON.parse(readFileSync(join(root, 'support.json'), 'utf8'));
   const product = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
   const found = problems(registry, product);
-  for (const [rel, draw] of [['docs/SUPPORT-MATRIX.md', render], ['docs/ROADMAP.md', renderProgress]]) {
+  for (const [rel, draw] of [['docs/SUPPORT-MATRIX.md', render], ['docs/ROADMAP.md', renderProgress], ['README.md', renderSummary]]) {
     const path = join(root, rel);
     const current = readFileSync(path, 'utf8');
     const next = draw(current, registry);

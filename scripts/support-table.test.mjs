@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { problems, progress, render } from './support-table.mjs';
+import { problems, progress, render, renderSummary } from './support-table.mjs';
 
 const manifest = { profileLayout: { files: [{ repo: 'configs/a.json' }], dirs: [], keys: ['vscodeExtensions', 'git'] }, tasks: { omoShims: {} } };
 const reg = (programs) => ({ levels: ['full', 'partial', 'detect', 'planned'], categories: ['IDE'], programs });
@@ -51,4 +51,16 @@ test('progress counts each level and the full share among installed programs', (
     { name: 'C', category: 'IDE', level: 'planned', what: '', captures: [] },
   ]));
   assert.match(out, /\| 1 \| 0 \| 1 \| 1 \| 1 of 2 \(50%\) \|$/);
+});
+
+test('the README summary counts each level per category, links the matrix section and leaves a zero blank', () => {
+  const two = { levels: ['full', 'partial', 'detect', 'planned'], categories: ['IDE', 'Shell and prompt'], programs: [
+    { name: 'A', category: 'IDE', level: 'full', what: '', captures: [] },
+    { name: 'B', category: 'IDE', level: 'full', what: '', captures: [] },
+    { name: 'C', category: 'Shell and prompt', level: 'planned', what: '', captures: [] },
+  ] };
+  const out = renderSummary('a\n<!-- support-summary:start -->\nold\n<!-- support-summary:end -->\nb\n', two);
+  assert.match(out, /\| \[IDE\]\(docs\/SUPPORT-MATRIX\.md#ide\) \| 2 \|  \|  \|  \|/);
+  assert.match(out, /\| \[Shell and prompt\]\(docs\/SUPPORT-MATRIX\.md#shell-and-prompt\) \|  \|  \|  \| 1 \|/);
+  assert.doesNotMatch(out, /old/);
 });

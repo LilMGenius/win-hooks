@@ -27,6 +27,23 @@ Counted from [`support.json`](../support.json) by `node scripts/support-table.mj
 
 <!-- support-progress:end -->
 
+## Milestones
+
+Each milestone is a set of functional gates. None of them is a version number yet, and none has a date or a target count.
+
+| Milestone | Gates | State |
+| --- | --- | --- |
+| v0.1 | private data boundary, the creator's own profile, one action contract for CLI and window, a measured timing baseline, source links kept | built and exercised on Windows and Linux; whether it is 0.1 is the founder's review |
+| v0.2 | checkout-free install with PATH on clean Windows and macOS, parallel changes, recovery after an interruption | install and PATH verified on Windows and Linux; macOS unverified; parallel changes measured and kept off by default; recovery tested on fixtures only |
+| v0.3 | support matrix per tool, operation and platform, inventory-to-gap contributions, verification per revision | built; contributions are drafted and sent only on approval |
+| v0.5 | a desktop window over the same actions, browse, adopt and contribute, a measured decision on a native rewrite | window built in the browser; rewrite decided against on measurement |
+| v1.0 | stable contracts, update and rollback, signed distribution where possible, owned support | not met: no rollback command, no signed distribution |
+| Sustained | compatibility kept, a support load the maintainers can carry, adapters from contributors | not started |
+
+## How adoption will be counted
+
+Five counts are kept apart and never added together: profile views, adoption attempts, working installs, repeat use and contributions. A repeated view is not a reach or an install. None is collected yet, and none has a source built into `agenv`.
+
 ## Work
 
 ✅ Done · 🔨 In progress · ⏭️ Next · 🗓️ Later
