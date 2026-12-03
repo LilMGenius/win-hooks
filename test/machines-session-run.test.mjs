@@ -77,6 +77,15 @@ test('effort: an effort reaches the CLI and the records, and one the CLI lacks i
   assert.match(read(e, 'out/runner.log'), /effort turbo is not one the CLI takes/);
 });
 
+// A runner unit that measured sound or ran a test database stopped BLOCKED on 2026-12-04 because the write list held no python, uv,
+// ffmpeg or docker: earshot-engine-pick-1204, server-leaderboards-1204 (docker run postgres:17) and imagegen-route-entry-1204 (uv run).
+test('allowed tools: a write session may run python, uv, ffmpeg and docker', windowsOnly, () => {
+  const d = session();
+  assert.equal(run([d], 'blocked').status, 0);
+  const allowed = calls(d)[0].allowed.split(',');
+  for (const tool of ['Bash(python:*)', 'Bash(python3:*)', 'Bash(uv:*)', 'Bash(uvx:*)', 'Bash(ffmpeg:*)', 'Bash(ffprobe:*)', 'Bash(docker:*)']) assert.ok(allowed.includes(tool), tool + ' is allowed');
+});
+
 test('blocked: a BLOCKED line ends the session without a continuation', windowsOnly, () => {
   const d = session();
   assert.equal(run([d], 'blocked').status, 0);

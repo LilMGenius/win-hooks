@@ -51,7 +51,9 @@ const isGpt = (model) => /^gpt-/i.test(String(model ?? ''));
 
 const READ = ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const WRITE = [...READ, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash(git:*)', 'Bash(node:*)', 'Bash(pnpm:*)', 'Bash(npm:*)', 'Bash(npx:*)', 'Bash(curl:*)', 'Bash(unzip:*)', 'Bash(sha256sum:*)', 'Bash(file:*)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(mkdir:*)', 'Bash(cp:*)', 'Bash(mv:*)', 'Bash(rg:*)'];
+// python, uv, ffmpeg and docker joined on 2026-12-04, when three runner units stopped BLOCKED on a refused sound measurement, a
+// uv-run test suite and a postgres:17 test database.
+const WRITE = [...READ, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash(git:*)', 'Bash(node:*)', 'Bash(pnpm:*)', 'Bash(npm:*)', 'Bash(npx:*)', 'Bash(curl:*)', 'Bash(unzip:*)', 'Bash(sha256sum:*)', 'Bash(file:*)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(mkdir:*)', 'Bash(cp:*)', 'Bash(mv:*)', 'Bash(rg:*)', 'Bash(python:*)', 'Bash(python3:*)', 'Bash(uv:*)', 'Bash(uvx:*)', 'Bash(ffmpeg:*)', 'Bash(ffprobe:*)', 'Bash(docker:*)'];
 const LEAD = /^[\s>*_`#-]+/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
