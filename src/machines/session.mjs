@@ -155,11 +155,22 @@ export function startScript(cmd, cwd, priority = null) {
   return startup + '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ' + q(cmd) + '; CurrentDirectory = ' + q(cwd) + (startup ? '; ProcessStartupInformation = [ciminstance]$si' : '') + " }; 'rc ' + $r.ReturnValue + ' pid ' + $r.ProcessId";
 }
 
+// The start check's first step: the machine ssh reached answers with its own name, and one the register names as the leader refuses, so
+// an ssh alias that resolves to the leader (a LAN or tailnet alias, localhost) starts nothing there. Empty when no leader is known.
+export function leaderCheck(leaders = []) {
+  const names = leaders.filter((n) => /^[\w.-]+$/.test(String(n)));
+  return names.length ? 'if (@(' + names.map(q).join(',') + ") -contains $env:COMPUTERNAME) { 'leader ' + $env:COMPUTERNAME } else" : '';
+}
+
 // Starts one session: checks the runner can take it, makes its folder, sends the prompt, the launch settings and the wrapper, checks the
 // commit out on a branch of its own clone, copies or links its inputs and starts the wrapper detached. { ok, message, exists }: exists is
-// live or cut when a folder of that name is already there, by whether the wrapper its pid.txt names still runs.
-export async function startSession(fleet, tools, runner, { name, promptFile, repoDir = null, sha = null, mode = 'write', model, effort = null, minutes = 60, branch = null, inputsDir = null, links = [], cap = runner.cap ?? fleet.cap }) {
+// live or cut when a folder of that name is already there, by whether the wrapper its pid.txt names still runs. A runner that is the leader
+// (queue.mjs leaderOf), or whose ssh answers from a machine the register names as the leader, is refused before anything is sent, whoever
+// starts it: the queue, agenv run --session --runner <id> or --runner auto. io holds this function's own runner calls (the checkout keeps its
+// own), so a test can stand in for the runner.
+export async function startSession(fleet, tools, runner, { name, promptFile, repoDir = null, sha = null, mode = 'write', model, effort = null, minutes = 60, branch = null, inputsDir = null, links = [], cap = runner.cap ?? fleet.cap }, io = { ps, scp }) {
   const fail = (message) => ({ ok: false, message });
+  if (runner.leader) return fail(runner.id + ' is the leader (' + runner.leader + '); no session starts there');
   if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(name)) return fail('a session name is lowercase letters, digits and dashes, at most 48');
   if (!/^[A-Za-z0-9._:-]+$/.test(model ?? '') || !(minutes > 0 && minutes <= 240)) return fail('a session takes a model name and 1 to 240 minutes');
   if (branch && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,79}$/.test(branch)) return fail('a branch name was expected, got ' + branch);
@@ -168,26 +179,29 @@ export async function startSession(fleet, tools, runner, { name, promptFile, rep
   const route = (/^gpt-/i.test(model) && fleet.routes.gpt ? fleet.routes.gpt : fleet.routes.claude).replace(/\/$/, '');
   const cliName = path.basename(fleet.agentCli);
   // The runner can take it: the name is free, the CLI is installed, the runner is under its cap and the model route answers.
-  const pre = await ps(tools, runner.host, 'if (Test-Path ' + q(D) + ') { $w = if (Test-Path ' + q(D + '/pid.txt') + ') { (Get-Content ' + q(D + '/pid.txt') + ").Split(' ')[0] } else { '' }; if ($w -and (Get-Process -Id $w -ErrorAction SilentlyContinue)) { 'exists live' } else { 'exists cut' } } elseif (-not (Test-Path " + q(fleet.agentCli) + ")) { 'no cli' } else { $n = " + cliCount(fleet.root, cliName) + '; if ($n -ge ' + Number(cap) + ") { 'full ' + $n } else { try { 'relay ' + (Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 " + q(route + '/v1/models') + ' -Headers @{ authorization = ' + q('Bearer ' + fleet.token) + " }).StatusCode } catch { 'relay down' } } }");
+  const lead = leaderCheck(fleet.leaders);
+  // lead ends with "else", so the check below continues it as elseif.
+  const pre = await io.ps(tools, runner.host, lead + 'if (Test-Path ' + q(D) + ') { $w = if (Test-Path ' + q(D + '/pid.txt') + ') { (Get-Content ' + q(D + '/pid.txt') + ").Split(' ')[0] } else { '' }; if ($w -and (Get-Process -Id $w -ErrorAction SilentlyContinue)) { 'exists live' } else { 'exists cut' } } elseif (-not (Test-Path " + q(fleet.agentCli) + ")) { 'no cli' } else { $n = " + cliCount(fleet.root, cliName) + '; if ($n -ge ' + Number(cap) + ") { 'full ' + $n } else { try { 'relay ' + (Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 " + q(route + '/v1/models') + ' -Headers @{ authorization = ' + q('Bearer ' + fleet.token) + " }).StatusCode } catch { 'relay down' } } }");
   const said = pre.out.trim();
+  if (said.startsWith('leader ')) return fail(runner.id + ' (' + runner.host + ') answers as ' + said.slice(7) + ', the leader in the register; no session starts there');
   if (said.startsWith('exists')) return { ...fail('a session named ' + name + ' already exists on ' + runner.id + (said === 'exists live' ? ', its wrapper running' : ', no wrapper running')), exists: said.slice(7) };
   if (said === 'no cli') return fail(runner.id + ' has no agent CLI at ' + fleet.agentCli);
   if (said.startsWith('full')) return fail(runner.id + ' is full: ' + said.slice(5) + ' sessions running, cap ' + cap);
   if (said !== 'relay 200') return fail(runner.id + ' cannot reach the model route ' + route + ' (' + (said || pre.err || 'no answer') + ')');
-  const mk = await ps(tools, runner.host, 'New-Item -ItemType Directory -Force ' + ['work', 'out', 'config', 'tmp'].map((d) => q(D + '/' + d)).join(',') + ' | Out-Null; [IO.File]::WriteAllText(' + q(D + '/launch.json') + ', [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(' + q(b64(JSON.stringify(launchFile(fleet, { mode, model, minutes, effort }), null, 1) + '\n')) + "))); 'ok'");
+  const mk = await io.ps(tools, runner.host, 'New-Item -ItemType Directory -Force ' + ['work', 'out', 'config', 'tmp'].map((d) => q(D + '/' + d)).join(',') + ' | Out-Null; [IO.File]::WriteAllText(' + q(D + '/launch.json') + ', [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(' + q(b64(JSON.stringify(launchFile(fleet, { mode, model, minutes, effort }), null, 1) + '\n')) + "))); 'ok'");
   if (!mk.out.includes('ok')) return fail('could not make ' + D + ' on ' + runner.id + ': ' + mk.err.slice(0, 200));
-  if (!(await scp(tools, [promptFile, runner.host + ':' + D + '/prompt.txt'])).ok) return fail('the prompt copy to ' + runner.id + ' failed');
+  if (!(await io.scp(tools, [promptFile, runner.host + ':' + D + '/prompt.txt'])).ok) return fail('the prompt copy to ' + runner.id + ' failed');
   // The wrapper and the bash guard are copied only when the runner's copy differs, and then by a rename, so a launch beside other launches
   // never truncates a file under a session that is starting.
   for (const [file, fileName, what] of [[WRAPPER, WRAPPER_NAME, 'session wrapper'], [GUARD, GUARD_NAME, 'bash guard']]) {
     const want = createHash('sha256').update(fs.readFileSync(file)).digest('hex').toUpperCase();
     const target = fleet.root + '/bin/' + fileName;
-    const have = (await ps(tools, runner.host, 'if (Test-Path ' + q(target) + ') { (Get-FileHash -Algorithm SHA256 -LiteralPath ' + q(target) + ").Hash } else { 'none' }")).out.trim();
+    const have = (await io.ps(tools, runner.host, 'if (Test-Path ' + q(target) + ') { (Get-FileHash -Algorithm SHA256 -LiteralPath ' + q(target) + ").Hash } else { 'none' }")).out.trim();
     if (have === want) continue;
     const tmp = target + '.' + name + '.tmp';
-    await ps(tools, runner.host, 'New-Item -ItemType Directory -Force ' + q(fleet.root + '/bin') + ' | Out-Null');
-    if (!(await scp(tools, [file, runner.host + ':' + tmp])).ok) return fail('the ' + what + ' copy to ' + runner.id + ' failed');
-    if (!(await ps(tools, runner.host, 'Move-Item -Force -LiteralPath ' + q(tmp) + ' -Destination ' + q(target) + "; 'moved'")).out.includes('moved')) return fail('the ' + what + ' rename on ' + runner.id + ' failed');
+    await io.ps(tools, runner.host, 'New-Item -ItemType Directory -Force ' + q(fleet.root + '/bin') + ' | Out-Null');
+    if (!(await io.scp(tools, [file, runner.host + ':' + tmp])).ok) return fail('the ' + what + ' copy to ' + runner.id + ' failed');
+    if (!(await io.ps(tools, runner.host, 'Move-Item -Force -LiteralPath ' + q(tmp) + ' -Destination ' + q(target) + "; 'moved'")).out.includes('moved')) return fail('the ' + what + ' rename on ' + runner.id + ' failed');
   }
   if (repoDir) {
     const checkedOut = await checkout(fleet, tools, runner, { D, name, repoDir, sha, branch: branch ?? 'fleet/' + name });
@@ -197,7 +211,7 @@ export async function startSession(fleet, tools, runner, { name, promptFile, rep
     const bad = secretFiles(inputsDir);
     if (bad.length) return fail('these input files look like credentials and stay here: ' + bad.slice(0, 10).join(', '));
     // Into an inputs folder that does not exist yet, so the folder's contents land flat in it.
-    const c = await scp(tools, [path.resolve(inputsDir), runner.host + ':' + D + '/work/inputs']);
+    const c = await io.scp(tools, [path.resolve(inputsDir), runner.host + ':' + D + '/work/inputs']);
     if (!c.ok) return fail('the inputs copy to ' + runner.id + ' failed: ' + c.err.slice(0, 200));
   }
   // A large input is one read-only copy per runner under <root>/shared, linked into the session's inputs as a junction. Removing a session
@@ -205,11 +219,11 @@ export async function startSession(fleet, tools, runner, { name, promptFile, rep
   for (const { rel, target } of links) {
     if (!/^[A-Za-z0-9._][A-Za-z0-9._\/-]*$/.test(rel) || rel.split('/').includes('..') || !target?.startsWith(fleet.root + '/shared/')) return fail('a link takes a path under inputs and a shared copy under ' + fleet.root + '/shared');
     const at = D + '/work/inputs/' + rel;
-    const o = await ps(tools, runner.host, 'if (-not (Test-Path ' + q(target + '/.shared-stamp') + ")) { 'no shared copy' } else { New-Item -ItemType Directory -Force (Split-Path " + q(at) + ') | Out-Null; if (-not (Test-Path ' + q(at) + ')) { New-Item -ItemType Junction -Path ' + q(at) + ' -Target ' + q(win(target)) + ' | Out-Null }; (Get-Item ' + q(at) + ').LinkType }');
+    const o = await io.ps(tools, runner.host, 'if (-not (Test-Path ' + q(target + '/.shared-stamp') + ")) { 'no shared copy' } else { New-Item -ItemType Directory -Force (Split-Path " + q(at) + ') | Out-Null; if (-not (Test-Path ' + q(at) + ')) { New-Item -ItemType Junction -Path ' + q(at) + ' -Target ' + q(win(target)) + ' | Out-Null }; (Get-Item ' + q(at) + ').LinkType }');
     if (o.out.trim() !== 'Junction') return fail('link ' + rel + ' failed: ' + (o.out + o.err).trim().slice(0, 200));
   }
   const cmd = '"' + win(fleet.runnerNode) + '" ' + win(fleet.root + '/bin/' + WRAPPER_NAME) + ' ' + win(D);
-  const st = await ps(tools, runner.host, startScript(cmd, win(D), runner.priority));
+  const st = await io.ps(tools, runner.host, startScript(cmd, win(D), runner.priority));
   if (!/rc 0 pid \d+/.test(st.out)) return fail('start failed: ' + (st.out + st.err).trim().slice(0, 200));
   return { ok: true, message: name + ' started on ' + runner.id + ' (' + st.out.trim() + (runner.priority ? ', ' + runner.priority : '') + '), ' + mode + ' mode, model ' + model + ', at most ' + minutes + ' min, folder ' + D };
 }
