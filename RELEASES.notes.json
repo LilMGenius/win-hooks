@@ -1,6 +1,68 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.93.2": {
+      "commits": [
+        {
+          "type": "docs",
+          "scope": "queue",
+          "subject": "the leader rule had no row where each decision is named",
+          "breaking": false,
+          "bullets": [
+            "QUEUE.md's decision table names the leader rule beside the other pass decisions, with its three queue tests and two session tests",
+            "MACHINES.md says a register role containing the word leader marks the person's own machine, on which the queue starts no session"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "a leader registered by --host local or ssh host was missed",
+          "breaking": false,
+          "bullets": [
+            "Agenv machine register keeps the --host it was given, so a leader row may say local (this machine) or an ssh host rather than a machine name",
+            "A leader row whose host is local names this machine; a runner whose ssh host is a leader row's host is the leader",
+            "fleet.leaders holds only the register's and the settings' leader names, no runner ids, so the start check compares machine names"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "a unit could start on the leader machine",
+          "breaking": false,
+          "bullets": [
+            "readFleet reads the register's role: a runner whose register row or settings role says leader, whose machine the register names as leader, or that is this machine while this machine is the leader, has no session slot (cap 0) and is never a candidate",
+            "A unit placed on the leader by --place, its machineClass or its start note is refused with one \"launch REFUSED <id>: ... the leader\" log line while the reason stands, and is never moved to another runner",
+            "The pass line names a leader runner as \"leader, takes no unit\" with its reason, and --cap gives it no slot",
+            "startSession refuses a leader runner before anything is sent, and its start check refuses a machine whose COMPUTERNAME the register names as leader, so an ssh alias that resolves to the leader starts nothing there; this covers the queue, --session --runner <id> and --runner auto",
+            "A unit kept for the person's own machine (class leader, or a leader lane start note) stays unlaunched and unlogged as before",
+            "Tests plant a register whose leader has a free slot: on the base both units started on the leader, now none does"
+          ]
+        },
+        {
+          "type": "docs",
+          "scope": "contract",
+          "subject": "updates and the runtime preflight left CONTRACT.md",
+          "breaking": false,
+          "bullets": [
+            "The premerge repository's rescue branch held this split as e0f35a7 (2026-12-01), the one commit of that repository main never received",
+            "The npm lifecycle replay, update and skill-link procedure moves to docs/UPDATES.md with its current text, including the runner skills paragraph main gained since",
+            "The runtime boundary preflight, the Windows-hosted provider from WSL and complete review evidence move to docs/RUNTIME-PREFLIGHT.md unchanged",
+            "CONTRACT.md keeps each heading with one pointer sentence and falls from 36,131 to 20,717 bytes",
+            "AGENTS.md names both owners, and the WSL route message in verify.ps1 points at the moved anchor"
+          ]
+        },
+        {
+          "type": "docs",
+          "scope": "agents",
+          "subject": "main's ruleset was not stated where agents read the rules",
+          "breaking": false,
+          "bullets": [
+            "AGENTS.md says main takes signed commits by fast-forward only, since a repository ruleset now refuses deleting main, a force push and an unsigned commit",
+            "A commit that must change is fixed by a new commit, never by rewriting main"
+          ]
+        }
+      ]
+    },
     "0.93.1": {
       "commits": [
         {
