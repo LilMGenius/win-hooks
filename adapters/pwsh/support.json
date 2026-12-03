@@ -9,7 +9,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -19,7 +19,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -29,7 +29,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -39,7 +39,7 @@
       "status": "experimental",
       "reason": "winget Microsoft.PowerShell route exercised by tier F fixtures; no clean-guest receipt yet",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -48,7 +48,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "Homebrew cask powershell route declared; no run on this OS yet",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -57,7 +57,7 @@
       "operation": "install",
       "status": "unsupported",
       "reason": "Microsoft installs it from its own package repository, which agenv does not register",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -66,7 +66,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "winget Microsoft.PowerShell route declared; no run on this OS yet",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -75,7 +75,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "Homebrew cask powershell route declared; no run on this OS yet",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -84,7 +84,7 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "Microsoft installs it from its own package repository, which agenv does not register",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -93,7 +93,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings are profile files the files adapter writes",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -102,7 +102,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair pwsh in place; the owning installer does",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -111,7 +111,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "pwsh holds no account",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -120,7 +120,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "pwsh runs no background service",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -129,7 +129,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools may depend on",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -138,7 +138,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings are profile files the files adapter writes",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -147,7 +147,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair pwsh in place; the owning installer does",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -156,7 +156,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "pwsh holds no account",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -165,7 +165,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "pwsh runs no background service",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -174,7 +174,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools may depend on",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -183,7 +183,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings are profile files the files adapter writes",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -192,7 +192,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair pwsh in place; the owning installer does",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -201,7 +201,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "pwsh holds no account",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -210,7 +210,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "pwsh runs no background service",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "pwsh",
@@ -219,7 +219,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools may depend on",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     }
   ]
 }

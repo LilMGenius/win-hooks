@@ -9,7 +9,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -18,7 +18,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -28,7 +28,7 @@
       "status": "not-applicable",
       "reason": "~/.openclaw/openclaw.json is profile data, which load restores; onboarding is openclaw onboard, run by the person",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -37,7 +37,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -47,7 +47,7 @@
       "status": "unsupported",
       "reason": "openclaw doctor --fix repairs state and config interactively; agenv does not run it on the person's behalf",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -57,7 +57,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model providers and channels yourself with openclaw onboard; agenv copies no token",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -66,7 +66,7 @@
       "operation": "service",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -75,7 +75,7 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -84,7 +84,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -93,7 +93,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -103,7 +103,7 @@
       "status": "not-applicable",
       "reason": "~/.openclaw/openclaw.json is profile data, which load restores; onboarding is openclaw onboard, run by the person",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -112,7 +112,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -122,7 +122,7 @@
       "status": "unsupported",
       "reason": "openclaw doctor --fix repairs state and config interactively; agenv does not run it on the person's behalf",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -132,7 +132,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model providers and channels yourself with openclaw onboard; agenv copies no token",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -141,7 +141,7 @@
       "operation": "service",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -150,7 +150,7 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -159,7 +159,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -169,7 +169,7 @@
       "status": "verified",
       "reason": "openclaw --version read and Gateway health read separately: installed but not running reported unreachable",
       "evidence": "task-30/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -178,7 +178,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -188,7 +188,7 @@
       "status": "verified",
       "reason": "npm installed openclaw 2026.10.10 after the node prerequisite; an unpublished version failed and left nothing behind",
       "evidence": "task-30/live-linux/failure.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -198,7 +198,7 @@
       "status": "not-applicable",
       "reason": "~/.openclaw/openclaw.json is profile data, which load restores; onboarding is openclaw onboard, run by the person",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -207,7 +207,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -217,7 +217,7 @@
       "status": "unsupported",
       "reason": "openclaw doctor --fix repairs state and config interactively; agenv does not run it on the person's behalf",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -227,7 +227,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to your model providers and channels yourself with openclaw onboard; agenv copies no token",
       "source": "https://docs.openclaw.ai/install/installer",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -236,7 +236,7 @@
       "operation": "service",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -246,7 +246,7 @@
       "status": "verified",
       "reason": "openclaw gateway install/start wrote a systemd user unit and openclaw health reported ok; gateway stop ended health",
       "evidence": "task-30/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -255,7 +255,7 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     },
     {
       "adapter": "openclaw",
@@ -265,7 +265,7 @@
       "status": "verified",
       "reason": "openclaw uninstall --service removed the unit, npm removed the CLI, ~/.openclaw kept; an unrelated user unit survived",
       "evidence": "task-30/live-linux/failure.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "99453071d18b"
+      "revision": "0acda785d680"
     }
   ]
 }

@@ -8,8 +8,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "agenv desktop finds agenv-desktop.exe beside agenv on a clean guest, opens the window on the page it serves and stops the server when the window closes, leaving nothing listening",
-      "evidence": "execution receipt pc-shell/live-windows/happy.json tier G (clean-windows-guest from base e8f52f80, candidate rc-9f5a07b70530)",
-      "revision": "9f5a07b70530"
+      "evidence": "execution receipt pc-shell/live-windows/happy.json tier G (clean-windows-guest from base e8f52f80, candidate rc-4242450cdad9)",
+      "revision": "4242450cdad9"
     },
     {
       "adapter": "pc-shell",
@@ -18,8 +18,8 @@
       "operation": "detect",
       "status": "verified",
       "reason": "agenv desktop finds agenv-desktop beside agenv on a clean guest, opens the window on the page it serves and stops the server when the window closes, leaving nothing listening",
-      "evidence": "execution receipt pc-shell/live-linux/happy.json tier G (clean-linux-guest from base b8f57b15, candidate rc-9f5a07b70530)",
-      "revision": "9f5a07b70530"
+      "evidence": "execution receipt pc-shell/live-linux/happy.json tier G (clean-linux-guest from base b8f57b15, candidate rc-4242450cdad9)",
+      "revision": "4242450cdad9"
     },
     {
       "adapter": "pc-shell",
@@ -28,8 +28,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "install.ps1 installs agenv-desktop.exe beside agenv from a candidate folder after its SHA256SUMS check; the binary is unsigned, since code signing needs a paid certificate",
-      "revision": "9f5a07b70530",
-      "evidence": "execution receipt pc-shell/live-windows/happy.json tier G (clean-windows-guest from base e8f52f80, candidate rc-9f5a07b70530)"
+      "revision": "4242450cdad9",
+      "evidence": "execution receipt pc-shell/live-windows/happy.json tier G (clean-windows-guest from base e8f52f80, candidate rc-4242450cdad9)"
     },
     {
       "adapter": "pc-shell",
@@ -38,8 +38,8 @@
       "operation": "install",
       "status": "verified",
       "reason": "install.sh installs agenv-desktop beside agenv from a candidate folder after its SHA256SUMS check; the window needs libwebkit2gtk-4.1-0, which the candidate lists under osPrerequisites; the binary is unsigned, since code signing needs a paid certificate",
-      "revision": "9f5a07b70530",
-      "evidence": "execution receipt pc-shell/live-linux/happy.json tier G (clean-linux-guest from base b8f57b15, candidate rc-9f5a07b70530)"
+      "revision": "4242450cdad9",
+      "evidence": "execution receipt pc-shell/live-linux/happy.json tier G (clean-linux-guest from base b8f57b15, candidate rc-4242450cdad9)"
     },
     {
       "adapter": "pc-shell",
@@ -48,7 +48,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
-      "revision": "d64c54fe2d8c"
+      "revision": "80e70c087c30"
     },
     {
       "adapter": "pc-shell",
@@ -57,7 +57,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
-      "revision": "d64c54fe2d8c"
+      "revision": "80e70c087c30"
     },
     {
       "adapter": "pc-shell",
@@ -66,7 +66,7 @@
       "operation": "configure",
       "status": "unverified",
       "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
-      "revision": "d64c54fe2d8c"
+      "revision": "80e70c087c30"
     },
     {
       "adapter": "pc-shell",
@@ -75,7 +75,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
-      "revision": "d64c54fe2d8c"
+      "revision": "80e70c087c30"
     },
     {
       "adapter": "pc-shell",
@@ -84,7 +84,7 @@
       "operation": "repair",
       "status": "unverified",
       "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
-      "revision": "d64c54fe2d8c"
+      "revision": "80e70c087c30"
     },
     {
       "adapter": "pc-shell",
@@ -93,7 +93,7 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
-      "revision": "d64c54fe2d8c"
+      "revision": "80e70c087c30"
     },
     {
       "adapter": "pc-shell",
@@ -102,7 +102,7 @@
       "operation": "service",
       "status": "unverified",
       "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
-      "revision": "d64c54fe2d8c"
+      "revision": "80e70c087c30"
     },
     {
       "adapter": "pc-shell",
@@ -111,7 +111,7 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "no macOS window is built: a Tauri app for macOS is built and ad-hoc signed on a Mac, which neither the build host nor the lab has, and a distributable one needs a paid Apple Developer ID certificate",
-      "revision": "d64c54fe2d8c"
+      "revision": "80e70c087c30"
     }
   ]
 }

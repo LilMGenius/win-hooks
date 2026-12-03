@@ -9,7 +9,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -19,7 +19,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -29,7 +29,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -38,7 +38,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "GitHub release archive route, digest-pinned per release; no clean-guest receipt yet",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -47,7 +47,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "GitHub release archive route, digest-pinned per release; no clean-guest receipt yet",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -56,7 +56,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "GitHub release archive route, digest-pinned per release; no clean-guest receipt yet",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -65,7 +65,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "GitHub release archive route, digest-pinned per release; no clean-guest receipt yet",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -74,7 +74,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "GitHub release archive route, digest-pinned per release; no clean-guest receipt yet",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -83,7 +83,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "GitHub release archive route, digest-pinned per release; no clean-guest receipt yet",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -92,7 +92,7 @@
       "operation": "configure",
       "status": "unsupported",
       "reason": "gh settings (config.yml) are profile files, which load writes through the files adapter",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -101,7 +101,7 @@
       "operation": "configure",
       "status": "unsupported",
       "reason": "gh settings (config.yml) are profile files, which load writes through the files adapter",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -110,7 +110,7 @@
       "operation": "configure",
       "status": "unsupported",
       "reason": "gh settings (config.yml) are profile files, which load writes through the files adapter",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -119,7 +119,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair gh in place; install the pinned version again",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -128,7 +128,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair gh in place; install the pinned version again",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -137,7 +137,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair gh in place; install the pinned version again",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -146,7 +146,7 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: gh auth login",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -155,7 +155,7 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: gh auth login",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -164,7 +164,7 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: gh auth login",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -173,7 +173,7 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "gh runs no background service",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -182,7 +182,7 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "gh runs no background service",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -191,7 +191,7 @@
       "operation": "service",
       "status": "unsupported",
       "reason": "gh runs no background service",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -200,7 +200,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools and profiles may depend on; delete its folder under the agenv tools folder",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -209,7 +209,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools and profiles may depend on; delete its folder under the agenv tools folder",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     },
     {
       "adapter": "gh",
@@ -218,7 +218,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools and profiles may depend on; delete its folder under the agenv tools folder",
-      "revision": "f034389082e3"
+      "revision": "bf556143c48a"
     }
   ]
 }

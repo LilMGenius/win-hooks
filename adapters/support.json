@@ -33,7 +33,7 @@
       "status": "experimental",
       "reason": "read-only route detection exercised by tier F fixtures on a Windows host; no clean-guest receipt yet",
       "evidence": "execution receipt task-7",
-      "revision": "b21084373aa6"
+      "revision": "91338fe3b560"
     }
   ]
 }

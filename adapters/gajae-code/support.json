@@ -9,7 +9,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -19,7 +19,7 @@
       "status": "experimental",
       "reason": "a gjc reporting a gajae-code version was detected; a foreign gjc earlier on PATH was named (tier F)",
       "evidence": "task-32/failure.json tier F",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -28,7 +28,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -38,7 +38,7 @@
       "status": "not-applicable",
       "reason": "~/.gjc settings and skills are profile data, which load restores",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -47,7 +47,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -57,7 +57,7 @@
       "status": "unsupported",
       "reason": "gajae-code documents no repair; reinstall the pinned release",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/docs/install.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -67,7 +67,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run /login inside a gjc session yourself, or gjc setup provider for a key-based plan; agenv copies no credential",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -77,7 +77,7 @@
       "status": "unsupported",
       "reason": "gjc daemon is an optional notification poller the person configures; agenv registers no service for it",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -87,7 +87,7 @@
       "status": "unsupported",
       "reason": "gajae-code documents no uninstall",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/docs/install.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -96,7 +96,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -105,7 +105,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -115,7 +115,7 @@
       "status": "not-applicable",
       "reason": "~/.gjc settings and skills are profile data, which load restores",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -124,7 +124,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -134,7 +134,7 @@
       "status": "unsupported",
       "reason": "gajae-code documents no repair; reinstall the pinned release",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/docs/install.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -144,7 +144,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run /login inside a gjc session yourself, or gjc setup provider for a key-based plan; agenv copies no credential",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -154,7 +154,7 @@
       "status": "unsupported",
       "reason": "gjc daemon is an optional notification poller the person configures; agenv registers no service for it",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -164,7 +164,7 @@
       "status": "unsupported",
       "reason": "gajae-code documents no uninstall",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/docs/install.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -173,7 +173,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -183,7 +183,7 @@
       "status": "verified",
       "reason": "gjc --version read from ~/.local/bin with its installer named as owner in a clean guest",
       "evidence": "task-32/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -192,7 +192,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -202,7 +202,7 @@
       "status": "verified",
       "reason": "tagged v0.19.3 installer, digest-checked against the pin, installed gjc 0.19.3 found by a fresh login shell; an unpinned release was refused",
       "evidence": "task-32/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -212,7 +212,7 @@
       "status": "not-applicable",
       "reason": "~/.gjc settings and skills are profile data, which load restores",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -221,7 +221,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -231,7 +231,7 @@
       "status": "unsupported",
       "reason": "gajae-code documents no repair; reinstall the pinned release",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/docs/install.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -241,7 +241,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: run /login inside a gjc session yourself, or gjc setup provider for a key-based plan; agenv copies no credential",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -251,7 +251,7 @@
       "status": "unsupported",
       "reason": "gjc daemon is an optional notification poller the person configures; agenv registers no service for it",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/README.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     },
     {
       "adapter": "gajae-code",
@@ -261,7 +261,7 @@
       "status": "unsupported",
       "reason": "gajae-code documents no uninstall",
       "source": "https://github.com/Yeachan-Heo/gajae-code/blob/main/docs/install.md",
-      "revision": "faf41758f413"
+      "revision": "9bbba028e637"
     }
   ]
 }

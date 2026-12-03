@@ -9,7 +9,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -19,7 +19,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -29,7 +29,7 @@
       "status": "experimental",
       "reason": "read-only detection runs in tier F tests on the CI runner for this OS",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -39,7 +39,7 @@
       "status": "experimental",
       "reason": "winget OpenJS.NodeJS.LTS route exercised by tier F fixtures; no clean-guest receipt yet",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -48,7 +48,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "nodejs.org tarball route declared; no run on this OS yet",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -58,7 +58,7 @@
       "status": "experimental",
       "reason": "nodejs.org tarball route exercised by tier F fixtures; no clean-guest receipt yet",
       "evidence": "execution receipt task-19",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -67,7 +67,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "winget OpenJS.NodeJS.LTS route declared; no run on this OS yet",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -76,7 +76,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "nodejs.org tarball route declared; no run on this OS yet",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -85,7 +85,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "nodejs.org tarball route declared; no run on this OS yet",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -94,7 +94,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings are profile files the files adapter writes",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -103,7 +103,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair node in place; the owning installer does",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -112,7 +112,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "node holds no account",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -121,7 +121,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "node runs no background service",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -130,7 +130,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools may depend on",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -139,7 +139,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings are profile files the files adapter writes",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -148,7 +148,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair node in place; the owning installer does",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -157,7 +157,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "node holds no account",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -166,7 +166,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "node runs no background service",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -175,7 +175,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools may depend on",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -184,7 +184,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings are profile files the files adapter writes",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -193,7 +193,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair node in place; the owning installer does",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -202,7 +202,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "node holds no account",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -211,7 +211,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "node runs no background service",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -220,7 +220,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv never removes a prerequisite other tools may depend on",
-      "revision": "51558050fba3"
+      "revision": "24e76cda783b"
     },
     {
       "adapter": "node",
@@ -230,7 +230,7 @@
       "status": "verified",
       "reason": "nodejs.org tarball 24.22.1 on clean-linux-guest (base b8f57b15), seen by a fresh login shell",
       "evidence": "execution receipt task-19/live-linux/happy.json (tier G, clean-linux-guest b8f57b15)",
-      "revision": "ff74d762fb48"
+      "revision": "ed539ff0568a"
     },
     {
       "adapter": "node",
@@ -240,7 +240,7 @@
       "status": "verified",
       "reason": "winget OpenJS.NodeJS.LTS 24.22.1 on clean-windows-guest (base e8f52f80), seen by a fresh desktop-session launch",
       "evidence": "execution receipt task-23/live-windows/happy.json (tier G, clean-windows-guest e8f52f80)",
-      "revision": "ff74d762fb48"
+      "revision": "ed539ff0568a"
     }
   ]
 }

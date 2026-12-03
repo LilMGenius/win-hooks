@@ -9,7 +9,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -19,7 +19,7 @@
       "status": "verified",
       "reason": "Aside CLI 1.26.1028.2335 read back from its install on a clean guest",
       "evidence": "task-45-adapters/aside/live-windows-happy/happy.json tier G (clean-windows-guest restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -28,7 +28,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -38,7 +38,7 @@
       "status": "verified",
       "reason": "the digest-pinned install.ps1 installed Aside CLI 1.26.1028.2335 and a fresh launch ran it",
       "evidence": "task-45-adapters/aside/live-windows-happy/happy.json tier G (clean-windows-guest restored from base e8f52f80, x64; failure.json beside it refuses an unpinned version and leaves the guest unchanged)",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -48,7 +48,7 @@
       "status": "not-applicable",
       "reason": "~/.aside/u/0/settings.json is a profile file load restores, merging the saved values over the live file and keeping the account and machine paths it omits",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -57,7 +57,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -67,7 +67,7 @@
       "status": "unsupported",
       "reason": "Aside documents no repair; reinstall the pinned release",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -77,7 +77,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to Aside yourself (aside login, or the Aside app); agenv copies no credential",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -87,7 +87,7 @@
       "status": "unsupported",
       "reason": "the Aside CLI runs no service agenv manages",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -97,7 +97,7 @@
       "status": "unsupported",
       "reason": "Aside documents no uninstall for the CLI",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -106,7 +106,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -115,7 +115,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -125,7 +125,7 @@
       "status": "not-applicable",
       "reason": "~/.aside/u/0/settings.json is a profile file load restores, merging the saved values over the live file and keeping the account and machine paths it omits",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -134,7 +134,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -144,7 +144,7 @@
       "status": "unsupported",
       "reason": "Aside documents no repair; reinstall the pinned release",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -154,7 +154,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to Aside yourself (aside login, or the Aside app); agenv copies no credential",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -164,7 +164,7 @@
       "status": "unsupported",
       "reason": "the Aside CLI runs no service agenv manages",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -174,7 +174,7 @@
       "status": "unsupported",
       "reason": "Aside documents no uninstall for the CLI",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -183,7 +183,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -192,7 +192,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -202,7 +202,7 @@
       "status": "not-applicable",
       "reason": "~/.aside/u/0/settings.json is a profile file load restores, merging the saved values over the live file and keeping the account and machine paths it omits",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -211,7 +211,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -221,7 +221,7 @@
       "status": "unsupported",
       "reason": "Aside documents no repair; reinstall the pinned release",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -231,7 +231,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in to Aside yourself (aside login, or the Aside app); agenv copies no credential",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -241,7 +241,7 @@
       "status": "unsupported",
       "reason": "the Aside CLI runs no service agenv manages",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     },
     {
       "adapter": "aside",
@@ -251,7 +251,7 @@
       "status": "unsupported",
       "reason": "Aside documents no uninstall for the CLI",
       "source": "https://releases.aside.com",
-      "revision": "4d31a01e2e91"
+      "revision": "7ccc5f9249ad"
     }
   ]
 }

@@ -45,7 +45,7 @@
         "test/load.test.mjs",
         "test/lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Codex CLI",
@@ -67,7 +67,7 @@
         "test/lists.test.mjs",
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Gemini CLI",
@@ -218,7 +218,7 @@
         "test/load.test.mjs",
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Claude desktop app",
@@ -278,7 +278,7 @@
         "test/adapters/opencodex.test.mjs",
         "test/cases/opencodex.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "CLIProxyAPI",
@@ -297,7 +297,7 @@
         "test/cases/cli-proxy-api.mjs",
         "test/cpa-launcher.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "LiteLLM",
@@ -388,7 +388,7 @@
         "test/lists.test.mjs",
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Claude Code for VS Code",
@@ -402,7 +402,7 @@
         "test/lists.test.mjs",
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Cline",
@@ -448,7 +448,7 @@
         "test/lists.test.mjs",
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Visual Studio",
@@ -611,7 +611,7 @@
         "test/save.test.mjs",
         "test/load.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "iTerm2",
@@ -695,7 +695,7 @@
         "test/save.test.mjs",
         "test/load.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Bash",
@@ -766,7 +766,7 @@
         "test/lists.test.mjs",
         "test/save.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Python (Miniconda)",
@@ -809,7 +809,7 @@
       "evidence": [
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "pnpm",
@@ -850,7 +850,7 @@
       "evidence": [
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Chocolatey",
@@ -863,7 +863,7 @@
       "evidence": [
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Scoop",
@@ -940,7 +940,7 @@
         "test/lists.test.mjs",
         "test/save-secrets.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "Docker Desktop",
@@ -963,7 +963,7 @@
         "test/load.test.mjs",
         "test/package-lists.test.mjs"
       ],
-      "revision": "360fe8d6448f"
+      "revision": "5dc783c915d8"
     },
     {
       "name": "SSH",

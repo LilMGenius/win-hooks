@@ -17,7 +17,7 @@ import { loadSupport } from '../src/inventory.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // feat(cli): environment commands followed different execution paths, where agenv became the entry point.
-const CLI_BASE = '41d2f6a';
+const CLI_BASE = 'ba59f42';
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
 const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const shallow = () => git('rev-parse', '--is-shallow-repository') === 'true';
@@ -89,12 +89,12 @@ test('every verified adapter cell was recorded at or after the CLI took over', (
 
 test('a planted violation of each kind turns the gate red', () => {
   const env = { exists: (p) => p !== 'test/gone.test.mjs', revisionOk: (r) => r !== 'deadbeefdead', declared: (ref) => ref !== 'files:configs/gnupg/gpg-agent.conf' && ref !== 'key:tasks.omoShims' };
-  const ok = { claim: 'ok', evidence: ['test/save.test.mjs'], revisions: ['360fe8d6448f'] };
+  const ok = { claim: 'ok', evidence: ['test/save.test.mjs'], revisions: ['5dc783c915d8'] };
   assert.deepEqual(claimProblems([ok], env), []);
   const planted = [
-    { claim: 'a', evidence: [], revisions: ['360fe8d6448f'] },
-    { claim: 'b', evidence: ['test/gone.test.mjs'], revisions: ['360fe8d6448f'] },
-    { claim: 'c', evidence: ['scripts/snapshot.ps1', 'scripts/bootstrap.ps1'], revisions: ['360fe8d6448f'] },
+    { claim: 'a', evidence: [], revisions: ['5dc783c915d8'] },
+    { claim: 'b', evidence: ['test/gone.test.mjs'], revisions: ['5dc783c915d8'] },
+    { claim: 'c', evidence: ['scripts/snapshot.ps1', 'scripts/bootstrap.ps1'], revisions: ['5dc783c915d8'] },
     { claim: 'd', evidence: ['test/save.test.mjs'], revisions: ['deadbeefdead'] },
     { claim: 'e', evidence: ['test/save.test.mjs'], revisions: [] },
     { ...ok, claim: 'f', captures: ['files:configs/gnupg/gpg-agent.conf', 'key:tasks.omoShims'] },
@@ -110,7 +110,7 @@ test('the real gate is red on a revision older than the CLI and on the PowerShel
   assert.equal(gitRevision(first), false, 'the first commit predates the CLI');
   assert.equal(gitRevision(git('rev-parse', CLI_BASE + '^')), false, 'the parent of the CLI commit predates it');
   // The registry and roadmap as they stood before this gate: no ✅ program named evidence, and no Done row a proof.
-  const before = realClaims({ roadmap: git('show', '360fe8d:docs/ROADMAP.md'), registry: JSON.parse(git('show', '360fe8d:support.json')) });
+  const before = realClaims({ roadmap: git('show', '5dc783c:docs/ROADMAP.md'), registry: JSON.parse(git('show', '5dc783c:support.json')) });
   const red = claimProblems(before, real());
   assert.ok(red.some((p) => /GnuPG: files:configs\/gnupg\/gpg-agent\.conf/.test(p)), red.join('\n'));
   assert.ok(red.some((p) => /omo \(LazyCodex\): key:tasks\.omoShims/.test(p)));

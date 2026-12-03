@@ -9,7 +9,7 @@
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
       "evidence": "execution receipt task-21",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -19,7 +19,7 @@
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
       "evidence": "execution receipt task-21",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -29,7 +29,7 @@
       "status": "experimental",
       "reason": "read-only detection exercised by tier F fixtures; no clean-guest receipt yet",
       "evidence": "execution receipt task-21",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -38,7 +38,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "Homebrew tmux route declared; no run on this OS yet",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -47,7 +47,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "apt tmux route declared; no run on this OS yet",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -56,7 +56,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "Homebrew tmux route declared; no run on this OS yet",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -65,7 +65,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "apt tmux route declared; no run on this OS yet",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -74,7 +74,7 @@
       "operation": "install",
       "status": "unsupported",
       "reason": "tmux needs a POSIX system and has no Windows build; run it inside WSL, where agenv manages the distribution as Linux, or choose a Windows tool yourself",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -83,7 +83,7 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "tmux needs a POSIX system and has no Windows build; run it inside WSL, where agenv manages the distribution as Linux, or choose a Windows tool yourself",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -92,7 +92,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.tmux.conf is a profile file the files adapter writes when selected",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -101,7 +101,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.tmux.conf is a profile file the files adapter writes when selected",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -110,7 +110,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "~/.tmux.conf is a profile file the files adapter writes when selected",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -119,7 +119,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair tmux in place; reinstall it through the manager that owns it",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -128,7 +128,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair tmux in place; reinstall it through the manager that owns it",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -137,7 +137,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair tmux in place; reinstall it through the manager that owns it",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -146,7 +146,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "tmux holds no account",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -155,7 +155,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "tmux holds no account",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -164,7 +164,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "tmux holds no account",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -173,7 +173,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "agenv starts no tmux server; sessions are the person's",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -182,7 +182,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "agenv starts no tmux server; sessions are the person's",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -191,7 +191,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "agenv starts no tmux server; sessions are the person's",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -200,7 +200,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv does not remove a session tool that may hold running sessions",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -209,7 +209,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv does not remove a session tool that may hold running sessions",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -218,7 +218,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv does not remove a session tool that may hold running sessions",
-      "revision": "4b123865d33d"
+      "revision": "faedd2462a87"
     },
     {
       "adapter": "tmux",
@@ -228,7 +228,7 @@
       "status": "verified",
       "reason": "apt tmux 3.4 on clean-linux-guest (base b8f57b15), seen by a fresh login shell",
       "evidence": "execution receipt task-21/live-linux/happy.json (tier G, clean-linux-guest b8f57b15)",
-      "revision": "ff74d762fb48"
+      "revision": "ed539ff0568a"
     }
   ]
 }

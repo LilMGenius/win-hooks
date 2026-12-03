@@ -9,7 +9,7 @@
       "status": "experimental",
       "reason": "lists every claude on PATH with its owning route and never starts the desktop app; tier F fixtures",
       "evidence": "execution receipt task-22",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -18,7 +18,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "native route: release manifest sha256, claude install <version>, fresh-launch check; no clean-guest run on this OS yet",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -27,7 +27,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "native route: release manifest sha256, claude install <version>, fresh-launch check; no clean-guest run on this OS yet",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -37,7 +37,7 @@
       "status": "experimental",
       "reason": "lists every claude on PATH with its owning route and never starts the desktop app; tier F fixtures",
       "evidence": "execution receipt task-22",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -46,7 +46,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "native route: release manifest sha256, claude install <version>, fresh-launch check; no clean-guest run on this OS yet",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -55,7 +55,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "native route: release manifest sha256, claude install <version>, fresh-launch check; no clean-guest run on this OS yet",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -65,7 +65,7 @@
       "status": "experimental",
       "reason": "lists every claude on PATH with its owning route and never starts the desktop app; tier F fixtures",
       "evidence": "execution receipt task-22",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -74,7 +74,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "native route: release manifest sha256, claude install <version>, fresh-launch check; no clean-guest run on this OS yet",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -83,7 +83,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "native route: release manifest sha256, claude install <version>, fresh-launch check; no clean-guest run on this OS yet",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -92,7 +92,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings.json, CLAUDE.md, skills and plugins are profile files load writes when selected; credentials are never among them",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -101,7 +101,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings.json, CLAUDE.md, skills and plugins are profile files load writes when selected; credentials are never among them",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -110,7 +110,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings.json, CLAUDE.md, skills and plugins are profile files load writes when selected; credentials are never among them",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -119,7 +119,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair Claude Code in place; claude doctor diagnoses it and the route that installed it reinstalls it",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -128,7 +128,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair Claude Code in place; claude doctor diagnoses it and the route that installed it reinstalls it",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -137,7 +137,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "agenv does not repair Claude Code in place; claude doctor diagnoses it and the route that installed it reinstalls it",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -146,7 +146,7 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with claude auth login (or /login inside claude); agenv reads claude auth status and stores no credential",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -155,7 +155,7 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with claude auth login (or /login inside claude); agenv reads claude auth status and stores no credential",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -164,7 +164,7 @@
       "operation": "auth",
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in yourself with claude auth login (or /login inside claude); agenv reads claude auth status and stores no credential",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -173,7 +173,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "Claude Code runs no background service",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -182,7 +182,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "Claude Code runs no background service",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -191,7 +191,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "Claude Code runs no background service",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -200,7 +200,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv does not remove Claude Code, which holds the person's sessions and settings",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -209,7 +209,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv does not remove Claude Code, which holds the person's sessions and settings",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -218,7 +218,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "agenv does not remove Claude Code, which holds the person's sessions and settings",
-      "revision": "b4142d2ec8c0"
+      "revision": "2f5ff4932489"
     },
     {
       "adapter": "claude-code",
@@ -228,7 +228,7 @@
       "status": "verified",
       "reason": "native route 2.1.317 checked against the release manifest on clean-windows-guest, seen by a fresh desktop-session launch",
       "evidence": "execution receipt task-22/live-windows/happy.json (tier G, clean-windows-guest e8f52f80)",
-      "revision": "ff74d762fb48"
+      "revision": "ed539ff0568a"
     }
   ]
 }

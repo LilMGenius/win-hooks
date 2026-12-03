@@ -9,7 +9,7 @@
       "status": "experimental",
       "reason": "reads the application package.json; tier F fixtures, no clean-guest receipt yet",
       "evidence": "execution receipt task-20",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -18,7 +18,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "winget Microsoft.VisualStudioCode route declared; no run on this OS yet",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -27,7 +27,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "winget Microsoft.VisualStudioCode route declared; no run on this OS yet",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -36,7 +36,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings and extensions are profile files the files adapter writes when selected",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -45,7 +45,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "the owning installer does this; agenv keeps the editor and its extensions",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -54,7 +54,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "the owning installer does this; agenv keeps the editor and its extensions",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -63,7 +63,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "Settings Sync sign-in is made inside the editor",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -72,7 +72,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "the editor runs no background service",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -82,7 +82,7 @@
       "status": "experimental",
       "reason": "runs code --version (code.cmd as Code.exe on its cli.js on Windows); tier F fixtures",
       "evidence": "execution receipt task-20",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -91,7 +91,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -100,7 +100,7 @@
       "operation": "repair",
       "status": "unverified",
       "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -109,7 +109,7 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "the command has the application version; update vscode",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -118,7 +118,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "the command goes with the application",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -127,7 +127,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -136,7 +136,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -145,7 +145,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -155,7 +155,7 @@
       "status": "experimental",
       "reason": "reads the application package.json; tier F fixtures, no clean-guest receipt yet",
       "evidence": "execution receipt task-20",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -164,7 +164,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "Homebrew cask visual-studio-code route declared; no run on this OS yet",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -173,7 +173,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "Homebrew cask visual-studio-code route declared; no run on this OS yet",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -182,7 +182,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings and extensions are profile files the files adapter writes when selected",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -191,7 +191,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "the owning installer does this; agenv keeps the editor and its extensions",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -200,7 +200,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "the owning installer does this; agenv keeps the editor and its extensions",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -209,7 +209,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "Settings Sync sign-in is made inside the editor",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -218,7 +218,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "the editor runs no background service",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -228,7 +228,7 @@
       "status": "experimental",
       "reason": "runs code --version (code.cmd as Code.exe on its cli.js on Windows); tier F fixtures",
       "evidence": "execution receipt task-20",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -237,7 +237,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -246,7 +246,7 @@
       "operation": "repair",
       "status": "unverified",
       "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -255,7 +255,7 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "the command has the application version; update vscode",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -264,7 +264,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "the command goes with the application",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -273,7 +273,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -282,7 +282,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -291,7 +291,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -301,7 +301,7 @@
       "status": "experimental",
       "reason": "reads the application package.json; tier F fixtures, no clean-guest receipt yet",
       "evidence": "execution receipt task-20",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -310,7 +310,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "snap code route declared; no run on this OS yet",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -319,7 +319,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "snap code route declared; no run on this OS yet",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -328,7 +328,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "settings and extensions are profile files the files adapter writes when selected",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -337,7 +337,7 @@
       "operation": "repair",
       "status": "unsupported",
       "reason": "the owning installer does this; agenv keeps the editor and its extensions",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -346,7 +346,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "the owning installer does this; agenv keeps the editor and its extensions",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -355,7 +355,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "Settings Sync sign-in is made inside the editor",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -364,7 +364,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "the editor runs no background service",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -374,7 +374,7 @@
       "status": "experimental",
       "reason": "runs code --version (code.cmd as Code.exe on its cli.js on Windows); tier F fixtures",
       "evidence": "execution receipt task-20",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -383,7 +383,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -392,7 +392,7 @@
       "operation": "repair",
       "status": "unverified",
       "reason": "puts the application bin folder on PATH and needs a fresh launch to find code; seeing the application never verifies it",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -401,7 +401,7 @@
       "operation": "update",
       "status": "unsupported",
       "reason": "the command has the application version; update vscode",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -410,7 +410,7 @@
       "operation": "uninstall",
       "status": "unsupported",
       "reason": "the command goes with the application",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -419,7 +419,7 @@
       "operation": "configure",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -428,7 +428,7 @@
       "operation": "auth",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode-cli",
@@ -437,7 +437,7 @@
       "operation": "service",
       "status": "not-applicable",
       "reason": "the command has no settings, account or service of its own",
-      "revision": "171dd6c53cb5"
+      "revision": "7e10a99939a4"
     },
     {
       "adapter": "vscode",
@@ -447,7 +447,7 @@
       "status": "verified",
       "reason": "winget Microsoft.VisualStudioCode 1.143.1 on clean-windows-guest (base e8f52f80)",
       "evidence": "execution receipt task-20/live-windows/happy.json (tier G, clean-windows-guest e8f52f80)",
-      "revision": "ff74d762fb48"
+      "revision": "ed539ff0568a"
     },
     {
       "adapter": "vscode-cli",
@@ -457,7 +457,7 @@
       "status": "verified",
       "reason": "bin folder on the user PATH; code 1.143.1 started by a fresh desktop-session launch on clean-windows-guest",
       "evidence": "execution receipt task-20/live-windows/happy.json (tier G, clean-windows-guest e8f52f80)",
-      "revision": "ff74d762fb48"
+      "revision": "ed539ff0568a"
     }
   ]
 }

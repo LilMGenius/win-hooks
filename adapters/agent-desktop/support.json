@@ -9,7 +9,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -19,7 +19,7 @@
       "status": "experimental",
       "reason": "MSIX record read; the claude-desktop.exe alias and the claude CLI were never taken for the app (tier F)",
       "evidence": "task-33/happy.json tier F",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -29,7 +29,7 @@
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: download Claude Desktop from https://claude.com/download and open the installer yourself",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -39,7 +39,7 @@
       "status": "not-applicable",
       "reason": "claude_desktop_config.json and app settings are profile data, which load restores; agenv never writes the app's user data",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -49,7 +49,7 @@
       "status": "not-applicable",
       "reason": "Claude Desktop updates itself on macOS and Windows",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -59,7 +59,7 @@
       "status": "unsupported",
       "reason": "Anthropic documents no repair; reinstall the app",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -69,7 +69,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Claude Desktop yourself; this is separate from the claude CLI sign-in",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -79,7 +79,7 @@
       "status": "unsupported",
       "reason": "Claude Desktop runs no background service agenv manages",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -89,7 +89,7 @@
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove Claude through Installed apps (Windows) or by moving it to the Trash (macOS) yourself",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -98,7 +98,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -108,7 +108,7 @@
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: download Claude Desktop from https://claude.com/download and open the installer yourself",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -118,7 +118,7 @@
       "status": "not-applicable",
       "reason": "claude_desktop_config.json and app settings are profile data, which load restores; agenv never writes the app's user data",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -128,7 +128,7 @@
       "status": "not-applicable",
       "reason": "Claude Desktop updates itself on macOS and Windows",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -138,7 +138,7 @@
       "status": "unsupported",
       "reason": "Anthropic documents no repair; reinstall the app",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -148,7 +148,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Claude Desktop yourself; this is separate from the claude CLI sign-in",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -158,7 +158,7 @@
       "status": "unsupported",
       "reason": "Claude Desktop runs no background service agenv manages",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -168,7 +168,7 @@
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove Claude through Installed apps (Windows) or by moving it to the Trash (macOS) yourself",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -177,7 +177,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -187,7 +187,7 @@
       "status": "verified",
       "reason": "read from the dpkg record, not from a command name, in a clean guest",
       "evidence": "task-33/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -196,7 +196,7 @@
       "operation": "install",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -206,7 +206,7 @@
       "status": "verified",
       "reason": "Anthropic's apt repository with its key pinned by sha256 installed claude-desktop 4.4212.0; no claude CLI appeared; an unpublished version failed",
       "evidence": "task-33/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -216,7 +216,7 @@
       "status": "not-applicable",
       "reason": "claude_desktop_config.json and app settings are profile data, which load restores; agenv never writes the app's user data",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -225,7 +225,7 @@
       "operation": "update",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -235,7 +235,7 @@
       "status": "unsupported",
       "reason": "Anthropic documents no repair; reinstall the app",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -245,7 +245,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside Claude Desktop yourself; this is separate from the claude CLI sign-in",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -255,7 +255,7 @@
       "status": "unsupported",
       "reason": "Claude Desktop runs no background service agenv manages",
       "source": "https://support.claude.com/en/articles/10065433-install-claude-desktop",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -264,7 +264,7 @@
       "operation": "uninstall",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "claude-desktop",
@@ -274,7 +274,7 @@
       "status": "verified",
       "reason": "apt-get remove left dpkg with no claude-desktop record",
       "evidence": "task-33/live-linux/happy.json tier G (clean-linux-guest, base b8f57b15)",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -283,7 +283,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on windows yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -293,7 +293,7 @@
       "status": "experimental",
       "reason": "MSIX OpenAI.Codex record read; chatgpt-desktop.exe alias and the codex CLI stayed separate (tier F)",
       "evidence": "task-33/happy.json tier F",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -303,7 +303,7 @@
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: install the ChatGPT desktop app yourself from the Microsoft Store (winget install --id 9PLM9XGG6VKS -s msstore); the Store installs its current build, which agenv cannot pin",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -313,7 +313,7 @@
       "status": "not-applicable",
       "reason": "the app keeps its settings and sessions in its own user data; Codex settings are CODEX_HOME files load restores",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -323,7 +323,7 @@
       "status": "not-applicable",
       "reason": "the ChatGPT desktop app updates through the Microsoft Store or itself",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -333,7 +333,7 @@
       "status": "unsupported",
       "reason": "OpenAI documents no repair for the desktop app; reinstall it",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -343,7 +343,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside the ChatGPT desktop app yourself; the codex CLI keeps its own sign-in",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -353,7 +353,7 @@
       "status": "unsupported",
       "reason": "the desktop app runs no background service agenv manages",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -363,7 +363,7 @@
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove the ChatGPT desktop app through Installed apps (Windows) or the Trash (macOS) yourself",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -372,7 +372,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on macos yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -382,7 +382,7 @@
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: download the ChatGPT desktop app for macOS from https://learn.chatgpt.com/docs/app yourself",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -392,7 +392,7 @@
       "status": "not-applicable",
       "reason": "the app keeps its settings and sessions in its own user data; Codex settings are CODEX_HOME files load restores",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -402,7 +402,7 @@
       "status": "not-applicable",
       "reason": "the ChatGPT desktop app updates through the Microsoft Store or itself",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -412,7 +412,7 @@
       "status": "unsupported",
       "reason": "OpenAI documents no repair for the desktop app; reinstall it",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -422,7 +422,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside the ChatGPT desktop app yourself; the codex CLI keeps its own sign-in",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -432,7 +432,7 @@
       "status": "unsupported",
       "reason": "the desktop app runs no background service agenv manages",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -442,7 +442,7 @@
       "status": "unverified",
       "reason": "only the person can take this step; agenv reports needs-consent: remove the ChatGPT desktop app through Installed apps (Windows) or the Trash (macOS) yourself",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -451,7 +451,7 @@
       "operation": "detect",
       "status": "unverified",
       "reason": "official route declared; no receipt on linux yet",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -461,7 +461,7 @@
       "status": "unsupported",
       "reason": "the docs name a Linux build, but its install page (learn.chatgpt.com/docs/app/linux) answered 404 on 2026-11-03, so agenv records no Linux route",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -471,7 +471,7 @@
       "status": "not-applicable",
       "reason": "the app keeps its settings and sessions in its own user data; Codex settings are CODEX_HOME files load restores",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -481,7 +481,7 @@
       "status": "not-applicable",
       "reason": "the ChatGPT desktop app updates through the Microsoft Store or itself",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -491,7 +491,7 @@
       "status": "unsupported",
       "reason": "OpenAI documents no repair for the desktop app; reinstall it",
       "source": "https://learn.chatgpt.com/docs/windows/windows-app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -501,7 +501,7 @@
       "status": "unverified",
       "reason": "the person signs in themselves; agenv reports needs-auth and stores no credential: sign in inside the ChatGPT desktop app yourself; the codex CLI keeps its own sign-in",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -511,7 +511,7 @@
       "status": "unsupported",
       "reason": "the desktop app runs no background service agenv manages",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     },
     {
       "adapter": "chatgpt-desktop",
@@ -521,7 +521,7 @@
       "status": "unsupported",
       "reason": "agenv records no Linux route for the ChatGPT desktop app",
       "source": "https://learn.chatgpt.com/docs/app",
-      "revision": "00c824803158"
+      "revision": "461c610a4e58"
     }
   ]
 }
