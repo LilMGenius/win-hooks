@@ -9,3 +9,8 @@
 - **Root cause**: v2 wraps plugins under `{"version": 2, "plugins": {...}}`, which the old `": [` pattern match did not see.
 - **Fix**: `src/hosts.mjs` parses the file and branches on `version`, so both layouts — and a minified file — work.
 
+## CASE-12: Multiple cached plugin versions
+- **Symptom**: Patching one version doesn't fix the active one.
+- **Root cause**: The cache holds several version directories; only the one listed in `installed_plugins.json` is active.
+- **Fix**: Enumeration reads `installed_plugins.json` for active install paths, never the cache directory listing.
+

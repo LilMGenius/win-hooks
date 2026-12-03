@@ -159,6 +159,15 @@ test('CASE-06: a v1 installed_plugins.json is enumerated too', (sb) => {
   assert(hookMap(plugin).check, 'a v1 registry should enumerate the same plugins');
 });
 
+test('CASE-12: only the registered install path is patched', (sb) => {
+  sb.install('shScript', 'case12-active');
+  const stale = sb.stage('shScript', 'case12-old-version');
+  const before = read(join(stale, 'hooks/hooks.json'));
+  sb.run('heal', 'claude');
+  assert(read(join(stale, 'hooks/hooks.json')) === before, 'a cached version the registry does not list must be left alone');
+  assert(!existsSync(join(stale, '_hooks')), 'and must not gain a hook directory');
+});
+
 test('CASE-08: a missing-binary hook gets a dependency-checked descriptor', (sb) => {
   const plugin = sb.install('bareMissing', 'case08');
   sb.run('heal', 'claude');
