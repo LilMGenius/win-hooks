@@ -780,6 +780,50 @@ const writeSkill = (dir, name) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'SKILL.md'), '---\nname: ' + name + '\ndescription: "x"\n---\n');
 };
+for (const host of ['claude', 'codex']) {
+  test('CASE-37: a ' + host + ' skill path an installer removed or emptied is linked to its other install', (sb) => {
+    const listed = join(sb.home, SKILL_ROOTS[host][0], 'swapped');
+    const other = join(sb.home, OTHER_ROOT[host], 'swapped');
+    writeSkill(listed, 'swapped');
+    writeSkill(other, 'swapped');
+    const emptied = join(sb.home, SKILL_ROOTS[host][0], 'emptied');
+    writeSkill(emptied, 'emptied');
+    writeSkill(join(sb.home, OTHER_ROOT[host], 'emptied'), 'emptied');
+    const removed = join(sb.home, SKILL_ROOTS[host][0], 'removed');
+    writeSkill(removed, 'removed');
+    sb.run('heal', host, '--announce');
+
+    rmSync(listed, { recursive: true, force: true });
+    rmSync(join(emptied, 'SKILL.md'));
+    rmSync(removed, { recursive: true, force: true });
+    const status = statusOf(sb, host);
+    assert(!status.includes('healthy') && status.includes('swapped') && status.includes('emptied'),
+      'status must name the missing skill paths and not call the host healthy, got:\n' + status);
+    assert(!status.includes('removed'), 'a skill installed nowhere else was removed on purpose, got:\n' + status);
+
+    const healed = sb.run('heal', host, '--changed-only').out;
+    assert(healed.includes('swapped'), 'the restore should be reported, got: ' + healed);
+    for (const dir of [listed, emptied]) {
+      assert(existsSync(join(dir, 'SKILL.md')), 'the session must read SKILL.md again at ' + dir);
+      assert(lstatSync(dir).isSymbolicLink(), 'a restored skill path is a link, never a copy: ' + dir);
+    }
+    assert(!existsSync(removed), 'a skill removed from every root must stay removed');
+    rmSync(listed, { recursive: true, force: true });
+    assert(existsSync(join(other, 'SKILL.md')), 'removing a restored skill path must not follow its link');
+  });
+}
+
+test('CASE-37: an expired skill record restores nothing', (sb) => {
+  const gone = join(sb.home, '.claude/skills/old').replace(/\\/g, '/');
+  writeSkill(join(sb.home, '.agents/skills/old'), 'old');
+  mkdirSync(join(sb.home, '.claude/win-hooks'), { recursive: true });
+  writeFileSync(join(sb.home, '.claude/win-hooks/skills.json'),
+    JSON.stringify({ [gone]: new Date(Date.now() - 8 * 86400000).toISOString() }));
+  sb.run('heal');
+  assert(!existsSync(gone), 'an expired record must not be restored');
+});
+
+
 test('CASE-36: versions rank the way Codex ranks them when it picks the one to load', () => {
   const above = [['1.0.109', '1.0.89'], ['5.1.90', '5.1.9'], ['1.0.0', '1.0.0-beta'],
     ['1.0.0-beta.11', '1.0.0-beta.2'], ['0.2.48+codex.2', '0.2.48'], ['0722921e', '0722921d']];
