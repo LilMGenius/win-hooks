@@ -251,6 +251,18 @@ test('CASE-16: a missing hook entry is rebuilt from hooks.json.bak', (sb) => {
   healthy(sb, 'claude');
 });
 
+test('CASE-22: a self-recursive script is neutralized to a no-op', (sb) => {
+  const plugin = sb.install('recursiveWrapper', 'case22');
+  const script = join(plugin, 'hooks/broken-hook.py');
+  assertContains(script, 'python3 broken-hook.py');
+  sb.run('heal', 'claude');
+  // Measured, not assumed: the obvious "#!/bin/bash\\nexit 0" is a SyntaxError
+  // under both interpreters the symptom names, so it left the hook broken.
+  assert(read(script) === '#!/bin/sh\n',
+    'expected the body that is a no-op under sh, python and node alike, got: ' + JSON.stringify(read(script)));
+  healthy(sb, 'claude');
+});
+
 test('CASE-17: an unparseable hooks.json is reported, not swallowed', (sb) => {
   sb.install('invalidJson', 'case17');
   const { out } = sb.run('heal', 'claude');
