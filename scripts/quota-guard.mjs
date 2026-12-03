@@ -59,7 +59,6 @@ export function parseTable(text) {
 }
 
 const stamp = (now) => now.toLocaleString('sv-SE');
-const short = (email) => email.split('@')[0];
 
 // One pass over a reading: { alerts, line, state, moves }. state is { fired, last, hist, held }: fired holds each alert raised and not
 // yet cleared, so an alert is raised once each time its value crosses the mark; last is each account's last share; hist the recent
@@ -115,7 +114,7 @@ export function pass({ rows, state: before = {}, now, servesFable = () => false,
       state.last[email] = { weekly: w, at: now.toISOString() };
     }
     if (w !== null && !state.held[email]) { sum += w; known++; }
-    parts.push(short(email) + ' ' + (w === null ? '?' : mark + w));
+    parts.push(email + ' ' + (w === null ? '?' : mark + w));
   }
   const all = known > 0 && known === Object.keys(rows).filter((email) => !state.held[email]).length;
   if (all && sum < limits.sum) fire('sum', 'WARN', 'SUM the ' + known + ' accounts together ' + sum + '% < ' + limits.sum + ' (' + parts.join(', ') + '): add an account or press a reset');
@@ -144,13 +143,13 @@ export function pass({ rows, state: before = {}, now, servesFable = () => false,
   if (use30 !== null && use30 > 0 && poolLeft < use30) {
     const withTicket = Object.entries(rows).filter(([, r]) => (r.ticketsLeft ?? 0) > 0 && typeof r.weekly === 'number').sort((a, b) => a[1].weekly - b[1].weekly);
     const pick = withTicket.length ? withTicket[0][0] + ' (weekly ' + withTicket[0][1].weekly + '%, ' + withTicket[0][1].ticketsLeft + ' tickets left)' : 'none has a ticket left: add an account';
-    fire('reset-pool', 'WARN', 'RESET NOW pool ' + poolLeft + '% left < ' + use30.toFixed(1) + '% used in 30 minutes at ' + stamp(now).slice(11, 16) + ' (' + pool.map(([e, r]) => short(e) + ' ' + r.weekly).join(', ') + '): reset ' + pick);
+    fire('reset-pool', 'WARN', 'RESET NOW pool ' + poolLeft + '% left < ' + use30.toFixed(1) + '% used in 30 minutes at ' + stamp(now).slice(11, 16) + ' (' + pool.map(([e, r]) => e + ' ' + r.weekly).join(', ') + '): reset ' + pick);
   } else if (use30 !== null && poolLeft >= use30 * 2) clear('reset-pool');
 
   // Which accounts carried the load since the reading before.
   const prevHist = state.hist.length > 1 ? state.hist.at(-2) : null;
-  const load = prevHist ? Object.entries(rows).filter(([e, r]) => typeof r.weekly === 'number' && typeof prevHist.w[e] === 'number' && prevHist.w[e] !== r.weekly).map(([e, r]) => short(e) + ' ' + (r.weekly > prevHist.w[e] ? '+' : '') + (r.weekly - prevHist.w[e])).join(', ') : '';
-  const cells = Object.entries(rows).map(([e, r]) => short(e) + '@ ' + (r.error ?? r.weekly + '%') + (r.fable === null ? '' : ' F' + r.fable) + ' ' + r.cpa + (state.held[e] ? ' held' : '')).join(' | ');
+  const load = prevHist ? Object.entries(rows).filter(([e, r]) => typeof r.weekly === 'number' && typeof prevHist.w[e] === 'number' && prevHist.w[e] !== r.weekly).map(([e, r]) => e + ' ' + (r.weekly > prevHist.w[e] ? '+' : '') + (r.weekly - prevHist.w[e])).join(', ') : '';
+  const cells = Object.entries(rows).map(([e, r]) => e + ' ' + (r.error ?? r.weekly + '%') + (r.fable === null ? '' : ' F' + r.fable) + ' ' + r.cpa + (state.held[e] ? ' held' : '')).join(' | ');
   const sumText = all ? String(sum) : known ? sum + '+?' : '?';
   const line = stamp(now) + ' ' + cells + ' | sum ' + sumText + ' | pool ' + poolLeft + (use30 === null ? '' : ' | 30-min use ' + use30.toFixed(1)) + (load ? ' | load ' + load : '') + ' | alerts ' + alerts.length;
   return { alerts, line, state, moves };

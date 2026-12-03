@@ -42,7 +42,7 @@ test('every account together under the sum mark warns once, and an account the e
   assert.ok(low.alerts.some((a) => a.startsWith('WARN SUM the 2 accounts together 52%')) === false, 'the refused account counts at 40, so the sum is 52');
   const lower = pass({ rows: parseTable(table(row('a@example.com', 11, 50), row('b@example.com', 8, 50))), state: low.state, now: at(30) });
   assert.ok(lower.alerts.some((a) => a.startsWith('WARN SUM the 2 accounts together 19% < ' + LIMITS.sum)), lower.alerts.join('\n'));
-  assert.match(low.line, /b@ HTTP 429 F50 on \| sum 52 \|/);
+  assert.match(low.line, /b@example\.com HTTP 429 F50 on \| sum 52 \|/);
 });
 
 test('a pool short of its 30-minute use names the account to reset: the one with a ticket left and the least share', () => {
@@ -57,7 +57,7 @@ test('a pool short of its 30-minute use names the account to reset: the one with
   assert.ok(call, short.alerts.join('\n'));
   assert.match(call, /pool 5% left < 65\.0% used in 30 minutes/);
   assert.match(call, /reset b@example\.com \(weekly 4%, 2 tickets left\)$/);
-  assert.match(short.line, /load a -19, b -26/);
+  assert.match(short.line, /load a@example\.com -19, b@example\.com -26/);
 });
 
 test('a Fable share under its floor warns only for an account the proxy serves Fable from', () => {
@@ -66,13 +66,18 @@ test('a Fable share under its floor warns only for an account the proxy serves F
   assert.deepEqual(r.alerts, ['WARN a@example.com Fable 10% passed below ' + LIMITS.fable + ' while the proxy serves Fable sessions from it']);
 });
 
+test('two accounts that share a local part keep their own shares in the log line, which the COGGS builder watch reads by address', () => {
+  const r = pass({ rows: parseTable(table(row('b@example.com', 0, 0), row('b@example.org', 31, 71))), now: at(0) });
+  assert.match(r.line, / b@example\.com 0% F0 on \| b@example\.org 31% F71 on \| sum 31 \| pool 31 \|/);
+});
+
 test('a hold takes the account under every other priority once, and a share read without the hold puts its own priority back', () => {
   const reading = (blocked) => parseTable(table(row('a@example.com', 100, 50, '0/2', blocked), row('b@example.com', 40, 50), row('c@example.com', 30, 50)));
   const priorities = { 'a@example.com': 100, 'b@example.com': null, 'c@example.com': 50 };
   const held = pass({ rows: reading('organization_on_hold'), now: at(0), priorities });
   assert.deepEqual(held.moves, [{ email: 'a@example.com', priority: -1 }]);
   assert.deepEqual(held.alerts, ['HOLD a@example.com answered organization_on_hold: taking it out of the proxy rotation (priority 100 -> -1); its login and auth file stay as they are']);
-  assert.match(held.line, /a@ 100% F50 on held \| b@ 40% F50 on \| c@ 30% F50 on \| sum 70 \| pool 70 \|/);
+  assert.match(held.line, /a@example\.com 100% F50 on held \| b@example\.com 40% F50 on \| c@example\.com 30% F50 on \| sum 70 \| pool 70 \|/);
   const moved = { ...priorities, 'a@example.com': -1 };
   const still = pass({ rows: reading('organization_on_hold'), state: held.state, now: at(15), priorities: moved });
   assert.deepEqual([still.moves, still.alerts], [[], []]);
@@ -98,7 +103,7 @@ test('one pass from a saved table writes the log line, each alert and the state,
   writeFileSync(path.join(dir, 'reading.txt'), table(row('a@example.com', 5, 50), row('b@example.com', 60, 50)));
   const r = spawnSync(process.execPath, [SCRIPT, '--table', path.join(dir, 'reading.txt'), '--dir', path.join(dir, 'guard'), '--auth-dir', path.join(dir, 'none'), '--no-toast', '--now', '2026-01-01T00:00:00Z'], { encoding: 'utf8', windowsHide: true });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(readFileSync(path.join(dir, 'guard', 'quota-guard.log'), 'utf8'), /a@ 5% F50 on \| b@ 60% F50 on \| sum 65 \| pool 65 \| alerts 1\n/);
+  assert.match(readFileSync(path.join(dir, 'guard', 'quota-guard.log'), 'utf8'), /a@example\.com 5% F50 on \| b@example\.com 60% F50 on \| sum 65 \| pool 65 \| alerts 1\n/);
   assert.match(readFileSync(path.join(dir, 'guard', 'alerts.md'), 'utf8'), /^- \S+ \S+ \[replay\] WARN a@example\.com weekly 5%/);
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(dir, 'guard', 'state.json'), 'utf8'))).sort(), ['fired', 'held', 'hist', 'last']);
   assert.equal(spawnSync(process.execPath, [SCRIPT, '--bogus'], { encoding: 'utf8' }).status, 2);
