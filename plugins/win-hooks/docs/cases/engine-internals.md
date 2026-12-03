@@ -35,3 +35,11 @@
   - **Heartbeat.** Every run appends one line to `~/.claude/win-hooks/last-run.log` — disk only, rotated at 50 lines — recording duration, plugins scanned, plugins patched, settings repairs, verify fixes, and remaining issues. Reading it answers "did it heal?"; `patch` surfaces the last few lines. It does *not* answer "did the hook fire", because a hand-run repair writes the same line — that is CASE-32.
 - **Note**: win-hooks' own reliability infrastructure, not a detected defect, so it adds **no issue type**.
 
+## CASE-26: Mid-session plugin update leaves patches un-restored until next session
+- **Symptom**: A plugin updated *within* a session (a `/plugin` bump, then `/reload-plugins`) reverts to an incompatible form and stays broken for the rest of the session. Running the fix by hand is the only remedy, and it recurs on every update.
+- **Root cause**: The only self-heal trigger was **SessionStart**, which fires once, before any mid-session update. `/plugin` overwrites the patched `hooks.json` afterwards, and no reload re-fires SessionStart (CASE-13).
+- **Fix**: A second trigger — a `UserPromptSubmit` hook running `heal --changed-only`.
+- **Cost**: The guard must not enumerate. Listing Claude's plugins parses a manifest; listing Codex's spawns `codex plugin list --json` and reads a manifest per plugin — far too much to pay on every prompt. So each full run writes `seen.json`, the paths its stamp covers: every `hooks.json` it scanned, their parent directories, and the host's registry (`installed_plugins.json` and `settings.json` for Claude, `config.toml` for Codex, where every install, removal, and enable is recorded). The guard stats that list and nothing else. An updated hook moves a file's mtime, an added or removed hook file moves its directory's, an installed or removed plugin moves the registry's. A false positive costs one full heal; there is no false negative, because nothing can change a `hooks.json` without moving a watched path.
+- **Behavior**: When something did change it runs the same repair path as SessionStart and reports to stderr only. The stamp is written **last**, after every `hooks.json` the run rewrote, so a repair never re-triggers itself.
+- **Note**: win-hooks' own infrastructure, not a detected defect, so it adds **no issue type**, and like every repair it heals the disk only (CASE-13).
+
