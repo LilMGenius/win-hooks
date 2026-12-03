@@ -167,6 +167,12 @@ test('leader: the register\'s leader row makes its runner the leader, with no se
   const here = readFleet(w.fleetFile, { queueFile: w.queueFile, home: w.home, hostname: 'THIS-PC' });
   assert.deepEqual(here.runners.map((r) => [r.id, Boolean(r.leader)]), [['RUNNER-A', false], ['RUNNER-B', false], ['HERE', true], ['SELF', true]]);
   assert.match(here.runners[2].leader, /it is this machine \(THIS-PC\), the leader in the register/);
+  // agenv machine register --host keeps what it was given: a leader registered with --host local is this machine, and one registered by
+  // its ssh host makes the runner reached through that host the leader.
+  plantRegister(w, [{ id: 'me', host: 'local', role: 'leader' }, { id: 'lap', host: 'lap.example', role: 'Leader laptop' }], [...local.slice(0, 3), { id: 'LAP', host: 'lap.example' }]);
+  const kept = readFleet(w.fleetFile, { queueFile: w.queueFile, home: w.home, hostname: 'THIS-PC' });
+  assert.deepEqual(kept.leaders, ['THIS-PC', 'lap.example']);
+  assert.deepEqual(kept.runners.map((r) => [r.id, r.leader]), [['RUNNER-A', null], ['RUNNER-B', null], ['HERE', 'it is this machine (THIS-PC), the leader in the register'], ['LAP', 'its ssh host lap.example is the leader in the register']]);
   // Without a leader row, this machine is no leader, and a settings role says it as well as a register row.
   plantRegister(w, [{ id: 'me', host: 'this-pc', role: 'runner' }], [...local.slice(0, 3), { id: 'OWN', host: 'own.example', role: 'leader' }]);
   const plain = readFleet(w.fleetFile, { queueFile: w.queueFile, home: w.home, hostname: 'THIS-PC' });
