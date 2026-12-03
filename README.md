@@ -2,7 +2,7 @@
 
 `agenv` saves the agent and coding environment of one machine (the tools a person relies on and their settings files) into a folder they keep in git, and restores it on another machine. Every change is shown first as a plan with a digest, and nothing is written until the person approves that exact digest.
 
-Status: before its first version (0.0.0, private). Nothing is published to npm or as a GitHub release, and the commands below may still change. This page states only what has been run and checked; [references/support.md](references/support.md) holds the support state of every tool and platform.
+Status: versioned from its first commit, with a tag and a GitHub Release for every version; nothing is published to npm yet, and the commands below may still change. This page states only what has been run and checked; [references/support.md](references/support.md) holds the support state of every tool and platform.
 
 ![The agenv window on the This machine view, showing the profile folder and Secrets: not included](references/window.jpg)
 
@@ -98,6 +98,17 @@ Each milestone is a set of functional gates. None of them is a version number ye
 ## How adoption will be counted
 
 Five counts are kept apart and never added together: profile views, adoption attempts, working installs, repeat use and contributions. A repeated view is not a reach or an install. None is collected yet, and none has a source built into `agenv`.
+
+## win-hooks
+
+win-hooks, the repair for Claude Code and Codex plugin hooks that cannot run on Windows, ships from this repository as the plugin in [plugins/win-hooks](plugins/win-hooks/README.md). Its marketplace and plugin keep the name `win-hooks`:
+
+```bash
+claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin install win-hooks@win-hooks
+codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add win-hooks@win-hooks
+```
+
+A marketplace added as `LilMGenius/win-hooks` before the two repositories merged keeps updating from here.
 
 ## Author and license
 
