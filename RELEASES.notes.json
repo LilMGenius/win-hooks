@@ -1,6 +1,43 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.93.1": {
+      "commits": [
+        {
+          "type": "test",
+          "scope": "cleanup",
+          "subject": "three suites failed on Windows when a temp exe was busy",
+          "breaking": false,
+          "bullets": [
+            "The temp-folder cleanup of test/vscode.test.mjs, test/claude-code.test.mjs and test/adapters/lazycodex-catalog.test.mjs retries five times 200 ms apart, as fifteen other suites already do",
+            "On GitHub Windows runners each failed once in its after hook with EBUSY while unlinking a code.exe, claude.exe or codex.exe stand-in that Windows had not yet released, and passed on the re-run of the same commit"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "repo-split read the renamed win-hooks branch as product history",
+          "breaking": false,
+          "bullets": [
+            "The win-hooks history branch is now win-hooks/20261203-130954, renamed from archive/win-hooks-20261203-130954, so an archive branch reads <what it was>/<yyyymmdd-hhmmss>",
+            "The repo-split case leaves any branch of that shape out of its history scan, so a checkout holding win-hooks' public history no longer fails history-canary-free",
+            "docs/WIN-HOOKS-GAP.md and the plugin AGENTS.md name the new branch"
+          ]
+        },
+        {
+          "type": "docs",
+          "scope": "readme",
+          "subject": "install, skills and support sat buried in internal history",
+          "breaking": false,
+          "bullets": [
+            "The README opens with the show-me-the-env metaphor and one promise, puts the npx install line first and lists every skill the repository ships, one line each",
+            "scripts/support-table.mjs renders the support counts per category into the README between markers, so the support check reports a stale table",
+            "The milestones and the adoption counts move to docs/ROADMAP.md and the journey timings to references/architecture.md, and the release-docs case reads them there",
+            "The command table gives way to agenv --help, which holds every command, option and exit code"
+          ]
+        }
+      ]
+    },
     "0.93.0": {
       "commits": [
         {

@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.93.1",
+      "tag": "v0.93.1",
+      "at": "2026-12-04T03:46:39+09:00",
+      "through": "043480c4686595f6c8dc2ed2f7f5ea5117833f70",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "repo-split read the renamed win-hooks branch as product history",
+          "breaking": false,
+          "sha": "25210420283bcde39bfb59a6ee719f0f1c98c626"
+        }
+      ]
+    },
+    {
       "version": "0.93.0",
       "tag": "v0.93.0",
       "at": "2026-12-04T03:14:04+09:00",
