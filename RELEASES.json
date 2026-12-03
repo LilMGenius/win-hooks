@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.94.0",
+      "tag": "v0.94.0",
+      "at": "2026-12-04T08:59:01+09:00",
+      "through": "3eaf04a5d9aa816913985d527e64aa727de31e45",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "a read-only unit kept spending the last Claude share",
+          "breaking": false,
+          "sha": "3eaf04a5d9aa816913985d527e64aa727de31e45"
+        }
+      ]
+    },
+    {
       "version": "0.93.3",
       "tag": "v0.93.3",
       "at": "2026-12-04T08:36:19+09:00",

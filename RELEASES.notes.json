@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.94.0": {
+      "commits": [
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "a read-only unit kept spending the last Claude share",
+          "breaking": false,
+          "bullets": [
+            "With five of seven Claude accounts spent until 12-06 and the fleet burning about 16 points of one account's weekly share an hour, the last two accounts would run dry about 31 hours before the first reset (root 2026-12-04 09:0x)",
+            "models.claudeReserve, in points of the weekly share summed over the accounts, has no default; while the share file reads under it, a read-only unit (files only under out/) or a markdown unit runs on the model models.whenThrottled names, a coding unit stays on Claude until none is left and a visual unit stays on Fable",
+            "The reserve test failed before (a read-only unit stayed on opus at 172 under 200) and passes after; machines-model-pick 10 tests green; docs/QUEUE.md names the setting"
+          ]
+        }
+      ]
+    },
     "0.93.3": {
       "commits": [
         {
