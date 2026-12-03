@@ -10,3 +10,10 @@
 - **Root cause**: The scanner detects incompatible *commands*; it says nothing about encoding corruption or a descriptor that went missing after patching.
 - **Fix**: `verify` is a separate, post-patch pass covering JSON validity, BOM, CRLF, missing descriptors, broken descriptor entries, recursive scripts, and interpreter availability. Both passes run on every heal.
 
+## CASE-16: A patched hook has no descriptor, or the dispatcher itself is gone
+- **Symptom**: A patched hook names something `_hooks/hooks.map.json` has no entry for, so the dispatcher refuses it — or the hook silently never runs when `run-hook.cmd` itself is missing. Causes: interrupted patching, or external deletion.
+- **Root cause**: Two gaps. The old check extracted the wrapper name with `grep -o '_hooks/run-hook.cmd[^"]*'`, which stopped at the escaped quote and lost the name, so the normal patched form reported a false "healthy". And the scanner skips already-patched hooks, so the advertised "just re-run patch" remedy could never fire.
+- **Fix**: `verify` parses the patched command properly and checks for both dispatcher files and an entry under the named hook in one pass, scoped to the hook dir so a plugin shipping its own `hooks/run-hook.cmd` is not falsely flagged. `verify --fix` **recreates** a missing entry: a `bash` entry on the forwarded target when the patched command carries the real one as a trailing argument (the CASE-24 family), otherwise by replaying the naming rule over `hooks.json.bak` to recover the original command and re-deriving it through `hookEntry`, so a rebuilt Python entry gets a freshly probed interpreter (CASE-09). A wrapper *file* left under that name by a pre-descriptor install is deleted in the same repair, so the migration bridge in `run.mjs` never becomes a second supported layout. Either missing dispatcher file is restored from the shipped template.
+- **Note**: `verify` heals the *disk* only, so a running session stays broken under the CASE-13 mid-session caveat.
+- **Issue types**: `wrapper_missing` and `cmd_missing` — same detection pass, same root-cause family, both auto-repaired.
+

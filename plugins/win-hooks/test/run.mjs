@@ -208,6 +208,16 @@ test('CASE-15: verify reports what the scanner cannot see', (sb) => {
   assert(out.includes('recursive_wrapper'), 'verify is the pass that must catch it: ' + out);
 });
 
+test('CASE-16: a missing hook entry is rebuilt from hooks.json.bak', (sb) => {
+  const plugin = sb.install('entryMissing', 'case16');
+  assert(!existsSync(join(plugin, '_hooks', MAP_FILE)), 'fixture should start with no descriptor at all');
+  sb.run('heal', 'claude');
+  const entry = hookMap(plugin)['my-hook'];
+  assert(entry.exec === 'bash' && entry.target === 'hooks/my-hook.sh',
+    'expected the pre-patch command recovered: ' + JSON.stringify(entry));
+  healthy(sb, 'claude');
+});
+
 // -- State directory and the per-prompt guard --------------------------
 
 test('CASE-11: every heal records its own install path for the slash commands', (sb) => {
