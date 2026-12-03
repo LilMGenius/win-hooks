@@ -14,6 +14,12 @@
 - **Root cause**: The cache holds several version directories; only the one listed in `installed_plugins.json` is active.
 - **Fix**: Enumeration reads `installed_plugins.json` for active install paths, never the cache directory listing.
 
+## CASE-28: Codex plugins ship Unix-only hook commands
+- **Symptom**: A Codex plugin hook works on macOS/Linux but fails on Windows when the command calls `bash`, a `.sh` file, or a plugin-root script with no Windows dispatch path.
+- **Root cause**: A Codex hook entry may define a portable `command` and an optional `commandWindows`. Plugins shipping only `command` still rely on Unix shell behavior.
+- **Fix**: The same engine with a different host descriptor. `src/hosts.mjs` enumerates Codex plugins via `codex plugin list --json`, then reads each manifest's declared hooks path — a string **or an array**, one file per event being the idiomatic layout. Patching leaves `command` untouched and adds `commandWindows` pointing at `_codex_hooks/run-hook.cmd` with backslashes, prefixed `cmd /c` (CASE-31). Backups go to `hooks.json.codex-win-hooks.bak`. Python hooks get the same functionally probed absolute interpreter as CASE-09, and verification runs the identical issue-type vocabulary.
+- **Windows note**: `codex` on Windows is a `.cmd` shim, which `spawnSync` cannot execute directly — enumeration goes through `cmd.exe /d /s /c` with a fixed command string, so there is no injection surface.
+
 ## CASE-13: Plugin update overwrites patches
 - **Symptom**: A plugin update — notably a mid-session `/plugin` bump — reinstalls `hooks.json` un-patched, so the patch is lost and the hooks break again.
 - **Fix**: Two triggers re-patch automatically: **SessionStart** at the start of every session, and **UserPromptSubmit** on the next prompt after a plugin's hooks change (CASE-26).

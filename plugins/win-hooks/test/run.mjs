@@ -369,6 +369,26 @@ const installCodexPython = (sb, name) => {
   return { plugin, hooks };
 };
 
+test('CASE-28: a Codex python3 hook gains commandWindows and a real descriptor', (sb) => {
+  const { plugin, hooks } = installCodexPython(sb, 'codexdemo');
+  sb.run('heal', 'codex');
+  assertContains(hooks, '"commandWindows"');
+  assertContains(hooks, '"command"');
+  const entry = hookMap(plugin, '_codex_hooks').x;
+  assert(entry.target === 'hooks/x.py' && /[\\/]/.test(entry.exec || ''),
+    'a Codex python hook gets the same probed interpreter as Claude: ' + JSON.stringify(entry));
+  healthy(sb, 'codex');
+});
+
+test('CASE-28: a deleted Codex descriptor is rebuilt from the backup', (sb) => {
+  const { plugin } = installCodexPython(sb, 'codexrebuild');
+  sb.run('heal', 'codex');
+  rmSync(join(plugin, '_codex_hooks', MAP_FILE));
+  sb.run('heal', 'codex');
+  const entry = hookMap(plugin, '_codex_hooks').x;
+  assert(entry.target === 'hooks/x.py', 'the entry should be recreated: ' + JSON.stringify(entry));
+});
+
 // Every commandWindows in a hooks file, read as data rather than matched as
 // text - the field is JSON-escaped, so backslashes do not survive a substring
 // assertion intact.
