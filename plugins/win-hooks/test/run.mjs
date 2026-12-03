@@ -294,4 +294,5 @@ const writeSkill = (dir, name) => {
   writeFileSync(join(dir, 'SKILL.md'), '---\nname: ' + name + '\ndescription: "x"\n---\n');
 };
 summarize('win-hooks test suite', {
+  'CASE-14': 'a work principle - never repair a machine by hand - not a code path a test can exercise',
 });
