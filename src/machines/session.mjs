@@ -13,7 +13,7 @@ import { findGit, gitIn } from '../git.mjs';
 import { looksSecret, secretNamed } from '../redact.mjs';
 import { run } from '../runtime.mjs';
 import { carrySession, sessionWork } from './carry.mjs';
-import { localRoster } from './queue.mjs';
+import { localRoster, UNREACHABLE } from './queue.mjs';
 import { repositoryName } from './remote-run.mjs';
 import { sshProgram, sshTransport } from './transport.mjs';
 
@@ -50,7 +50,7 @@ export async function runnerTools(env = process.env) {
 
 export async function ps(tools, host, script, timeoutMs = 120_000) {
   const r = await run({ executable: tools.ssh, args: ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, 'powershell -NoProfile -NonInteractive -EncodedCommand ' + Buffer.from(script, 'utf16le').toString('base64')], env: tools.env, timeoutMs });
-  return { ok: r.exit === 0, out: r.stdout.text, err: r.stderr.text.replace(/#< CLIXML[\s\S]*$/, '').trim() };
+  return { ok: r.exit === 0, exit: r.exit, out: r.stdout.text, err: r.stderr.text.replace(/#< CLIXML[\s\S]*$/, '').trim() };
 }
 async function scp(tools, args, timeoutMs = 1_800_000) {
   const r = await run({ executable: tools.scp, args: ['-q', '-r', '-o', 'BatchMode=yes', ...args], env: tools.env, timeoutMs });
@@ -105,8 +105,10 @@ export function statusScript(root, name) {
   ].join('; ');
 }
 
+// ssh exits 255 when it never reached the runner, so an empty answer then says nothing about the session (queue.mjs keeps it launched).
 export async function sessionStatus(fleet, tools, runner, name) {
   const r = await ps(tools, runner.host, statusScript(fleet.root, name));
+  if (!r.out && r.exit === 255) return UNREACHABLE + ': ' + (r.err.split(/\r?\n/)[0] || 'ssh exit 255') + ')\n';
   return r.out || '(no session)\n';
 }
 

@@ -434,3 +434,31 @@ test('commit: a pick starts from the commit its base pins, and a pinned commit t
   assert.ok(asked.includes('fetch -q origin ' + lost), 'the missing pinned commit is fetched by its id first');
   assert.ok(lines.some((l) => l.includes('U3') && l.includes(lost) && /no commit/.test(l)), 'the refusal is logged');
 });
+
+test('unreachable runner: a launched session on a runner whose load reading did not answer stays launched, uncut and unmarked', async (t) => {
+  // 2026-12-03 11:47-11:54: the leader left the runners' network, every ssh read timed out, and the pass cut nine live sessions as "(no session)".
+  const w = world(t);
+  w.units([unit('U1')]);
+  const fleet = w.fleet();
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U1: { name: 'u1', host: 'RUNNER-A', at: '2026-12-03 10:00:00', model: 'opus', minutes: 30 } }, skip: [], hold: [] }));
+  const queueBefore = readFileSync(w.queueFile, 'utf8');
+  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': null, 'RUNNER-B': load(6) }), sessionStatus: async () => '(no session)\n' });
+  await fillPass({ fleet, queueFile: w.queueFile, io });
+  const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.equal(state.launched.U1.ended, undefined);
+  assert.equal(state.cut?.U1, undefined);
+  assert.equal(readFileSync(w.queueFile, 'utf8'), queueBefore);
+  assert.deepEqual(w.calls.fetched, []);
+});
+
+test('unreachable runner: a session status read whose ssh did not connect keeps the session launched', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  const fleet = w.fleet();
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U1: { name: 'u1', host: 'RUNNER-A', at: '2026-12-03 10:00:00', model: 'opus', minutes: 30 } }, skip: [], hold: [] }));
+  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(6), 'RUNNER-B': load(6) }), sessionStatus: async () => '(runner unreachable: ssh: connect to host runner-a.example port 22: Connection timed out)\n' });
+  await fillPass({ fleet, queueFile: w.queueFile, io });
+  const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.equal(state.launched.U1.ended, undefined);
+  assert.equal(state.cut?.U1, undefined);
+});

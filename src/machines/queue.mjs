@@ -134,6 +134,9 @@ export function overlaps(a, b) {
 // A unit the queue keeps for the person's own machine (its class is leader, or it starts in the leader lane) never goes to a runner.
 export const forRunners = (u) => u.machineClass !== 'leader' && !/leader lane/.test(u.startNow ?? '');
 
+// The status line session.mjs gives when ssh never reached the runner (exit 255): the session's state is unknown, never "no session".
+export const UNREACHABLE = '(runner unreachable';
+
 // A retried unit runs under <name>-r<n>, since a runner refuses a second session of one name.
 export const runNameOf = (u, state) => u.name + (state.retry?.[u.id] ? '-r' + state.retry[u.id] : '');
 
@@ -406,9 +409,12 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   for (const [id, l] of Object.entries(st.launched)) {
     if (l.ended) continue;
     if (loads[l.host]?.names.includes(l.name)) { running.push(id); continue; }
+    // A runner whose load reading did not answer is unknown, never empty: its sessions stay launched until it answers. On 2026-12-03
+    // 11:47-11:54 the leader left the runners' network and the pass cut nine live sessions as "(no session)" (leader 11:5x).
+    if (runnerOf(l.host) && !loads[l.host]) { running.push(id); continue; }
     const runner = runnerOf(l.host);
     const s = runner ? (await io.sessionStatus(fleet, runner, l.name)).trim() : 'no runner ' + l.host + ' in the fleet settings';
-    if (/running since/.test(s)) { running.push(id); continue; }
+    if (/running since/.test(s) || s.startsWith(UNREACHABLE)) { running.push(id); continue; }
     if (shadow) continue;
     Object.assign(l, { ended: stamp(), endStatus: s.slice(0, 300) }, runner ? await io.fetchEnded(fleet, runner, l.name) : {});
     // A session that ended on a 429 marks its model throttled; the model pick moves new units off it for a while.
