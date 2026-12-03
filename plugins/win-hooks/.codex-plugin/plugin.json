@@ -1,6 +1,6 @@
 {
-  "name": "win-hooks",
-  "version": "1.17.0",
+  "name": "show-me-the-env",
+  "version": "1.18.0",
   "description": "Windows auto-patcher for vibe coders.",
   "author": {
     "name": "LilMGenius",
@@ -12,7 +12,7 @@
   "keywords": ["windows","hooks","claude-code","codex","plugin","compatibility","patch","cli","winux"],
   "hooks": "./hooks/codex-hooks.json",
   "interface": {
-    "displayName": "win-hooks",
+    "displayName": "show-me-the-env",
     "shortDescription": "Windows auto-patcher for vibe coders.",
     "longDescription": "win-hooks scans the Claude Code and Codex plugins installed on a Windows machine and repairs the hooks that cannot run there: .sh scripts cmd.exe cannot execute, bare Unix commands and interpreters that do not resolve, UTF-8 BOMs, backslash paths, and Codex user hooks that open with a quoted path PowerShell cannot run. It repairs at every session start and again whenever a plugin update reverts a fix, so plugins installed later are covered too.",
     "developerName": "LilMGenius",

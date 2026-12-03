@@ -79,7 +79,7 @@ function summarize({ host, patched, failed, settings, issues, fixes }) {
     lines.push('win-hooks: repairs are on disk - run /reload-plugins to apply them to this session.');
   }
   const unresolved = issues.length - fixes.length;
-  if (unresolved > 0) lines.push('win-hooks: ' + unresolved + ' issue(s) need attention - run /win-hooks:patch');
+  if (unresolved > 0) lines.push('win-hooks: ' + unresolved + ' issue(s) need attention - run /show-me-the-env:patch');
   return lines;
 }
 

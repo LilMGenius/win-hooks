@@ -19,6 +19,11 @@ import { probe, run } from '../../src/runtime.mjs';
 
 export const PACKAGE = '@lilmgenius/win-hooks';
 export const REPO = 'LilMGenius/show-me-the-env';
+// The plugin and the marketplace it ships in are both named show-me-the-env, as the founder ruled on 2026-12-03
+// when win-hooks became this repository; win-hooks@win-hooks was the name before.
+export const PLUGIN = 'show-me-the-env@show-me-the-env';
+// An install made under the earlier name runs the same plugin, and the Claude Code marketplace still lists it.
+const LEGACY_PLUGIN = 'win-hooks@win-hooks';
 export const SOURCES = Object.freeze({ readme: 'https://github.com/LilMGenius/show-me-the-env/blob/main/plugins/win-hooks/README.md', npm: 'https://www.npmjs.com/package/@lilmgenius/win-hooks' });
 export const NOT_WINDOWS = 'win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only';
 const HOSTS = Object.freeze({ claude: 'claude-code', codex: 'codex' });
@@ -72,8 +77,9 @@ export async function detect(ctx) {
 const ONLY_WINDOWS = (op) => unsupported(NOT_WINDOWS, SOURCES.readme, { os: ['macos', 'linux'] });
 
 // Whether each host has the plugin switched on, read from the files the host itself reads:
-// enabledPlugins in ~/.claude/settings.json and the [plugins."win-hooks@win-hooks"] table in
-// Codex config.toml. Nothing else in either file is read.
+// enabledPlugins in ~/.claude/settings.json and the [plugins."show-me-the-env@show-me-the-env"] table in
+// Codex config.toml, or the win-hooks@win-hooks entries an install under the earlier name made, so a
+// host that has either never gets a second copy. Nothing else in either file is read.
 export function activation(ctx) {
   const env = ctx.env ?? process.env;
   const home = ctx.home ?? '';
@@ -81,7 +87,7 @@ export function activation(ctx) {
   // cannot be read or parsed is an error with its cause, so detection never reports a silent "off".
   const present = (file) => { try { return readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
   const settings = present(path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'settings.json'));
-  const claude = settings !== null && JSON.parse(settings).enabledPlugins?.['win-hooks@win-hooks'] === true;
+  const claude = settings !== null && [PLUGIN, LEGACY_PLUGIN].some((id) => JSON.parse(settings).enabledPlugins?.[id] === true);
   let codex = false;
   const toml = present(path.join(env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'));
   if (toml !== null) {
@@ -90,7 +96,7 @@ export function activation(ctx) {
       const line = raw.trim();
       const h = line.match(/^\[(.+)\]$/);
       if (h) { table = h[1]; continue; }
-      if (table === 'plugins."win-hooks@win-hooks"' && /^enabled\s*=\s*true\b/.test(line)) codex = true;
+      if ([PLUGIN, LEGACY_PLUGIN].some((id) => table === 'plugins."' + id + '"') && /^enabled\s*=\s*true\b/.test(line)) codex = true;
     }
   }
   return { claude, codex };
@@ -120,8 +126,8 @@ export function activationSteps(hosts) {
   const steps = [];
   for (const host of hosts) {
     if (!HOSTS[host]) throw new Error('win-hooks repairs claude and codex only, not ' + host);
-    if (host === 'claude') steps.push({ run: ['claude', 'plugin', 'marketplace', 'add', REPO] }, { run: ['claude', 'plugin', 'install', 'win-hooks@win-hooks'] });
-    else steps.push({ run: ['codex', 'plugin', 'marketplace', 'add', REPO] }, { run: ['codex', 'plugin', 'add', 'win-hooks@win-hooks'] });
+    if (host === 'claude') steps.push({ run: ['claude', 'plugin', 'marketplace', 'add', REPO] }, { run: ['claude', 'plugin', 'install', PLUGIN] });
+    else steps.push({ run: ['codex', 'plugin', 'marketplace', 'add', REPO] }, { run: ['codex', 'plugin', 'add', PLUGIN] });
   }
   return steps;
 }

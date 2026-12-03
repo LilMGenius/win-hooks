@@ -1,8 +1,8 @@
 {
-  "name": "win-hooks",
+  "name": "show-me-the-env",
   "plugins": [
     {
-      "name": "win-hooks",
+      "name": "show-me-the-env",
       "source": {
         "source": "local",
         "path": "./plugins/win-hooks"

@@ -71,6 +71,22 @@ test('CASE-34: a wrapper the map shadows is a leftover, one it does not is a bri
     'the shadowed wrapper and the undispatched name are what nothing can reach: ' + orphans.join(', '));
 });
 
+// The plugin ships as show-me-the-env@show-me-the-env since win-hooks became that repository. Under
+// that name, as under win-hooks, it never patches itself: its own hooks already dispatch through
+// run-hook.cmd, and a rewrite would replace the dispatcher it runs from. Another plugin beside it is
+// still repaired, so the name does not switch the repair off.
+for (const host of ['claude', 'codex']) {
+  test('the plugin never patches itself under its show-me-the-env name on ' + host, (sb) => {
+    const own = sb.install('shScript', 'show-me-the-env', host);
+    const other = sb.install('shScript', 'beside-show-me-the-env', host);
+    const before = read(join(own, 'hooks/hooks.json'));
+    sb.run('heal', host);
+    assert(read(join(own, 'hooks/hooks.json')) === before, 'its own hooks.json must be left as shipped');
+    assert(!existsSync(join(own, host === 'codex' ? '_codex_hooks' : '_hooks')), 'no dispatcher copy may be written into itself');
+    assertContains(join(other, 'hooks/hooks.json'), host === 'codex' ? '_codex_hooks' : '_hooks/run-hook.cmd');
+  });
+}
+
 // -- Shipped files: what win-hooks cannot repair for itself ------------
 
 // A broken manifest means the engine never dispatches. `timeout` is in SECONDS

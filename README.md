@@ -101,14 +101,14 @@ Five counts are kept apart and never added together: profile views, adoption att
 
 ## win-hooks
 
-win-hooks, the repair for Claude Code and Codex plugin hooks that cannot run on Windows, ships from this repository as the plugin in [plugins/win-hooks](plugins/win-hooks/README.md). Its marketplace and plugin keep the name `win-hooks`:
+win-hooks, the repair for Claude Code and Codex plugin hooks that cannot run on Windows, ships from this repository as the plugin in [plugins/win-hooks](plugins/win-hooks/README.md). Its marketplace and plugin are named `show-me-the-env`:
 
 ```bash
-claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin install win-hooks@win-hooks
-codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add win-hooks@win-hooks
+claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin install show-me-the-env@show-me-the-env
+codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add show-me-the-env@show-me-the-env
 ```
 
-A marketplace added as `LilMGenius/win-hooks` before the two repositories merged keeps updating from here.
+An install made as `win-hooks@win-hooks` before the two repositories merged keeps working: the Claude Code marketplace still lists `win-hooks` for it, so it keeps updating from here, and Codex keeps running the version it installed. To move it to the new name, run `claude plugin uninstall win-hooks@win-hooks && claude plugin marketplace remove win-hooks` or `codex plugin remove win-hooks@win-hooks && codex plugin marketplace remove win-hooks`, then the line above; with both installed, every repair runs twice.
 
 ## Author and license
 
