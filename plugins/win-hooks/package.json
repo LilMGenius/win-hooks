@@ -31,13 +31,14 @@
     "url": "https://github.com/LilMGenius"
   },
   "license": "MIT",
-  "homepage": "https://github.com/LilMGenius/win-hooks#readme",
+  "homepage": "https://github.com/LilMGenius/show-me-the-env/tree/main/plugins/win-hooks#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LilMGenius/win-hooks.git"
+    "url": "git+https://github.com/LilMGenius/show-me-the-env.git",
+    "directory": "plugins/win-hooks"
   },
   "bugs": {
-    "url": "https://github.com/LilMGenius/win-hooks/issues"
+    "url": "https://github.com/LilMGenius/show-me-the-env/issues"
   },
   "keywords": [
     "windows",

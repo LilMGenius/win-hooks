@@ -6,8 +6,8 @@
     "name": "LilMGenius",
     "url": "https://github.com/LilMGenius"
   },
-  "homepage": "https://github.com/LilMGenius/win-hooks",
-  "repository": "https://github.com/LilMGenius/win-hooks",
+  "homepage": "https://github.com/LilMGenius/show-me-the-env/tree/main/plugins/win-hooks",
+  "repository": "https://github.com/LilMGenius/show-me-the-env",
   "license": "MIT",
   "keywords": ["windows","hooks","claude-code","codex","plugin","compatibility","patch","cli","winux"],
   "hooks": "./hooks/codex-hooks.json",
@@ -21,9 +21,9 @@
       "Hooks",
       "Workflow"
     ],
-    "websiteURL": "https://github.com/LilMGenius/win-hooks",
-    "privacyPolicyURL": "https://github.com/LilMGenius/win-hooks#privacy",
-    "termsOfServiceURL": "https://github.com/LilMGenius/win-hooks#license",
+    "websiteURL": "https://github.com/LilMGenius/show-me-the-env/tree/main/plugins/win-hooks",
+    "privacyPolicyURL": "https://github.com/LilMGenius/show-me-the-env/blob/main/plugins/win-hooks/README.md#privacy",
+    "termsOfServiceURL": "https://github.com/LilMGenius/show-me-the-env/blob/main/plugins/win-hooks/README.md#license",
     "defaultPrompt": [
       "Check Codex plugin hook compatibility on Windows"
     ],

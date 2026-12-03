@@ -25,13 +25,13 @@ Pick your tool and paste one line.
 **Claude Code**
 
 ```bash
-claude plugin marketplace add LilMGenius/win-hooks && claude plugin install win-hooks
+claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin install win-hooks@win-hooks
 ```
 
 **Codex**
 
 ```bash
-codex plugin marketplace add LilMGenius/win-hooks && codex plugin add win-hooks@win-hooks
+codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add win-hooks@win-hooks
 ```
 
 **Neither, just fix my plugins now**
