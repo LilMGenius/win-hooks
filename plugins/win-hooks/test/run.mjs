@@ -71,6 +71,15 @@ test('CASE-01: a BOM-corrupted hooks.json is sanitized before patching', (sb) =>
   healthy(sb, 'claude');
 });
 
+test('CASE-02: a CRLF hooks.json is normalized before patching', (sb) => {
+  const plugin = sb.install('shScript', 'case02');
+  toCrlf(join(plugin, 'hooks/hooks.json'));
+  sb.run('heal', 'claude');
+  assertLacks(join(plugin, 'hooks/hooks.json'), '\r\n');
+  assert(hookMap(plugin).check, 'the hook should still have been patched');
+  healthy(sb, 'claude');
+});
+
 test('an already-healthy plugin is left untouched', (sb) => {
   const plugin = sb.install('shScript', 'idempotent');
   sb.run('heal', 'claude');

@@ -6,3 +6,9 @@
 - **Fix**: `src/env.mjs` makes this structural — every read strips a BOM, every write emits none. `patchAll` sanitizes `hooks.json` before parsing, and `verify --fix` strips BOMs from `hooks/`, the `_hooks/` dir, **and any file referenced from hooks.json via a plugin-root path**, which catches polyglot wrappers shipped in nonstandard subdirs such as `scripts/`.
 - **Issue type**: `bom`
 
+## CASE-02: CRLF line endings in hooks.json
+- **Symptom**: Bash `read` includes `\r`, breaking string comparisons; some JSON parsers choke on `\r\n`.
+- **Root cause**: `core.autocrlf=true`, or an editor saving CRLF.
+- **Fix**: Same structural guarantee as CASE-01 — writes are always LF. `verify --fix` reports and repairs.
+- **Issue type**: `json_crlf`
+
