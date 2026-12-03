@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.93.0",
+      "tag": "v0.93.0",
+      "at": "2026-12-04T03:14:04+09:00",
+      "through": "6aadd731648ff2bec46f285e13da0e34de362cfe",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "win-hooks",
+          "subject": "the plugin still installed under the name win-hooks",
+          "breaking": true,
+          "sha": "5bf53a0a68ee1ff601f8fa33d1183f7c1ffb0a20"
+        }
+      ]
+    },
+    {
       "version": "0.92.0",
       "tag": "v0.92.0",
       "at": "2026-12-04T02:39:07+09:00",

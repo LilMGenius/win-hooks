@@ -1,6 +1,34 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.93.0": {
+      "commits": [
+        {
+          "type": "ci",
+          "scope": "qa",
+          "subject": "the hosted Windows leg was cancelled while it was still passing",
+          "breaking": false,
+          "bullets": [
+            "The hosted qa job may run 25 minutes instead of 15: 78 green Windows qa jobs up to 2026-12-03 took a median 13.3 and at most 14.6 minutes, and two runs that day were cancelled at the limit with every case still passing",
+            "The lab-guest limit of 40 minutes is unchanged"
+          ]
+        },
+        {
+          "type": "feat",
+          "scope": "win-hooks",
+          "subject": "the plugin still installed under the name win-hooks",
+          "breaking": true,
+          "bullets": [
+            "The marketplace and the plugin are both named show-me-the-env, so a new install adds LilMGenius/show-me-the-env and installs show-me-the-env@show-me-the-env on Claude Code and Codex, as the founder ruled on 2026-12-03 when win-hooks became this repository",
+            "The Claude Code marketplace also lists win-hooks for the same plugin: without it Claude Code 2.1.335 reported an install made as win-hooks@win-hooks as failed to load once its marketplace updated, while Codex 0.173.0 keeps running such an install from its cache",
+            "Both READMEs give the move to the new name, and the agenv adapter counts the plugin switched on under either name, so it never installs a second copy",
+            "The patch skill runs as /show-me-the-env:patch and the heal summary names it; the CLI, its npm package, the state folders and the output prefix keep the name win-hooks",
+            "The plugin never patches itself under either name, and a test installs it as show-me-the-env beside another plugin on both hosts and fails without that",
+            "The plugin version is 1.18.0, so a host holding 1.17.0 updates"
+          ]
+        }
+      ]
+    },
     "0.92.0": {
       "commits": [
         {
