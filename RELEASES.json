@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.91.2",
+      "tag": "v0.91.2",
+      "at": "2026-12-03T19:24:11+09:00",
+      "through": "c4c17c5bff6653d0afb1d3f3989e337bbbcd9975",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "profiles",
+          "subject": "agenv pinned a win-hooks CLI missing four fixes",
+          "breaking": false,
+          "sha": "c4c17c5bff6653d0afb1d3f3989e337bbbcd9975"
+        }
+      ]
+    },
+    {
       "version": "0.91.1",
       "tag": "v0.91.1",
       "at": "2026-12-03T19:13:51+09:00",

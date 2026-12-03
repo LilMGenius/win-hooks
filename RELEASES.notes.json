@@ -1,6 +1,379 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.91.2": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "profiles",
+          "subject": "agenv pinned a win-hooks CLI missing four fixes",
+          "breaking": false,
+          "bullets": [
+            "profiles/lilmgenius-agent-setup pins win-hooks 1.17.0 instead of 1.14.0, so agenv repair and detect run the CLI that carries the CASE-31 user-hook layer and CASE-35, CASE-36 and CASE-37",
+            "profiles/index.json records the new digest of that profile, and the tier G win-hooks case loads the pinned release on a clean guest",
+            "docs/WIN-HOOKS-GAP.md marks G2 closed on those four rows"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-37",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 2 win-hooks tests for CASE-37, an installer swapped a skill folder, and an open session could not read its SKILL.md, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-36",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 5 win-hooks tests for CASE-36, an upgrade removed the version root whole, and patch said healthy, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-35",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-35, every hook of an open Codex session exits 1 after another Codex process upgraded the plugin, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-34",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 3 win-hooks tests for CASE-34, the pre-descriptor layout is still on disk, and reads as a second one, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/runtime-and-dispatch.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-33",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-33, Codex stops dispatching a hook whose manifest changed, and says nothing, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-32",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-32, A hook that succeeds silently cannot be told apart from one that never fired, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-31",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 5 win-hooks tests for CASE-31, An emitted command must survive every shell its host may dispatch it through, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/runtime-and-dispatch.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-30",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 2 win-hooks tests for CASE-30, one job was split across two commands and two files, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-29",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-29, PATH bash is WSL, which swallows every hook and reports success, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/runtime-and-dispatch.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-28",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 2 win-hooks tests for CASE-28, Codex plugins ship Unix-only hook commands, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-27",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 2 win-hooks tests for CASE-27, the dispatcher had no override for a non-standard install, and went stale in place, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/runtime-and-dispatch.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-26",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 2 win-hooks tests for CASE-26, Mid-session plugin update leaves patches un-restored until next session, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-25",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-25, SessionStart self-heal silently times out / leaves no proof of run, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-24",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-24, Wrapper execs a bogus interpreter path, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/runtime-and-dispatch.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-23",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-23, Bare interpreter commands in settings.json hooks, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/path-handling.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered",
+            "plugins/win-hooks/src/settings.mjs names the repair it comments CASE-23 instead of CASE-11, and the CASE-23 test input uses the synthetic <name>"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-22",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-22, Self-recursive wrapper scripts, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/runtime-and-dispatch.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered",
+            "The catalogue section writes a synthetic <name> where win-hooks quoted a home path"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-21",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-21, Python not installed, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-20",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-20, Backslash paths in settings.json hooks, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/path-handling.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered",
+            "The catalogue section and the tests write a synthetic <name> where win-hooks quoted a real home path or a user named dev, and the folded CASE-18 row reads covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-19",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-19, Double-slash in CLAUDE_PLUGIN_ROOT, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/path-handling.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered",
+            "The catalogue section writes a synthetic <name> where win-hooks quoted a home path"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-17",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 2 win-hooks tests for CASE-17, Silent error suppression hides failures, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-16",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-16, A patched hook has no descriptor, or the dispatcher itself is gone, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-15",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-15, Scanner returns empty but hooks are broken, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-14",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs waives CASE-14, Hand-patched files give a false impression, with the reason win-hooks gives: a work principle, not a code path a test can exercise",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-13",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-13, Plugin update overwrites patches, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-12",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-12, Multiple cached plugin versions, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-11",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-11, $CLAUDE_PLUGIN_ROOT not available in the Bash tool, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-10",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-10, Bare command extra_args redundancy, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/hook-commands.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-09",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 2 win-hooks tests for CASE-09, python3 not found / shadowed by Microsoft Store stub, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/hook-commands.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-08",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 2 win-hooks tests for CASE-08, Bare Unix commands not in PATH, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/hook-commands.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-07",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 3 win-hooks tests for CASE-07, .sh scripts called directly, as win-hooks 1.17.0 left them",
+            "plugins/win-hooks/docs/cases/hook-commands.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-06",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-06, installed_plugins.json v2 format, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/plugin-discovery-and-hosts.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-05",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-05, Patched JSON validation failure, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/engine-internals.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-03",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-03, CRLF in bash scripts breaks execution, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/encoding-and-line-endings.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-02",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-02, CRLF line endings in hooks.json, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/encoding-and-line-endings.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "win-hooks",
+          "subject": "no test here proved CASE-01",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks/test/run.mjs carries the 1 win-hooks test for CASE-01, UTF-8 BOM in hook files, as win-hooks 1.17.0 left it",
+            "plugins/win-hooks/docs/cases/encoding-and-line-endings.md carries its catalogue section, and docs/WIN-HOOKS-GAP.md marks its row covered",
+            "plugins/win-hooks/test brings the harness, fixtures and runner the other cases build on, and the CASE-01 test also proves the folded CASE-04",
+            "plugins/win-hooks/AGENTS.md, CLAUDE.md and docs/architecture.md give the README links to the architecture and the catalogue a target, with the release section rewritten for this repository",
+            "plugins/win-hooks/scripts/sync-manifests.mjs keeps the plugin manifests and the root marketplace.json equal to package.json",
+            ".github/workflows/win-hooks.yml runs the suite and the manifest check on Windows for every change under plugins/win-hooks"
+          ]
+        }
+      ]
+    },
     "0.91.1": {
       "commits": [
         {
