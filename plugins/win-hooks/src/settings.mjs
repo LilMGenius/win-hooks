@@ -15,7 +15,7 @@ import { anyShellCommand, isDispatchable } from './rules.mjs';
 // unescaping, producing MODULE_NOT_FOUND. Forward slashes survive.
 const forwardSlashes = (cmd) => cmd.replace(/([A-Za-z]):\\([^\s"]*)/g, (m) => m.replace(/\\/g, '/'));
 
-// CASE-11: a bare interpreter resolves in Git Bash but not always under
+// CASE-23: a bare interpreter resolves in Git Bash but not always under
 // cmd.exe. Bake in the absolute path we probed instead.
 const BARE = /^(node|python3|python|npx|npm)(\s|$)/;
 function absoluteInterpreter(cmd) {

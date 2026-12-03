@@ -232,6 +232,14 @@ test('CASE-20: a backslash path in a settings.json hook is rewritten', (sb) => {
   assert(existsSync(sb.settingsFile + '.winhooks.bak'), 'the original settings.json should be backed up');
 });
 
+test('CASE-23: a bare interpreter in a settings.json hook gains an absolute path', (sb) => {
+  writeSettings(sb, 'node C:/Users/<name>/hook.js');
+  sb.run('heal', 'claude');
+  const command = JSON.parse(read(sb.settingsFile)).hooks.SessionStart[0].hooks[0].command;
+  assert(/^"[^"]+node[^"]*" /.test(command), 'expected a quoted absolute node, got: ' + command);
+  assertContains(sb.settingsFile, 'C:/Users/<name>/hook.js');
+});
+
 // -- Verification and repair -------------------------------------------
 
 test('CASE-15: verify reports what the scanner cannot see', (sb) => {
