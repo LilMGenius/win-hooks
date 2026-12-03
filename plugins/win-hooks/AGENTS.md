@@ -110,5 +110,6 @@ Every Windows compatibility issue win-hooks detects, fixes, or documents. Sectio
 
 - [Hook Commands](docs/cases/hook-commands.md)
 - [Encoding & Line Endings](docs/cases/encoding-and-line-endings.md)
+- [Path Handling](docs/cases/path-handling.md)
 - [Plugin Discovery & Hosts](docs/cases/plugin-discovery-and-hosts.md)
 - [Engine Internals](docs/cases/engine-internals.md)

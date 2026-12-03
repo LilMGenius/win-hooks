@@ -158,6 +158,15 @@ test('CASE-05: the patched hooks.json is still valid JSON', (sb) => {
   assert(parsed.hooks.PreToolUse[0].hooks[0].command.includes('run-hook.cmd'), 'the parsed command should be the patched one');
 });
 
+test('CASE-19: generated paths never contain a doubled slash', (sb) => {
+  const plugin = sb.install('shScript', 'case19');
+  sb.run('heal', 'claude');
+  for (const file of ['hooks/hooks.json', join('_hooks', MAP_FILE)]) {
+    assertLacks(join(plugin, file), '//');
+    assertLacks(join(plugin, file), '\\\\');
+  }
+});
+
 test('CASE-06: a v1 installed_plugins.json is enumerated too', (sb) => {
   const plugin = sb.install('shScript', 'case06');
   sb.downgradeRegistry();
