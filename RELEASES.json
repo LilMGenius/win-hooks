@@ -2,6 +2,49 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.91.1",
+      "tag": "v0.91.1",
+      "at": "2026-12-03T19:13:51+09:00",
+      "through": "f6e90729d4b2e1ece07718480c2e0e147f77562a",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "release",
+          "subject": "release notes copied addresses and home folders verbatim",
+          "breaking": false,
+          "sha": "44ee492289089d9b2747d233c0b07fccff046054"
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "plugin manifests and README named the old repository",
+          "breaking": false,
+          "sha": "9a9445cc588ed54b7653792aabee6c6430605184"
+        },
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "repo-split failed a public repository holding win-hooks history",
+          "breaking": false,
+          "sha": "0b94ec8414a227ee33e0bc88938758ac5091132f"
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "agenv pinned the win-hooks marketplace to a removed tag",
+          "breaking": false,
+          "sha": "abce36886aefad698be321c057d78465d04bdccb"
+        },
+        {
+          "type": "fix",
+          "scope": "support",
+          "subject": "cited commit ids pointed at history the rewrite replaced",
+          "breaking": false,
+          "sha": "3ed1b1277005ca365da259353c7e76911722c0fb"
+        }
+      ]
+    },
+    {
       "version": "0.91.0",
       "tag": "v0.91.0",
       "at": "2026-12-03T13:36:03+09:00",

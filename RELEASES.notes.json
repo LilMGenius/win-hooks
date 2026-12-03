@@ -1,6 +1,92 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.91.1": {
+      "commits": [
+        {
+          "type": "docs",
+          "scope": "release",
+          "subject": "release bodies had no stored bullets to render",
+          "breaking": false,
+          "bullets": [
+            "RELEASES.notes.json holds the type, scope, subject and message bullets of every commit in versions 0.1.1 to 0.91.0, written by release.mjs --notes-sync from git, so each GitHub Release and the Docs Changelog list what its changes did",
+            "Five bullets that quoted a planted address or a runner's account folder read <address> and <name>, as the release tool now writes them"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "release",
+          "subject": "release notes copied addresses and home folders verbatim",
+          "breaking": false,
+          "bullets": [
+            "tools/release/release.mjs writes <address> for an address outside the reserved example domains, .invalid and GitHub's noreply domain, and <name> for the account folder of a home path, in every subject and bullet it copies from a message into RELEASES.json or RELEASES.notes.json",
+            "--apply and --notes-sync refuse to write RELEASES.notes.json while any version, a hand-written summary included, still holds one, so a release commit cannot add what the history canary and the home-path gate fail",
+            "The selftest plants both in a subject and a bullet, and fails when the rewrite is taken out"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "plugin manifests and README named the old repository",
+          "breaking": false,
+          "bullets": [
+            "The Claude and Codex manifests give the plugin's folder here as its homepage and website, show-me-the-env as its repository, and its README sections as the privacy policy and terms, which the redirect from win-hooks would have sent to this repository's own README",
+            "plugins/win-hooks/README.md installs from the LilMGenius/show-me-the-env marketplace, as the root README and the agenv adapter do",
+            "plugins/win-hooks/package.json names this repository and the plugins/win-hooks directory"
+          ]
+        },
+        {
+          "type": "docs",
+          "scope": "win-hooks",
+          "subject": "nothing compared the 37 win-hooks cases with this repo",
+          "breaking": false,
+          "bullets": [
+            "docs/WIN-HOOKS-GAP.md lists CASE-01 to CASE-37 with the runtime that handles each here, the test that proves it in this repository's CI, the npm release agenv pins, and the gap",
+            "35 cases have their runtime here and no test (G1), four lack their fix in the npm 1.14.0 agenv pins (G2), and CASE-04 and CASE-18 were folded into CASE-01 and CASE-20"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "qa",
+          "subject": "repo-split failed a public repository holding win-hooks history",
+          "breaking": false,
+          "bullets": [
+            "The visibility check expects PUBLIC, the founder's ruling of 2026-12-03 when win-hooks became this repository",
+            "The history canary reads every ref but the archive/ branches, which keep win-hooks' own history, public since 2026-03; with them it found five home paths there"
+          ]
+        },
+        {
+          "type": "docs",
+          "scope": "readme",
+          "subject": "the README described an unversioned private package",
+          "breaking": false,
+          "bullets": [
+            "The status line says the package is versioned from its first commit with a tag and a GitHub Release per version, and nothing is published to npm yet",
+            "A win-hooks section points at plugins/win-hooks/README.md and gives its two install lines on this repository"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "agenv pinned the win-hooks marketplace to a removed tag",
+          "breaking": false,
+          "bullets": [
+            "Configure adds LilMGenius/show-me-the-env as the marketplace on both hosts with no Codex --ref: win-hooks' release tags went away when win-hooks became this repository, and its plugin ships from plugins/win-hooks on main",
+            "The adapter's sources name the plugin README in this repository, and the unit test and the win-hooks case expect the new commands"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "support",
+          "subject": "cited commit ids pointed at history the rewrite replaced",
+          "breaking": false,
+          "bullets": [
+            "Every support cell revision, the claims test and the roadmap and parity docs name the new id of the same commit, at the same length, from the versioning map",
+            "RELEASES.json keeps its ids, which are already new, and the commit messages its subjects quote"
+          ]
+        }
+      ]
+    },
     "0.91.0": {
       "commits": [
         {
