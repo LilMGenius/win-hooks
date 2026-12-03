@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.14",
+      "tag": "v0.89.14",
+      "at": "2026-12-03T12:04:58+09:00",
+      "through": "350abb74df2dad4a677720c1765e6227744a1cf3",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "an unreachable runner's live sessions were cut as finished",
+          "breaking": false,
+          "sha": "350abb74df2dad4a677720c1765e6227744a1cf3"
+        }
+      ]
+    },
+    {
       "version": "0.89.13",
       "tag": "v0.89.13",
       "at": "2026-12-03T10:45:24+09:00",
