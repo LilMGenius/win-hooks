@@ -75,7 +75,7 @@ One JSON file per run, in the receipts folder under the state root (`agenv --sta
 
 ### The register of machines
 
-`agenv machine register` keeps one row per machine in a JSON file the person owns (by default `secrets/machines.json` in their profile folder, or the file `--register` names). The file is an object with a `machines` list; each row has `id` (the key, a short name the person chooses) and, as read from the machine, `model`, `os`, `memoryGB`, `cpu`, `memory`, `gpu`, `storage`, `display`, `network`, `host` and `source`; the person may add `place`, `role`, `reach`, `state` and any other key, and a later reading changes only the keys it reads. No serial number, user name or address is read. The file is never part of this repository.
+`agenv machine register` keeps one row per machine in a JSON file the person owns (by default `secrets/machines.json` in their profile folder, or the file `--register` names). The file is an object with a `machines` list; each row has `id` (the key, a short name the person chooses) and, as read from the machine, `model`, `os`, `memoryGB`, `cpu`, `memory`, `gpu`, `storage`, `display`, `network`, `host` and `source`; the person may add `place`, `role`, `reach`, `state` and any other key, and a later reading changes only the keys it reads. A `role` containing the word leader marks the person's own machine, on which the queue starts no session ([`QUEUE.md`](./QUEUE.md#decisions), Leader). No serial number, user name or address is read. The file is never part of this repository.
 
 ### Setting up the other machine, step by step
 
