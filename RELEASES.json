@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.89.12",
+      "tag": "v0.89.12",
+      "at": "2026-12-03T10:13:40+09:00",
+      "through": "2fef44478f0157abc806ee7c9a423c4b64e8eb5a",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "maintain",
+          "subject": "a bun tree with nothing left to trust failed npm updates",
+          "breaking": false,
+          "sha": "2fef44478f0157abc806ee7c9a423c4b64e8eb5a"
+        }
+      ]
+    },
+    {
       "version": "0.89.11",
       "tag": "v0.89.11",
       "at": "2026-12-03T02:12:34+09:00",
