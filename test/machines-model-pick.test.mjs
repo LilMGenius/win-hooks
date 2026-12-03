@@ -104,6 +104,25 @@ test('account share: with no Claude share left a coding unit moves to the model 
   assert.equal(shareLeft(null), Infinity);
 });
 
+// Root 2026-12-04 09:0x: with five of seven Claude accounts spent until 12-06 and the fleet burning about 16 points of one account's
+// weekly share an hour, the last two accounts would run dry about 31 hours before the first reset. Under the reserve a read-only
+// or markdown unit runs on the model whenThrottled names, a coding unit stays on Claude until no share is left, and a visual unit
+// stays on Fable.
+test('reserve: under the Claude reserve a read-only or markdown unit moves to the model named for it, a coding unit stays until none is left', (t) => {
+  const { base } = home(t);
+  const settings = modelSettings({ whenThrottled: { opus: 'gpt-9-fast', sonnet: 'gpt-9-fast' }, claudeReserve: 200 }, base);
+  const reads = { id: 'R', model: 'opus', files: ['out/'], minutes: 60 };
+  const under = pick(reads, settings, { claudeShareLeft: 172 });
+  assert.equal(under.model, 'gpt-9-fast');
+  assert.match(under.basis, /Claude share 172 under the reserve 200/);
+  assert.equal(pick(docs, settings, { claudeShareLeft: 172 }).model, 'gpt-9-fast');
+  assert.equal(pick(coding, settings, { claudeShareLeft: 172 }).model, 'opus');
+  assert.equal(pick(coding, settings, { claudeShareLeft: 0 }).model, 'gpt-9-fast');
+  assert.equal(pick(reads, settings, { claudeShareLeft: 250 }).model, 'opus');
+  assert.equal(pick(visual, settings, { claudeShareLeft: 172 }).model, 'claude-fable-9-2');
+  assert.equal(pick(reads, modelSettings({ whenThrottled: { opus: 'gpt-9-fast' } }, base), { claudeShareLeft: 172 }).model, 'opus', 'no reserve set, no move');
+});
+
 test('effort pin: a pinned effort replaces the picked one and says so', (t) => {
   const { settings } = home(t);
   const p = pick(coding, settings, { effortPin: 'xhigh' });

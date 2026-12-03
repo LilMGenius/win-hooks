@@ -40,6 +40,9 @@ export function modelSettings(models = {}, home = os.homedir()) {
     tiers: { fast: 'lazycodex-worker-low', standard: 'lazycodex-worker-medium', frontier: 'lazycodex-worker-high', ...models.tiers },
     whenThrottled: models.whenThrottled ?? {},
     shareFile: models.shareFile ? expandHome(models.shareFile, home) : null,
+    // Points of the Claude weekly share summed over the accounts (the share file's unit); under it a read-only or markdown unit runs
+    // on the model whenThrottled names. No default: without it nothing moves before the share is gone.
+    claudeReserve: Number.isFinite(models.claudeReserve) ? models.claudeReserve : 0,
   };
 }
 
@@ -143,6 +146,9 @@ export function pick(u, settings, { claudeShareLeft = Infinity, effortPin = null
     if (hot(model)) { held = true; extra += '; ' + model + ' ended a session on 429 within 30 min, held'; }
   } else if (claudeShareLeft <= 0 && elsewhere) {
     extra = '; no Claude share left at the account guard, ' + model + ' runs as ' + elsewhere;
+    model = elsewhere;
+  } else if (claudeShareLeft < settings.claudeReserve && elsewhere && (chk.domain === 'knowledge' || chk.domain === 'writing')) {
+    extra = '; Claude share ' + claudeShareLeft + ' under the reserve ' + settings.claudeReserve + ', a ' + chk.domain + ' unit runs as ' + elsewhere;
     model = elsewhere;
   } else if (hot(model) && elsewhere) {
     extra = '; ' + model + ' ended a session on 429 within 30 min, runs as ' + elsewhere;
