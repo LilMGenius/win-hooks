@@ -356,6 +356,26 @@ test('CASE-26: the hot path still heals a newly installed plugin', (sb) => {
   assert(hookMap(plugin)['my-hook'], 'a plugin installed after the stamp should still be healed');
 });
 
+// -- Dispatch ----------------------------------------------------------
+
+test('CASE-29: a PATH bash that cannot read Windows paths is refused', (sb) => {
+  // where.exe stands in for a bash on PATH that cannot run the script. Name
+  // resolution accepts it, so only the functional probe can reject it - and
+  // WSL's launcher fails that same probe, because `test -f` on a Windows path
+  // is false inside the guest. That is why the check is a probe and not a
+  // blacklist of the two paths WSL happens to install to.
+  const decoy = join(sb.dir, 'bash.exe');
+  copyFileSync(join(process.env.SystemRoot || 'C:\\Windows', 'System32/where.exe'), decoy);
+  const refused = sb.dispatch('hello', { path: sb.dir });
+  assert(refused.status === 0, 'a refusal is still fail-safe: ' + refused.status);
+  assert(refused.err.includes('no bash that can run'), 'and it must say so: ' + refused.err);
+  assert(refused.out === '', 'nothing should have run: ' + refused.out);
+
+  rmSync(decoy);
+  const dispatched = sb.dispatch('hello', { path: 'C:\\Program Files\\Git\\bin' });
+  assert(dispatched.out === 'ran', 'a bash that can read the script must be used: ' + JSON.stringify(dispatched));
+});
+
 // -- Codex -------------------------------------------------------------
 //
 // Codex keeps the portable `command` and adds `commandWindows`. This guards
