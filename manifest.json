@@ -26,6 +26,11 @@
       "runOnBattery": true,
       "executionTimeLimit": "PT0S"
     },
+    "keepRunning": {
+      "launcher": "{HOME}/.local/share/show-me-the-env/keep-running.vbs",
+      "launcherSource": "launchers/keep-running.vbs",
+      "note": "Each profile keepRunning entry is the hidden logon task agenv-<id> with the cliProxyApi policy; wscript runs this launcher, which starts the program with no window and returns its exit code (conhost --headless ended at once and its child never ran, measured 2026-12-05 on a runner)."
+    },
     "omoShims": {
       "taskName": "agenv-omo-shims",
       "taskPath": "\\",

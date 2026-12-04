@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkKeepRunning, listAdapter, planLists, readLists } from '../src/lists.mjs';
-import { commandLine, desiredTask, MARK, POLICY, readEntry, splitCommandLine, taskXml } from '../src/platform/keep-running.mjs';
+import { commandLine, desiredTask, launcherPath, MARK, POLICY, readEntry, splitCommandLine, taskXml } from '../src/platform/keep-running.mjs';
 import { commitSave, preview } from '../src/save.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,15 +16,20 @@ import path from 'node:path';
 
 const HOME = 'C:\\Users\\example';
 const NODE = 'C:\\Program Files\\nodejs\\node.exe';
+const LAUNCHER = 'C:\\Users\\example\\.local\\share\\show-me-the-env\\keep-running.vbs';
 
 const tag = (xml, name) => xml.match(new RegExp('<' + name + '>([^<]*)</' + name + '>'))?.[1];
 const unxml = (s) => s?.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 function host({ tasks = [], answers = {}, programs = { node: NODE } } = {}) {
   const calls = [];
+  const launcher = { path: LAUNCHER, current: false };
   const h = {
     calls,
+    launcherState: launcher,
     user: 'EXAMPLE\\someone',
+    launcher: () => ({ ...launcher }),
+    installLauncher() { calls.push(['installLauncher']); launcher.current = true; return { ok: true }; },
     tasks: async () => tasks.map((t) => ({ ...t })),
     resolve: async (c) => (/^[A-Za-z]:\\/.test(c) ? c : programs[c] ?? null),
     async register(name, bytes) {
@@ -61,16 +66,17 @@ async function loadAll(profile, ctx) {
 test('the task XML is a hidden current-user logon task with the CPA restart and battery policy', () => {
   assert.deepEqual(POLICY, { restartCount: 999, restartInterval: 'PT1M', runOnBattery: true, executionTimeLimit: 'PT0S' });
   const e = readEntry(sample, { home: HOME, platform: 'win32' });
-  const want = desiredTask(e, NODE);
+  assert.equal(launcherPath(HOME), LAUNCHER);
+  const want = desiredTask(e, NODE, launcherPath(HOME));
   assert.equal(want.name, 'agenv-sample');
-  assert.equal(want.arguments, '--headless "C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\example\\tools\\sample server.mjs" --port 7');
+  assert.equal(want.arguments, '//B //NoLogo C:\\Users\\example\\.local\\share\\show-me-the-env\\keep-running.vbs "C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\example\\tools\\sample server.mjs" --port 7');
   const xml = taskXml(want, 'EXAMPLE\\someone').text;
   assert.match(xml, /<LogonTrigger><Enabled>true<\/Enabled><UserId>EXAMPLE\\someone<\/UserId><\/LogonTrigger>/);
   assert.match(xml, /<RunLevel>LeastPrivilege<\/RunLevel>/);
   assert.match(xml, /<RestartOnFailure><Interval>PT1M<\/Interval><Count>999<\/Count><\/RestartOnFailure>/);
   assert.match(xml, /<DisallowStartIfOnBatteries>false<\/DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false<\/StopIfGoingOnBatteries>/);
   assert.match(xml, /<ExecutionTimeLimit>PT0S<\/ExecutionTimeLimit><Hidden>true<\/Hidden>/);
-  assert.match(xml, /<Command>C:\\Windows\\System32\\conhost\.exe<\/Command>/);
+  assert.match(xml, /<Command>C:\\Windows\\System32\\wscript\.exe<\/Command>/);
   assert.match(xml, new RegExp('<Description>' + MARK + 'sample</Description>'));
 });
 
@@ -94,7 +100,7 @@ test('load registers a missing entry, starts it until it answers, then removes t
   const profile = { keepRunning: [{ ...sample, replaces: ['sample-autostart'] }] };
   const { results } = await loadAll(profile, ctxOf(h));
   assert.deepEqual(results.map((r) => [r.id, r.status]), [['list:keepRunning:sample', 'changed']]);
-  assert.deepEqual(h.calls.filter((c) => c[0] !== 'health'), [['register', 'agenv-sample'], ['start', 'agenv-sample'], ['unregister', 'sample-autostart']]);
+  assert.deepEqual(h.calls.filter((c) => c[0] !== 'health'), [['installLauncher'], ['register', 'agenv-sample'], ['start', 'agenv-sample'], ['unregister', 'sample-autostart']]);
   assert.deepEqual(tasks.map((t) => t.name), ['agenv-sample']);
   const again = await planLists({ profile, ctx: ctxOf(h) });
   assert.deepEqual(again.desired, []);
@@ -124,6 +130,16 @@ test('a registration that matches is not written again, and a changed start re-r
   await loadAll({ keepRunning: [changed] }, ctxOf(h));
   assert.equal(h.calls.filter((c) => c[0] === 'register').length, 3);
   assert.match(tasks.find((t) => t.name === 'agenv-sample').arguments, /--port 8$/);
+});
+
+test('a launcher copy that differs from the product is installed again without registering the task again', async () => {
+  const { h } = host({ answers: { sample: true } });
+  await loadAll({ keepRunning: [sample] }, ctxOf(h));
+  h.launcherState.current = false;
+  const { results } = await loadAll({ keepRunning: [sample] }, ctxOf(h));
+  assert.equal(results[0].status, 'changed');
+  assert.deepEqual(h.calls.filter((c) => c[0] === 'installLauncher' || c[0] === 'register'), [['installLauncher'], ['register', 'agenv-sample'], ['installLauncher']]);
+  assert.match(readEntry({ id: 'x', start: ['node', 'say "hi"'] }, { home: HOME, platform: 'win32' }).error, /double quote/);
 });
 
 test('an entry removed from the profile unregisters its task, and no other task is touched', async () => {
@@ -187,7 +203,8 @@ test('the verify script fails on an owned program that does not answer and on an
     return spawnSync(process.execPath, [script, '--data-root', dataRoot], { encoding: 'utf8', windowsHide: true });
   };
   const answers = check([{ id: 'owned-ok', ownedBy: 'a test', health: [process.execPath, '-e', 'process.exit(0)'] }]);
-  assert.equal(answers.status, 0, answers.stdout + answers.stderr);
+  // A task this list registered on the machine for another profile is an orphan here, so it alone may fail the run.
+  assert.equal(answers.status, /^FAIL agenv-/m.test(answers.stdout) ? 1 : 0, answers.stdout + answers.stderr);
   assert.match(answers.stdout, /^PASS owned-ok$/m);
   const silent = check([{ id: 'owned-down', ownedBy: 'a test', health: [process.execPath, '-e', 'process.exit(3)'] }]);
   assert.equal(silent.status, 1);

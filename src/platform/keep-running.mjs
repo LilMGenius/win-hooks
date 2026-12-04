@@ -8,17 +8,21 @@
 // one the profile lacks, and no other scheduled task is ever read as an entry.
 // This module is pure: it renders and compares; src/lists.mjs reads the machine through a host
 // (realHost below) and plans the load, the save and the check.
-import { readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { logonTaskXml, ownedName, PREFIX } from './startup.mjs';
 
 export const KEY = 'keepRunning';
 export const MARK = 'agenv keepRunning ';
-const PRODUCT = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'manifest.json'), 'utf8'));
+const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PRODUCT = JSON.parse(readFileSync(path.join(APP, 'manifest.json'), 'utf8'));
 // One policy for every program agenv keeps running: the CPA task's.
 export const POLICY = (({ restartCount, restartInterval, runOnBattery, executionTimeLimit }) => ({ restartCount, restartInterval, runOnBattery, executionTimeLimit }))(PRODUCT.tasks.cliProxyApi);
-export const CONHOST = 'C:\\Windows\\System32\\conhost.exe';
+export const WSCRIPT = 'C:\\Windows\\System32\\wscript.exe';
+// The product's hidden launcher and where it is installed, so the task names a file no update moves.
+export const LAUNCHER_SOURCE = path.join(APP, PRODUCT.tasks.keepRunning.launcherSource);
+export const launcherPath = (home) => PRODUCT.tasks.keepRunning.launcher.replace('{HOME}', home).replaceAll('/', '\\');
 
 const isAbsolute = (s) => /^[A-Za-z]:[\\/]/.test(s) || s.startsWith('/') || s.startsWith('\\\\');
 const isBare = (s) => /^[A-Za-z0-9._-]+$/.test(s);
@@ -49,6 +53,8 @@ export function readEntry(raw, { home, platform }) {
     const ownedBy = raw.ownedBy ? String(raw.ownedBy) : null;
     const start = argvOf('start');
     const health = argvOf('health');
+    // The launcher receives the command as wscript arguments, which cannot carry a double quote.
+    if (start?.some((w) => w.includes('"'))) throw new Error('start cannot hold a double quote; the hidden launcher cannot pass one on');
     if (!ownedBy && !start) throw new Error('an entry agenv registers names its start command');
     if (ownedBy && start) throw new Error('an entry its own service keeps running (ownedBy) has no start command for agenv to register');
     const replaces = [].concat(raw.replaces ?? []).map(String);
@@ -95,15 +101,15 @@ export function splitCommandLine(s) {
   return out;
 }
 
-// The task an entry should be, once its program is resolved to an absolute path: conhost --headless
-// keeps a console program's window hidden, and the program's exit is the task's exit, so the
+// The task an entry should be, once its program is resolved to an absolute path: wscript runs the
+// installed launcher, which starts the program with no window and returns its exit code, so the
 // restart policy restarts a program that fails.
-export function desiredTask(entry, program) {
+export function desiredTask(entry, program, launcher) {
   return {
     name: entry.name,
     description: MARK + entry.id,
-    execute: CONHOST,
-    arguments: '--headless ' + commandLine([program, ...entry.start.slice(1)]),
+    execute: WSCRIPT,
+    arguments: '//B //NoLogo ' + commandLine([launcher, program, ...entry.start.slice(1)]),
     hidden: true,
     logon: true,
     restartCount: POLICY.restartCount,
@@ -150,8 +156,8 @@ function portable(word, home) {
 
 export function startOf(task, home) {
   const argv = splitCommandLine(String(task.arguments ?? ''));
-  if (argv[0] !== '--headless' || argv.length < 2) return null;
-  return argv.slice(1).map((w) => portable(w, home));
+  if (argv[0] !== '//B' || argv[1] !== '//NoLogo' || argv.length < 4) return null;
+  return argv.slice(3).map((w) => portable(w, home));
 }
 
 // Save: the declared entries stay as written, and each task this list registered that the profile
@@ -201,6 +207,17 @@ export function realHost(ctx, { exec, locate, run, writeTemp }) {
     async register(name, bytes) {
       const file = writeTemp(name + '.xml', bytes);
       return schtasks(['/Create', '/TN', name, '/XML', file, '/F']);
+    },
+    // The installed launcher is current when its bytes equal the product's.
+    launcher(home) {
+      const dest = launcherPath(home);
+      return { path: dest, current: existsSync(dest) && readFileSync(dest).equals(readFileSync(LAUNCHER_SOURCE)) };
+    },
+    installLauncher(home) {
+      const dest = launcherPath(home);
+      mkdirSync(path.dirname(dest), { recursive: true });
+      copyFileSync(LAUNCHER_SOURCE, dest);
+      return { ok: true };
     },
     start: (name) => schtasks(['/Run', '/TN', name]),
     unregister: (name) => schtasks(['/Delete', '/TN', name, '/F']),

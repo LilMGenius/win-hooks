@@ -322,13 +322,14 @@ async function readKeepRunning(ctx, p, { health = true } = {}) {
   const entries = keepEntries(p, ctx).filter((e) => !e.error);
   const host = keepHost(ctx);
   const tasks = ctx.platform === 'win32' ? await host.tasks(entries.flatMap((e) => e.replaces)) : [];
+  const launcher = entries.some((e) => registers(e, ctx)) ? host.launcher(ctx.home) : null;
   const programs = {};
   const answers = {};
   for (const e of entries) {
     if (registers(e, ctx)) programs[e.id] = await host.resolve(e.start[0]);
     if (health && e.health && (e.ownedBy || ctx.platform === 'win32')) answers[e.id] = await host.health(e.health);
   }
-  return { ok: true, have: tasks, tasks, programs, answers };
+  return { ok: true, have: tasks, tasks, launcher, programs, answers };
 }
 
 // Whether one entry is as the profile wants it, and why not.
@@ -338,8 +339,9 @@ function keepState(e, r) {
   if (e.ownedBy) return answer?.ok ? { ok: true } : { ok: false, owned: true, why: e.id + ' does not answer ' + e.health.join(' ') + (answer?.reason ? ' (' + answer.reason + ')' : '') + '; ' + e.ownedBy + ' keeps it running, so agenv registers nothing for it' };
   const program = r.programs[e.id];
   if (!program) return { ok: false, missing: true, why: e.start[0] + ' is not on PATH, so the task for ' + e.id + ' has no program to start' };
-  const diff = taskDifferences(r.tasks.find((t) => t.name === e.name), desiredTask(e, program));
+  const diff = taskDifferences(r.tasks.find((t) => t.name === e.name), desiredTask(e, program, r.launcher.path));
   if (diff.length) return { ok: false, why: e.name + ': ' + diff.join(', ') };
+  if (!r.launcher.current) return { ok: false, why: 'the hidden launcher ' + r.launcher.path + ' is missing or differs from the product copy' };
   if (!answer?.ok) return { ok: false, why: e.id + ' does not answer ' + e.health.join(' ') + (answer?.reason ? ' (' + answer.reason + ')' : '') };
   const left = e.replaces.filter((n) => r.tasks.some((t) => t.name === n));
   if (left.length) return { ok: false, why: e.name + ' replaces ' + left.join(', ') + ', still registered' };
@@ -351,7 +353,9 @@ async function applyKeepRunning(ctx, e) {
   if (e.remove) { const r = await host.unregister(e.remove); return r.ok ? { status: 'satisfied' } : { status: 'failed', reason: r.reason }; }
   const program = await host.resolve(e.start[0]);
   if (!program) return { status: 'failed', reason: e.start[0] + ' is not on PATH' };
-  const want = desiredTask(e, program);
+  const launcher = host.launcher(ctx.home);
+  if (!launcher.current) host.installLauncher(ctx.home);
+  const want = desiredTask(e, program, launcher.path);
   const tasks = await host.tasks(e.replaces);
   const have = tasks.find((t) => t.name === e.name);
   // changeOnlyWhatChanged: a registration that already matches is not written again.
