@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkKeepRunning, listAdapter, planLists, readLists } from '../src/lists.mjs';
-import { commandLine, desiredTask, launcherPath, MARK, POLICY, readEntry, splitCommandLine, taskXml } from '../src/platform/keep-running.mjs';
+import { commandLine, desiredTask, launcherPath, MARK, POLICY, readEntry, seconds, splitCommandLine, taskXml } from '../src/platform/keep-running.mjs';
 import { commitSave, preview } from '../src/save.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -69,7 +69,9 @@ test('the task XML is a hidden current-user logon task with the CPA restart and 
   assert.equal(launcherPath(HOME), LAUNCHER);
   const want = desiredTask(e, NODE, launcherPath(HOME));
   assert.equal(want.name, 'agenv-sample');
-  assert.equal(want.arguments, '//B //NoLogo C:\\Users\\example\\.local\\share\\show-me-the-env\\keep-running.vbs "C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\example\\tools\\sample server.mjs" --port 7');
+  assert.equal(want.arguments, '//B //NoLogo C:\\Users\\example\\.local\\share\\show-me-the-env\\keep-running.vbs 999 60 "C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\example\\tools\\sample server.mjs" --port 7');
+  assert.deepEqual([seconds('PT1M'), seconds('PT1H30S'), seconds('PT45S')], [60, 3630, 45]);
+  assert.throws(() => seconds('P1D'), /not a PT duration/);
   const xml = taskXml(want, 'EXAMPLE\\someone').text;
   assert.match(xml, /<LogonTrigger><Enabled>true<\/Enabled><UserId>EXAMPLE\\someone<\/UserId><\/LogonTrigger>/);
   assert.match(xml, /<RunLevel>LeastPrivilege<\/RunLevel>/);

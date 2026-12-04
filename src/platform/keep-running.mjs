@@ -101,15 +101,23 @@ export function splitCommandLine(s) {
   return out;
 }
 
+// An ISO 8601 duration of hours, minutes and seconds (PT1M) in seconds.
+export function seconds(iso) {
+  const m = String(iso).match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!m || iso === 'PT') throw new Error('not a PT duration: ' + iso);
+  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+}
+
 // The task an entry should be, once its program is resolved to an absolute path: wscript runs the
-// installed launcher, which starts the program with no window and returns its exit code, so the
-// restart policy restarts a program that fails.
+// installed launcher with the restart count and interval, which starts the program with no window
+// and starts it again after each exit other than 0. Task Scheduler restarts only a task that failed
+// to start, so the task keeps the same policy for that case.
 export function desiredTask(entry, program, launcher) {
   return {
     name: entry.name,
     description: MARK + entry.id,
     execute: WSCRIPT,
-    arguments: '//B //NoLogo ' + commandLine([launcher, program, ...entry.start.slice(1)]),
+    arguments: '//B //NoLogo ' + commandLine([launcher, String(POLICY.restartCount), String(seconds(POLICY.restartInterval)), program, ...entry.start.slice(1)]),
     hidden: true,
     logon: true,
     restartCount: POLICY.restartCount,
@@ -156,8 +164,8 @@ function portable(word, home) {
 
 export function startOf(task, home) {
   const argv = splitCommandLine(String(task.arguments ?? ''));
-  if (argv[0] !== '//B' || argv[1] !== '//NoLogo' || argv.length < 4) return null;
-  return argv.slice(3).map((w) => portable(w, home));
+  if (argv[0] !== '//B' || argv[1] !== '//NoLogo' || argv.length < 6) return null;
+  return argv.slice(5).map((w) => portable(w, home));
 }
 
 // Save: the declared entries stay as written, and each task this list registered that the profile
