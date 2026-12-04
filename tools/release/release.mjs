@@ -8,7 +8,7 @@
 // reachable, so the first release works before any tag exists.
 //
 //   node tools/release/release.mjs            the plan as JSON: { action: release|none, base, version, level }
-//   node tools/release/release.mjs --apply    on a release: package.json version, the root plugin manifests' version, one RELEASES.json entry,
+//   node tools/release/release.mjs --apply    on a release: package.json version, every plugin manifest's version, one RELEASES.json entry,
 //                                             release-notes.md, GITHUB_OUTPUT; the printed plan names every file the version commit carries (files)
 //   node tools/release/release.mjs --history <sha> <version>   replay by Seoul day from <sha> (at <version>) up to yesterday and print the entries
 //   node tools/release/release.mjs --replay <base> <version> <head>... [--heads <file>] [--files <dir>]
@@ -181,34 +181,60 @@ export function notes(release, options = {}) {
   return renderBody(release, { ...options, facts });
 }
 
-// package.json keeps its indentation and final newline: the file is a JSON round trip.
+// package.json keeps its indentation and final newline: the file is a JSON round trip. A file that already names a version has only that value replaced in
+// place, so a manifest's own layout (an inline keywords array another script compares line by line) survives; when the first "version" in the text is not
+// the top-level one, the file is written whole.
 export function withVersion(text, version) {
   const json = JSON.parse(text);
+  if ('version' in json) {
+    const inPlace = text.replace(/("version"\s*:\s*)"[^"]*"/, (_, key) => key + JSON.stringify(version));
+    if (JSON.stringify(JSON.parse(inPlace)) === JSON.stringify({ ...json, version })) return inPlace;
+  }
   // A package.json with no version gets it right after the name, where the file carries it from then on.
   const out = 'version' in json ? { ...json, version } : Object.fromEntries(Object.entries(json).flatMap(([k, v]) => (k === 'name' ? [[k, v], ['version', version]] : [[k, v]])));
   if (!('version' in out)) out.version = version;
   return JSON.stringify(out, null, 2) + '\n';
 }
 
-// The plugin manifests a host reads at the repository root carry the version the release writes, since Codex caches an installed plugin per version and
-// a manifest left behind package.json keeps serving the cached copy (the skill-shape research of 2026-12-04). Each root manifest that exists takes the
-// version, after its name when it had none; a marketplace entry for the root plugin (source "./" or ".") takes it when it already names one; a plugin kept
-// in a subfolder versions on its own and is left alone.
+// The plugin manifests a host reads carry the version the release writes, since Codex caches an installed plugin per version and
+// a manifest left behind package.json keeps serving the cached copy (the skill-shape research of 2026-12-04). A repository ships one version, so every
+// plugin in it takes the version: the root, each folder a marketplace entry sources from this repository ("./plugins/x", or { source: 'local', path }), and
+// each folder holding a plugin manifest among the tracked files the caller passes (a folder under fixtures/ is test data and is left alone). In each,
+// every manifest that exists takes the version, after its name when it had none, and so does the package.json of a nested plugin; every marketplace entry
+// with a source in this repository takes it when it already names one. A plugin a marketplace fetches from elsewhere keeps its own version.
 export const MANIFESTS = ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'plugin.json'];
 export const MARKETPLACES = ['.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json'];
-const rootSource = (source) => ['./', '.'].includes(typeof source === 'string' ? source : source?.path);
-// What the version moves besides package.json and the record: { path: text } for each manifest read(path) returns (null when absent) whose version differs.
-export function manifestsWith(read, version) {
-  const out = {};
-  for (const path of MANIFESTS) {
+// The folder a marketplace source names in this repository ('' for the root), or null for a source elsewhere.
+const localFolder = (source) => {
+  const path = typeof source === 'string' ? source : source?.path;
+  return typeof path === 'string' && (path === '.' || path.startsWith('./')) ? path.replace(/^\.\/?/, '').replace(/\/+$/, '') : null;
+};
+const NESTED_MANIFEST = /^(.+)\/(?:\.claude-plugin|\.codex-plugin)\/plugin\.json$/;
+export function pluginFolders(read, files = []) {
+  const folders = new Set(['']);
+  for (const path of MARKETPLACES) {
     const text = read(path);
-    if (text !== null && JSON.parse(text).version !== version) out[path] = withVersion(text, version);
+    for (const entry of text === null ? [] : JSON.parse(text).plugins ?? []) { const folder = localFolder(entry.source); if (folder !== null) folders.add(folder); }
+  }
+  for (const file of files) { const m = NESTED_MANIFEST.exec(file); if (m && !m[1].split('/').includes('fixtures')) folders.add(m[1]); }
+  return [...folders];
+}
+// What the version moves besides package.json and the record: { path: text } for each manifest read(path) returns (null when absent) whose version differs.
+// files is the repository's tracked file list; without it only the root and the folders a marketplace names are found.
+export function manifestsWith(read, version, files = []) {
+  const out = {};
+  for (const folder of pluginFolders(read, files)) {
+    for (const name of folder ? [...MANIFESTS, 'package.json'] : MANIFESTS) {
+      const path = folder ? folder + '/' + name : name;
+      const text = read(path);
+      if (text !== null && JSON.parse(text).version !== version) out[path] = withVersion(text, version);
+    }
   }
   for (const path of MARKETPLACES) {
     const text = read(path);
     if (text === null) continue;
     const json = JSON.parse(text);
-    const stale = (entry) => rootSource(entry.source) && 'version' in entry && entry.version !== version;
+    const stale = (entry) => localFolder(entry.source) !== null && 'version' in entry && entry.version !== version;
     if ((json.plugins ?? []).some(stale)) out[path] = JSON.stringify({ ...json, plugins: json.plugins.map((entry) => (stale(entry) ? { ...entry, version } : entry)) }, null, 2) + '\n';
   }
   return out;
@@ -239,7 +265,7 @@ export function replay(cwd, { base, version, heads, component = ROOT_COMPONENT }
     const nextPkg = withVersion(pkg, release.version);
     const nextRecord = withRelease(record, release);
     const recordText = JSON.stringify(nextRecord, null, 2) + '\n';
-    const manifests = Object.entries(manifestsWith((path) => fileAt(cwd, head, path), release.version)).map(([path, text]) => [path, { before: sha256(fileAt(cwd, head, path)), after: sha256(text), text }]);
+    const manifests = Object.entries(manifestsWith((path) => fileAt(cwd, head, path), release.version, git(cwd, ['ls-tree', '-r', '--name-only', head]).split('\n').filter(Boolean))).map(([path, text]) => [path, { before: sha256(fileAt(cwd, head, path)), after: sha256(text), text }]);
     steps.push({
       head, action: 'release', level: next.level, from: current.join('.'), version: release.version, tag: release.tag, at: release.at, date: dateOf(release), commits: commits.length, entries: release.entries.length,
       files: {
@@ -298,12 +324,15 @@ function selftest() {
   expect('withVersion', JSON.parse(withVersion(sample, '0.2.0')), { name: 'a', version: '0.2.0' });
   expect('roundtrip', withVersion(sample, '0.1.0'), sample);
   const plugin = JSON.stringify({ name: 'a', description: 'b' }, null, 2) + '\n';
-  const market = JSON.stringify({ name: 'm', plugins: [{ name: 'a', source: './', version: '0.1.0' }, { name: 'b', source: './plugins/b', version: '1.4.0' }, { name: 'c', source: { source: 'local', path: '.' }, version: '0.1.0' }] }, null, 2) + '\n';
-  const files = { '.claude-plugin/plugin.json': plugin, '.codex-plugin/plugin.json': withVersion(plugin, '0.2.0'), '.claude-plugin/marketplace.json': market };
-  const moved = manifestsWith((path) => files[path] ?? null, '0.2.0');
+  const market = JSON.stringify({ name: 'm', plugins: [{ name: 'a', source: './', version: '0.1.0' }, { name: 'b', source: './plugins/b', version: '1.4.0' }, { name: 'c', source: { source: 'local', path: '.' }, version: '0.1.0' }, { name: 'd', source: { source: 'github', repo: 'example/d' }, version: '3.0.0' }] }, null, 2) + '\n';
+  const nested = '{\n  "name": "b",\n  "version": "1.4.0",\n  "keywords": ["x","y"]\n}\n';
+  const files = { '.claude-plugin/plugin.json': plugin, '.codex-plugin/plugin.json': withVersion(plugin, '0.2.0'), '.claude-plugin/marketplace.json': market, 'plugins/b/.codex-plugin/plugin.json': nested, 'plugins/b/.claude-plugin/plugin.json': nested, 'plugins/b/package.json': JSON.stringify({ name: '@x/b', version: '1.4.0' }, null, 2) + '\n', 'tools/e/.claude-plugin/plugin.json': nested, 'test/fixtures/f/.claude-plugin/plugin.json': nested };
+  const moved = manifestsWith((path) => files[path] ?? null, '0.2.0', Object.keys(files));
   expect('a manifest with no version gets it after its name', Object.keys(JSON.parse(moved['.claude-plugin/plugin.json'])), ['name', 'version', 'description']);
-  expect('a manifest already at the version is not rewritten', Object.keys(moved).sort(), ['.claude-plugin/marketplace.json', '.claude-plugin/plugin.json']);
-  expect('the root plugin entries move and a subfolder plugin keeps its own version', JSON.parse(moved['.claude-plugin/marketplace.json']).plugins.map((entry) => entry.version), ['0.2.0', '1.4.0', '0.2.0']);
+  expect('every plugin manifest in the repository moves, nested ones and the package.json beside them included, and one already at the version is not rewritten', Object.keys(moved).sort(), ['.claude-plugin/marketplace.json', '.claude-plugin/plugin.json', 'plugins/b/.claude-plugin/plugin.json', 'plugins/b/.codex-plugin/plugin.json', 'plugins/b/package.json', 'tools/e/.claude-plugin/plugin.json']);
+  expect('a nested manifest keeps its own layout', moved['plugins/b/.codex-plugin/plugin.json'], nested.replace('1.4.0', '0.2.0'));
+  expect('every local plugin entry moves and a plugin from elsewhere keeps its own version', JSON.parse(moved['.claude-plugin/marketplace.json']).plugins.map((entry) => entry.version), ['0.2.0', '0.2.0', '0.2.0', '3.0.0']);
+  expect('a marketplace names a nested plugin with no file list', Object.keys(manifestsWith((path) => files[path] ?? null, '0.2.0')).filter((path) => path.startsWith('plugins/')).sort(), ['plugins/b/.claude-plugin/plugin.json', 'plugins/b/.codex-plugin/plugin.json', 'plugins/b/package.json']);
   expect('no manifest moves nothing', manifestsWith(() => null, '0.2.0'), {});
   expect('record prepends', withRelease({ releases: [{ version: '0.1.0' }] }, { version: '0.2.0' }).releases.map((r) => r.version), ['0.2.0', '0.1.0']);
   try { withRelease({ releases: [{ version: '0.2.0' }] }, { version: '0.2.0' }); fails.push('a repeated version must be refused'); } catch { /* expected */ }
@@ -318,6 +347,8 @@ function selftest() {
     writeFileSync(join(dir, 'package.json'), '{"version":"0.1.0"}\n');
     mkdirSync(join(dir, '.claude-plugin'));
     writeFileSync(join(dir, '.claude-plugin', 'plugin.json'), '{"name":"t","version":"0.1.0"}\n');
+    mkdirSync(join(dir, 'plugins', 'n', '.codex-plugin'), { recursive: true });
+    writeFileSync(join(dir, 'plugins', 'n', '.codex-plugin', 'plugin.json'), '{"name":"n","version":"1.18.0"}\n');
     run('add', '.');
     at('2026-11-24T10:00:00+09:00', 'commit', '-q', '-m', 'chore(release): restarted at v0.1.0');
     const root0 = run('rev-parse', 'HEAD').trim();
@@ -338,6 +369,7 @@ function selftest() {
     expect('replay actions', steps.map((x) => [x.action, x.version ?? null, x.from ?? null]), [['none', null, null], ['release', '0.2.0', '0.1.0'], ['release', '0.2.1', '0.2.0'], ['release', '0.2.2', '0.2.1']]);
     expect('replay package bytes', JSON.parse(steps[1].files['package.json'].text), { version: '0.2.0' });
     expect('replay moves the root plugin manifest with the package', JSON.parse(steps[1].files['.claude-plugin/plugin.json'].text), { name: 't', version: '0.2.0' });
+    expect('replay moves a nested plugin manifest no marketplace lists', JSON.parse(steps[1].files['plugins/n/.codex-plugin/plugin.json']?.text ?? 'null'), { name: 'n', version: '0.2.0' });
     expect('replay keeps the later range from its own head', steps[2].commits, 1);
     expect('replay record grows by the range', JSON.parse(steps[2].files['RELEASES.json'].text).releases.map((r) => r.version), ['0.2.1', '0.2.0', '0.1.0']);
     expect('replay none then joined range counts the skipped commit', steps[1].commits, 2);
@@ -425,7 +457,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       const release = releaseOf(result.version, commits);
       const pkgFile = join(root, 'package.json');
       writeFileSync(pkgFile, withVersion(readFileSync(pkgFile, 'utf8'), result.version));
-      const manifests = manifestsWith((path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : null), result.version);
+      const manifests = manifestsWith((path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : null), result.version, git(root, ['ls-files']).split('\n').filter(Boolean));
       for (const [path, text] of Object.entries(manifests)) writeFileSync(join(root, path), text);
       result.files = ['package.json', RECORD, NOTES, ...Object.keys(manifests)];
       const prevTag = readRecord(root).releases[0]?.tag ?? null;
