@@ -216,11 +216,17 @@ export function localRoster(home = os.homedir()) {
   return { names, spaces };
 }
 
-// The skills a prompt names, as $name or namespace:name, among those this machine has.
+// The founder's own words in a unit's brief (its "## \uB300\uD45C\uB2D8 \uC6D0\uBB38" section, up to the next level-two heading): a skill he
+// names there is his request, not a step the unit runs (2026-12-04: his quoted $ast-grep and omo:ulw-execute held skill-shape-modules-1204
+// off every runner).
+const FOUNDER_WORDS = /^## \uB300\uD45C\uB2D8 \uC6D0\uBB38[^\n]*\n[\s\S]*?(?=^## |(?![\s\S]))/gm;
+
+// The skills a prompt names, as $name or namespace:name, among those this machine has, outside the founder's quoted words.
 export function namedSkills(text, roster) {
+  const own = text.replace(FOUNDER_WORDS, '');
   const out = new Set();
-  for (const m of text.matchAll(/(?<![\w./\\-])\$?([A-Za-z][\w-]*):([a-z0-9][a-z0-9-]*)/g)) if (roster.spaces.has(m[1]) && roster.names.has(m[2])) out.add(m[2]);
-  for (const m of text.matchAll(/\$([a-z0-9][a-z0-9-]*)(?![\w:-])/g)) if (roster.names.has(m[1])) out.add(m[1]);
+  for (const m of own.matchAll(/(?<![\w./\\-])\$?([A-Za-z][\w-]*):([a-z0-9][a-z0-9-]*)/g)) if (roster.spaces.has(m[1]) && roster.names.has(m[2])) out.add(m[2]);
+  for (const m of own.matchAll(/\$([a-z0-9][a-z0-9-]*)(?![\w:-])/g)) if (roster.names.has(m[1])) out.add(m[1]);
   return [...out];
 }
 

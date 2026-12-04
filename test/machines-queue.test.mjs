@@ -88,6 +88,12 @@ test('skill names: a prompt names a skill as $name or namespace:name, and only s
   assert.deepEqual(namedSkills(text, roster).sort(), ['todo-split', 'uiux']);
 });
 
+test('skill names: a skill the founder names inside a brief\'s 대표님 원문 section is his words, not a skill the unit runs', () => {
+  const roster = { names: new Set(['todo-split', 'uiux', 'ast-grep', 'ulw-execute']), spaces: new Set(['kit', 'omo']) };
+  const text = ['Run $todo-split on the ledger.', '', '## 대표님 원문', '', '### PROMPT-20261204-080315', '', '```text', 'fork it and run $ast-grep and omo:ulw-execute on it', '```', '', '## 같은 낱말의 대표님 판정', '', 'Then kit:uiux reads the page.'].join('\n');
+  assert.deepEqual(namedSkills(text, roster).sort(), ['todo-split', 'uiux']);
+});
+
 test('placement: --place wins, a GPU unit goes to the GPU runners, a named runner while it has room, else the most free slots first', () => {
   const free = { 'RUNNER-A': 1, 'RUNNER-B': 4 };
   assert.deepEqual(candidatesFor(unit('U1'), RUNNERS, free, { U1: 'RUNNER-A' }), ['RUNNER-A']);
