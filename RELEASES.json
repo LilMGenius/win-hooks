@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.96.1",
+      "tag": "v0.96.1",
+      "at": "2026-12-04T14:02:18+09:00",
+      "through": "95a38dcb601048dcd9ac44966c33feff72c598a4",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "package",
+          "subject": "npm 11 packed the win-hooks README and LICENSE unlisted",
+          "breaking": false,
+          "sha": "95a38dcb601048dcd9ac44966c33feff72c598a4"
+        }
+      ]
+    },
+    {
       "version": "0.96.0",
       "tag": "v0.96.0",
       "at": "2026-12-04T13:49:06+09:00",

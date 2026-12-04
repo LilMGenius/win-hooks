@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.96.1": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "package",
+          "subject": "npm 11 packed the win-hooks README and LICENSE unlisted",
+          "breaking": false,
+          "bullets": [
+            "Npm 10 and 11 pack the README and LICENSE of every folder on the way to a listed one, so their payload held plugins/win-hooks/README.md and LICENSE while npm 12 left both out, and package-check failed verify on the 5c3205d push (run 47269384678)",
+            "package.json files and packaging/allowlist.json name both files, so every npm packs one payload; show-me-the-env 0.96.0 already shipped them",
+            "Node scripts/package-check.mjs passes here under npm 12.2.3, and verify reads it again under CI's npm"
+          ]
+        }
+      ]
+    },
     "0.96.0": {
       "commits": [
         {
