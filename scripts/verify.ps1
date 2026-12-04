@@ -320,7 +320,7 @@ if ($Mode -eq 'Live') {
     $skillSources = @($manifest.skillLinks.sources | ForEach-Object { Expand-Token $_ $manifest })
     if ($skillSources.Count -gt 0) {
         & node (Join-Path $PSScriptRoot 'verify-skill-sources.mjs') @skillSources 2>&1 | ForEach-Object { Write-Info "$_" }
-        Test-Check ($LASTEXITCODE -eq 0) 'skill sources contain every skill in their fetched default branch'
+        Test-Check ($LASTEXITCODE -eq 0) 'skill sources sit on a branch and contain every skill of their fetched default branch as it stands there'
     }
 
     Write-Step 'Live parity (repo snapshot vs installed machine)'
