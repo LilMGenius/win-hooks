@@ -8,6 +8,8 @@
 //      runner-<domain> that is not past its re-judge date replaces the omo rung, only with a model the omo file names.
 //   4. On top: a visual unit (visual: true, model fable, or a skill naming uiux, frontend, video, brand or design) runs on the newest
 //      Fable in the model routes (models.routes), at high effort or above; heldVisual is the launch preflight that holds it otherwise.
+//      Fable goes only to work whose quality needs it, the direction, creative and design work its queue owner marks that way; no
+//      unit moves to Fable to use up its quota, since Fable's use counts against the same weekly share (the owner's rule, 2026-12-04).
 // The two skills are hard dependencies: a pick fails when either is missing from the skills folder (models.skills).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
