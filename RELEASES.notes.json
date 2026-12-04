@@ -1,6 +1,34 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.96.0": {
+      "commits": [
+        {
+          "type": "feat",
+          "scope": "win-hooks",
+          "subject": "a terminal repair needed the old win-hooks package",
+          "breaking": false,
+          "bullets": [
+            "Agenv win-hooks hands every word and flag after its name to the CLI in plugins/win-hooks and answers with its exit code, so npx show-me-the-env win-hooks patch does what npx @lilmgenius/win-hooks patch did",
+            "The npm package carries plugins/win-hooks bin/, hooks/ and src/ (package.json files and packaging/allowlist.json), and a native build starts that CLI with the Node on PATH",
+            "The plugin README, its patch skill, its AGENTS.md and the repository README name the new command",
+            "test/cli.test.mjs: help lists win-hooks, an unknown host reaches the CLI's own usage error with exit 2, and every file the CLI starts is in the npm payload; red before the bin change"
+          ]
+        },
+        {
+          "type": "ci",
+          "scope": "release",
+          "subject": "plugin manifests never followed the released version",
+          "breaking": false,
+          "bullets": [
+            "tools/release/release.mjs and publish.mjs are LilMSkills repokit's canonical copy at 7b18fa0: the version commit now also writes the version into each root plugin manifest (.claude-plugin/plugin.json, .codex-plugin/plugin.json, plugin.json) and into a marketplace entry for the root plugin, and publish.mjs commits every file --apply names",
+            "Codex caches an installed plugin per version, so a manifest left behind package.json kept serving the cached copy",
+            ".claude-plugin/plugin.json still read 0.0.0 at v0.95.0; the next version commit sets it to the released version, while the win-hooks plugin under plugins/ keeps its own version",
+            "release.mjs --selftest passes and every Release body renders byte-equal before and after"
+          ]
+        }
+      ]
+    },
     "0.95.1": {
       "commits": [
         {

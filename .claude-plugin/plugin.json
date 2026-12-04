@@ -1,6 +1,6 @@
 {
   "name": "agenv",
-  "version": "0.0.0",
+  "version": "0.96.0",
   "description": "Save and restore your whole agent and coding environment as one versioned .agenv repository.",
   "skills": [
     "./skills/init",

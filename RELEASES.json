@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.96.0",
+      "tag": "v0.96.0",
+      "at": "2026-12-04T13:49:06+09:00",
+      "through": "5c3205dd8cccb1644f2ff6670d43cceedaa7bc69",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "win-hooks",
+          "subject": "a terminal repair needed the old win-hooks package",
+          "breaking": false,
+          "sha": "5c3205dd8cccb1644f2ff6670d43cceedaa7bc69"
+        }
+      ]
+    },
+    {
       "version": "0.95.1",
       "tag": "v0.95.1",
       "at": "2026-12-04T13:08:15+09:00",
