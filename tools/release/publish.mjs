@@ -64,7 +64,9 @@ function real() {
       if (r.status !== 0) throw new Error(r.stderr);
       const result = JSON.parse(r.stdout.trim().split('\n').pop());
       if (result.action !== 'release') return { action: 'none' };
-      return { action: 'release', version: result.version, tag: 'v' + result.version, notes: readFileSync(join(root, 'release-notes.md'), 'utf8'), files: ['package.json', 'RELEASES.json', 'RELEASES.notes.json'].map((p) => ({ path: p, contents: readFileSync(join(root, p)).toString('base64') })) };
+      // release.mjs --apply names every file the version commit carries: package.json, the record, the notes and each root plugin manifest it moved.
+      const files = result.files ?? ['package.json', 'RELEASES.json', 'RELEASES.notes.json'];
+      return { action: 'release', version: result.version, tag: 'v' + result.version, notes: readFileSync(join(root, 'release-notes.md'), 'utf8'), files: files.map((p) => ({ path: p, contents: readFileSync(join(root, p)).toString('base64') })) };
     },
     commit: async ({ expectedHeadOid, headline, files }) => {
       const body = { query: 'mutation($i: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $i) { commit { oid } } }', variables: { i: { branch: { repositoryNameWithOwner: repo, branchName: branch }, expectedHeadOid, message: { headline }, fileChanges: { additions: files } } } };
