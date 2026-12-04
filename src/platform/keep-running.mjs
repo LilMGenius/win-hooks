@@ -204,7 +204,13 @@ export function realHost(ctx, { exec, locate, run, writeTemp }) {
     },
     start: (name) => schtasks(['/Run', '/TN', name]),
     unregister: (name) => schtasks(['/Delete', '/TN', name, '/F']),
+    // A bare program is found the way a new terminal finds it; an absolute one runs as named.
     async health(argv) {
+      if (isAbsolute(argv[0])) {
+        const batch = /\.(cmd|bat)$/i.test(argv[0]);
+        const r = await run({ executable: batch ? env.ComSpec ?? 'C:\\Windows\\System32\\cmd.exe' : argv[0], args: batch ? ['/d', '/c', commandLine(argv)] : argv.slice(1), env, timeoutMs: 30_000 });
+        return { ok: r.status === 'satisfied' && r.exit === 0, reason: r.status === 'satisfied' ? null : 'exited ' + (r.exit ?? r.error) + ': ' + (r.stderr.text || r.stdout.text).trim().slice(-300) };
+      }
       const r = await exec(argv, { fresh: true, timeoutMs: 30_000 });
       return { ok: r.status === 'satisfied' && r.exit === 0, reason: r.reason ?? null };
     },

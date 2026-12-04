@@ -322,6 +322,10 @@ if ($Mode -eq 'Live') {
         & node (Join-Path $PSScriptRoot 'verify-skill-sources.mjs') @skillSources 2>&1 | ForEach-Object { Write-Info "$_" }
         Test-Check ($LASTEXITCODE -eq 0) 'skill sources sit on a branch and contain every skill of their fetched default branch as it stands there'
     }
+    if ($manifest.PSObject.Properties.Name -contains 'keepRunning') {
+        & node (Join-Path $PSScriptRoot 'keep-running-check.mjs') --data-root $root 2>&1 | ForEach-Object { Write-Info "$_" }
+        Test-Check ($LASTEXITCODE -eq 0) 'every keepRunning program is registered as its hidden agenv- logon task or kept by its named owner, and answers its health command; repair: agenv load'
+    }
 
     Write-Step 'Live parity (repo snapshot vs installed machine)'
     $haveCodex = Get-CodexInstalledPlugins

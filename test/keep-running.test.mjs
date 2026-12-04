@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { checkKeepRunning, listAdapter, planLists, readLists } from '../src/lists.mjs';
 import { commandLine, desiredTask, MARK, POLICY, readEntry, splitCommandLine, taskXml } from '../src/platform/keep-running.mjs';
 import { commitSave, preview } from '../src/save.mjs';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -175,6 +176,30 @@ test('save captures only tasks this list registered, as {HOME} paths, and a seco
   const saved = JSON.parse(readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8'));
   const again = await readLists({ profile: saved, ctx: ctxOf(h), file: () => null });
   assert.equal(preview({ dataRoot, entries: [], lists: again.values, conflicts: [], refused: [], failures: [], authRequirements: [] }).status, 'satisfied');
+});
+
+test('the verify script fails on an owned program that does not answer and on an unregistered entry', (t) => {
+  const dataRoot = mkdtempSync(path.join(os.tmpdir(), 'agenv-keep-verify-'));
+  t.after(() => rmSync(dataRoot, { recursive: true, force: true }));
+  const script = path.join(import.meta.dirname, '..', 'scripts', 'keep-running-check.mjs');
+  const check = (keepRunning) => {
+    writeFileSync(path.join(dataRoot, 'manifest.json'), JSON.stringify({ keepRunning }));
+    return spawnSync(process.execPath, [script, '--data-root', dataRoot], { encoding: 'utf8', windowsHide: true });
+  };
+  const answers = check([{ id: 'owned-ok', ownedBy: 'a test', health: [process.execPath, '-e', 'process.exit(0)'] }]);
+  assert.equal(answers.status, 0, answers.stdout + answers.stderr);
+  assert.match(answers.stdout, /^PASS owned-ok$/m);
+  const silent = check([{ id: 'owned-down', ownedBy: 'a test', health: [process.execPath, '-e', 'process.exit(3)'] }]);
+  assert.equal(silent.status, 1);
+  assert.match(silent.stdout, /^FAIL owned-down: owned-down does not answer .*a test keeps it running/m);
+  const unregistered = check([{ id: 'never-registered-' + process.pid, start: [process.execPath, '-e', '0'] }]);
+  if (process.platform === 'win32') {
+    assert.equal(unregistered.status, 1, unregistered.stdout + unregistered.stderr);
+    assert.match(unregistered.stdout, /^FAIL never-registered-\d+: agenv-never-registered-\d+: not registered$/m);
+  } else {
+    assert.equal(unregistered.status, 0);
+    assert.match(unregistered.stdout, /^SKIP never-registered-\d+: keepRunning registers/m);
+  }
 });
 
 test('the check fails while an entry is unregistered, does not answer, or a removed entry keeps its task', async () => {
