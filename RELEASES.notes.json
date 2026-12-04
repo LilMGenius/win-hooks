@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.1": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "the patch skill named no install route once it joined agenv",
+          "breaking": false,
+          "bullets": [
+            "The channels scenario requires every skill under skills/ to point at references/install.md, and skills/patch, moved there from plugins/win-hooks, did not, so qa failed on both CI legs at 53f8cd6",
+            "Its npx fallback now names that file as the one install route",
+            "Node scripts/qa.mjs --case channels --variant happy passes"
+          ]
+        }
+      ]
+    },
     "0.97.0": {
       "commits": [
         {
