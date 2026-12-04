@@ -112,7 +112,10 @@ export function planLoad({ dataRoot, profile, home, platform = process.platform,
     if (fresh) unchecked.add(key);
     observed[key] = { digest: fresh ? null : have };
     files.set(key, { target, bytes: w.bytes });
-    desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], soft: [...softAfterTools, ...ownLists(w.repo)], permissions: ['write-home'] });
+    // The live file is a second resource key: two profile files may name one live file, and sharing
+    // it keeps the executor from running both writes at once, so the later one in plan order finds
+    // the file changed and stops as a conflict whatever --jobs is (scripts/benchmark.mjs plants this).
+    desired.push({ id: w.repo, adapterId: 'files', operation: 'configure', inputs: { repo: w.repo, live: w.live, sha256: want }, writes: [key], reads: ['file:' + target], soft: [...softAfterTools, ...ownLists(w.repo)], permissions: ['write-home'] });
   }
   // Signing keys the profile names and gpg here does not list as secret keys are imported once
   // every secrets/ file of this load is written, since their secret key files are among them.
@@ -158,7 +161,7 @@ export async function applyLoad({ planned, approval, stateRoot, journal, jobs = 
   const filesAdapter = {
     async observe(keys) { return Object.fromEntries(keys.map((k) => [k, planned.files.has(k) && !planned.unchecked?.has(k) ? fileDigest(planned.files.get(k).target) : null])); },
     async apply(action) {
-      const key = action.resourceKeys[0];
+      const key = action.resourceKeys.find((k) => planned.files.has(k));
       const { target, bytes } = planned.files.get(key);
       const out = ownedWrite({ journal, stateRoot, runId: id, actionId: action.actionId, resourceKey: key, file: target, bytes });
       return { status: out.status, summary: 'wrote ' + action.inputs.repo, changedResources: out.status === 'changed' ? [key] : [], rollbackCapability: 'reversible' };

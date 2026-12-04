@@ -66,7 +66,9 @@ export async function failure(ctx) {
   const root = ctx.tmp("overlap")
   for (const jobs of [1, 4]) overlap.push(await runBenchmark({ agenv: built.output, root, jobs, cohorts: ["warm"], runs: 2, files: 6, overlap: true }))
   const outcomes = new Set(overlap.flatMap((r) => r.runs.map((x) => x.outcome)))
-  ctx.check("overlapping-writes-diverge", outcomes.size !== 1, { outcomes: outcomes.size, problems: overlap.map((r) => r.problems) })
+  // Each distinct outcome keeps the results it hashed, so a receipt of a divergence shows what differed.
+  const byOutcome = Object.fromEntries(overlap.flatMap((r) => r.runs.map((x) => [x.outcome.slice(0, 12), { jobs: r.jobs, results: x.results }])))
+  ctx.check("overlapping-writes-diverge", outcomes.size !== 1, { outcomes: outcomes.size, byOutcome, problems: overlap.map((r) => r.problems) })
   const base = overlap[0]
   const mislabeled = structuredClone(base)
   mislabeled.runs[0].extracted = true

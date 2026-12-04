@@ -248,3 +248,22 @@ test('loading an older profile keeps a disabled privacy setting and still loads 
   assert.deepEqual(r.results.map((x) => x.status), ['changed']);
   assert.deepEqual(await readPolicy(w.stateRoot), { collection: 'disabled' });
 });
+
+test('two profile files naming one live file never write at once, so --jobs 4 ends as --jobs 1 does', async (t) => {
+  // scripts/benchmark.mjs plants this overlap: the first write in plan order lands, and the second
+  // finds the file changed since the plan and stops as a conflict, whatever --jobs is.
+  const outcomes = [];
+  for (const jobs of [1, 4, 4, 4, 4]) {
+    const w = world(t);
+    put(w.dataRoot, 'configs/shared/a.json', '{"from":"a"}');
+    put(w.dataRoot, 'configs/shared/b.json', '{"from":"b"}');
+    const shared = { ...profile, files: ['a', 'b'].map((n) => ({ repo: 'configs/shared/' + n + '.json', live: '{HOME}/.shared/settings.json' })), dirs: [] };
+    const planned = planLoad({ dataRoot: w.dataRoot, profile: shared, home: w.home, support: loadSupport() });
+    const [first, second] = planned.plan.actions.map((a) => a.action);
+    assert.ok(first.resourceKeys.some((k) => second.resourceKeys.includes(k)), 'the two writes of one live file share no resource key');
+    const r = await applyLoad({ planned, approval: planned.digest, stateRoot: w.stateRoot, journal: w.journal, jobs });
+    outcomes.push(JSON.stringify({ statuses: r.results.map((x) => x.status), live: readFileSync(path.join(w.home, '.shared/settings.json'), 'utf8'), first: first.inputs.repo }));
+  }
+  assert.equal(new Set(outcomes).size, 1, outcomes.join('\n'));
+  assert.deepEqual(JSON.parse(outcomes[0]).statuses, ['changed', 'conflict']);
+});
