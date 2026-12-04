@@ -675,6 +675,18 @@ test('a second creative unit waits without taking the slot a source tidy can use
   assert.match(readFileSync(fleet.log, 'utf8'), /kind source-tidy \(inferred:title\)/);
 });
 
+test('shadow dispatch restricts automatic picks on a fresh empty-week observation but keeps the eligible row pin', async t => {
+  const w = world(t), fleet = w.fleet(), now = Date.now();
+  w.units([unit('U1', { kind: 'bug-fix' }), unit('U2', { kind: 'bug-fix', model: 'gpt-6.2-astra' }), unit('U3', { kind: 'source-tidy' })]);
+  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(3), 'RUNNER-B': load(6) }) });
+  const ctx = { fleet, queueFile: w.queueFile, io, shadow: true };
+  const observation = at => writeFileSync(fleet.models.shareFile, JSON.stringify({ hist: [{ at: new Date(at).toISOString(), drainedUntil: now + 3_600_000 }] }));
+  observation(now);
+  assert.deepEqual((await fillPass(ctx)).picks.map(p => p.id), ['U2', 'U3']);
+  observation(now - 31 * 60_000);
+  assert.deepEqual((await fillPass(ctx)).picks.map(p => p.id), ['U1', 'U2', 'U3']);
+});
+
 test('pass: an ended unit is fetched and recorded, a 429 marks its model throttled, and each pick launches with its model and the launch is kept', async (t) => {
   const w = world(t);
   w.units([unit('U1'), unit('U2', { files: ['README.md'], kind: 'creative-design', visual: true })]);

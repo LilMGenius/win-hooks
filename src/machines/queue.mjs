@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isVisual, modelSettings, pick as pickModel } from './model-pick.mjs';
-import { claudeAdmission } from './claude-budget.mjs';
+import { claudeAdmission, poolDepleted } from './claude-budget.mjs';
 import { run } from '../runtime.mjs';
 
 // One minute between the end of a pass and the next: a pass reads the runners over SSH in a few seconds, and a free slot is filled within
@@ -616,6 +616,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   const preflightOf = fleet.preflight ? (u) => (io.preflight ?? runPreflight)(fleet, u) : null;
   const { shareFile, claudeLaunchPoints: launchPoints } = fleet.models;
   const budget = (u, model, reserve) => claudeAdmission({ shareFile, ledgerFile: shareFile && shareFile + '.dispatch.json', launchPoints, model, minutes: u.minutes ?? 60, reserve });
+  const depleted = poolDepleted(shareFile);
   const modelHeld = new Set();
   let planned = 0;
   const modelOf = u => {
@@ -625,7 +626,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
       const quote = budget(u, model, false);
       return quote.ok && quote.available - planned < launchPoints ? { ok: false, why: 'daily allowance already allocated to earlier picks in this pass' } : quote;
     };
-    const chosen = pickModel(u, fleet.models, { admission, hasGptRoute: !!fleet.routes.gpt, effortPin: pins[u.id] ?? u.effort, throttled: st.throttled });
+    const chosen = pickModel(u, fleet.models, { admission, depleted, hasGptRoute: !!fleet.routes.gpt, effortPin: pins[u.id] ?? u.effort, throttled: st.throttled });
     if (chosen.held) modelHeld.add(u.id);
     else if (needsReservation) planned += launchPoints;
     return { ...chosen, needsReservation };

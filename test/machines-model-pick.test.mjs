@@ -52,6 +52,15 @@ test('missing or exhausted budget holds Claude including pinned Opus and Fable; 
   assert.equal(pick({ kind: 'creative-design' }, s, { ...room, effortPin: 'low' }).effort, 'high');
 });
 
+test('verified exhaustion admits easy work, not a blanket automatic transfer; the owner can still assign a GPT bug fix', t => {
+  const s = home(t), depleted = { depleted: true };
+  const u = { kind: 'bug-fix', model: 'opus' };
+  assert.equal(pick(u, s, depleted).held, true);
+  assert.equal(pick({ ...u, model: astra }, s, depleted).held, false);
+  for (const kind of ['source-tidy', 'read-summary', 'ledger-evidence', 'research']) assert.equal(pick({ kind }, s, depleted).held, false);
+  assert.equal(pick({ kind: 'brand-copy', model: astra }, s, depleted).held, true);
+});
+
 test('an explicit non-Claude row keeps its eligible route, even when it is the default; a hot pin holds', t => {
   const s = home(t);
   for (const model of [astra, sol, grok]) {
