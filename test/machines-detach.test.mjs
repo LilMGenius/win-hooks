@@ -90,7 +90,11 @@ test('a firewall rule for the serving port is named agenv-, limited to the netwo
   const dir = scratch(t);
   const child = startServer(dir, ['--open-firewall']);
   t.after(() => child.kill());
-  const state = await until(() => existsSync(stateOf(dir)) && JSON.parse(readFileSync(stateOf(dir), 'utf8')));
+  // The server writes its record only after New-NetFirewallRule, whose first load of the NetSecurity
+  // module on a cold hosted runner once passed the 15 s default (Windows qa run 47088511596). 180 s is the
+  // bound the Windows Terminal adapter gives Get-AppxPackage for the same cold module load (over 60 s in
+  // verify run 41748356045).
+  const state = await until(() => existsSync(stateOf(dir)) && JSON.parse(readFileSync(stateOf(dir), 'utf8')), 180_000);
   assert.equal(state.firewallRule, serveRuleName(state.port));
   assert.equal(await serveRuleExists(state.firewallRule), true);
   const out = await main(['machine', 'detach', '--state-root', path.join(dir, 'state')], { AGENV_STATE_ROOT: dir });
