@@ -14,29 +14,29 @@
 // runs from, so the heal and patch that run next from the new version know
 // which root to put back (CASE-36).
 //
-// The repair links each directory of the newest installed version into the
-// old root with a junction, so the old sessions run the new code until they
-// end. Nothing real is touched: a directory holding any real file or
-// directory is either a whole older version or an install in progress, and
-// the restored root gets no manifest directory, so it never reads as an
-// installed version. Removing a junction does not follow it.
-//
-// A root that ranks above the installed version is the one Codex loads, so it
-// is restored as a whole copy of the installed version, manifest included, and
-// marked as ours: a later install refreshes the copy, and it is deleted once its
-// record lapses. The root itself is always a real directory, since Codex
-// refuses a plugin root that is a junction ("plugin root is not a directory").
+// The repair copies the newest installed version into the old root, real
+// files and directories at every depth, so the old sessions run the new code
+// until they end. Codex refuses any reparse point at or inside a plugin root:
+// a junction root fails the hook with "plugin root is not a directory" and a
+// junction inside one with "unsupported plugin entry type" (CASE-39). The copy
+// carries the manifest, since Codex loads the highest version and a root
+// ranked above the install must be a working plugin, and a .win-hooks-restored
+// file marks it as ours and names the version it copies: win-hooks never reads
+// it as an installed version, recopies it once another version is installed,
+// and deletes it once its record lapses. Nothing real is touched: a directory
+// holding any real file or directory and no mark is either a whole older
+// version or an install in progress.
 
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { toPosix } from './env.mjs';
 
 // A record outlives the last heal from its root by 7 days. Every prompt of a
 // session running from a root re-records it, so a record only lapses once its
 // session has gone a week without a prompt from the real root (idle, or
-// already running restored, since node resolves the junctions to the installed
-// root) - longer than a session left open over a long weekend, the longest
-// idle gap seen for an open session (CASE-35's ran overnight).
+// already running restored, since a heal from a restored copy records nothing)
+// - longer than a session left open over a long weekend, the longest idle gap
+// seen for an open session (CASE-35's ran overnight).
 export const RECORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RECORDS = 'roots.json';
 
@@ -80,39 +80,15 @@ const copiedVersion = (root) => {
   }
 };
 
-// An installed version: a real directory whose manifest directory is real, not
-// one of our links, and which is not a copy we restored.
+// An installed version: a real directory whose manifest directory is real, and
+// which is not a copy we restored.
 const isInstalled = (root, manifest) => isRealDir(root) && isRealDir(join(root, manifest))
   && existsSync(join(root, manifest, 'plugin.json')) && copiedVersion(root) === null;
 
-// Empty, or holding nothing but links: what an upgrade left of a version.
+// Empty, or holding nothing but links: what an upgrade, or an earlier release
+// of this repair, left of a version.
 const isEmptied = (root, manifest) => isRealDir(root) && !isInstalled(root, manifest)
   && childNames(root).every((name) => lstatOf(join(root, name))?.isSymbolicLink());
-
-const samePath = (a, b) => {
-  const norm = (p) => resolve(String(p).replace(/^\\\\\?\\/, '')).replace(/[\\/]+$/, '').toLowerCase();
-  return norm(a) === norm(b);
-};
-
-const linkedTo = (link, target) => {
-  try {
-    return lstatOf(link)?.isSymbolicLink() && samePath(readlinkSync(link), target);
-  } catch {
-    return false;
-  }
-};
-
-// Point `link` at `target`; returns whether anything changed.
-function linkTo(link, target) {
-  const st = lstatOf(link);
-  if (st && !st.isSymbolicLink()) return false;
-  if (st) {
-    if (samePath(readlinkSync(link), target)) return false;
-    unlinkSync(link);
-  }
-  symlinkSync(target, link, 'junction');
-  return true;
-}
 
 // The version a host installed last. Both hosts copy files with their source
 // times, so the directory's own creation time is the install time.
@@ -122,9 +98,6 @@ function newestInstalled(base, manifest) {
     .map((root) => ({ root, born: statSync(root).birthtimeMs }))
     .sort((a, b) => b.born - a.born)[0]?.root;
 }
-
-const linkable = (current, manifest) =>
-  childNames(current).filter((name) => name !== manifest && isRealDir(join(current, name)));
 
 // What a root of this place runs once restored: the newest installed version
 // of the same plugin, or of the plugin it was renamed to. `same` says which,
@@ -144,10 +117,10 @@ function installedFor(host, place) {
 // semver when both parse and as plain strings otherwise, and one named `local`
 // above all (active_plugin_version in openai/codex
 // codex-rs/core-plugin-common/src/installed.rs). A root restored above the
-// installed version is therefore the one it loads, finds no manifest in, and
-// drops the plugin over. That happens when a catalogue moves a plugin back -
-// openai-curated-remote served visualize 1.0.89 after 1.0.109 - so such a root
-// is never restored, and one already restored is taken away (CASE-36).
+// installed version is therefore the one it loads. That happens when a
+// catalogue moves a plugin back - openai-curated-remote served visualize 1.0.89
+// after 1.0.109 - so a links-only root there that no record names is taken
+// away, and a recorded one is restored as a whole copy (CASE-36).
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/;
 
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -231,6 +204,12 @@ export function recordRoot(host, root, now = Date.now()) {
   // was restored for even while the host keeps loading it.
   const place = placeOf(host, root);
   if (place && copiedVersion(place.root) === null) roots.push(place.root);
+  writeRecords(host, roots, now);
+}
+
+// Note each root as run from now. Written through a rename, so a concurrent
+// heal never reads half a file.
+function writeRecords(host, roots, now) {
   if (!roots.length) return;
   try {
     const records = readRecords(host, now);
@@ -263,12 +242,11 @@ function installedRoots(host) {
 // Every root a live session may still run from that does not hold a working
 // copy, plus the ones already restored. `state` is `missing` (removed whole,
 // known from a record, or a junction the host refuses as a root), `emptied`
-// (left on disk with no working links), `restored`, `outdated` (a copy of a
-// version no longer installed), `lapsed` (a copy whose record expired) or
-// `shadowing` (empty or links only, ranked above the installed version, and
-// named by no record, so the host loads it in place of the install). `above`
-// says the root ranks above the installed version and is restored as a copy.
-// Reads only: `status` reports from this.
+// (left on disk empty or holding only links, which the host refuses),
+// `restored`, `outdated` (a copy of a version no longer installed), `lapsed` (a
+// copy whose record expired) or `shadowing` (empty or links only, ranked above
+// the installed version, and named by no record, so the host loads it in place
+// of the install). Reads only: `status` reports from this.
 export function staleRoots(host, now = Date.now()) {
   const manifest = host.manifestDir;
   if (!host.cacheDir || !manifest) return [];
@@ -279,8 +257,7 @@ export function staleRoots(host, now = Date.now()) {
     const place = placeOf(host, root);
     const key = toPosix(resolve(root)).toLowerCase();
     if (!place || found.has(key)) return;
-    const above = current.same && outranks(host, place.version, current.version);
-    found.set(key, { ...place, root, current: current.dir, currentVersion: current.version, above, state });
+    found.set(key, { ...place, root, current: current.dir, currentVersion: current.version, state });
   };
 
   for (const marketplace of childNames(host.cacheDir)) {
@@ -301,12 +278,8 @@ export function staleRoots(host, now = Date.now()) {
           continue;
         }
         if (!isEmptied(root, manifest)) continue;
-        if (current.same && outranks(host, name, current.version)) {
-          add(root, current, isRecorded ? 'missing' : 'shadowing');
-          continue;
-        }
-        const whole = linkable(current.dir, manifest).every((n) => linkedTo(join(root, n), join(current.dir, n)));
-        add(root, current, whole ? 'restored' : 'emptied');
+        const shadows = current.same && outranks(host, name, current.version) && !isRecorded;
+        add(root, current, shadows ? 'shadowing' : 'emptied');
       }
     }
   }
@@ -330,15 +303,24 @@ function clear(root) {
   else rmSync(root, { recursive: true, force: true });
 }
 
-// A whole copy of the installed version, built beside the root and renamed
-// into place, so a host never reads half of one.
+// A whole copy of the installed version with every link it holds followed, so
+// no reparse point is left at any depth. A missing root is built beside its
+// name and renamed into place, so a host never reads half of one; a directory
+// still on disk may be held open by a process, so it is emptied and filled in
+// place. The mark is written last.
 function copyInto(root, current, version) {
-  const tmp = root + '.win-hooks-' + process.pid;
-  rmSync(tmp, { recursive: true, force: true });
-  cpSync(current, tmp, { recursive: true });
-  writeFileSync(join(tmp, COPY_MARK), version + '\n');
-  clear(root);
-  renameSync(tmp, root);
+  const st = lstatOf(root);
+  if (st && !st.isSymbolicLink()) {
+    for (const name of childNames(root)) clear(join(root, name));
+    cpSync(current, root, { recursive: true, dereference: true });
+  } else {
+    const tmp = root + '.win-hooks-' + process.pid;
+    rmSync(tmp, { recursive: true, force: true });
+    cpSync(current, tmp, { recursive: true, dereference: true });
+    clear(root);
+    renameSync(tmp, root);
+  }
+  writeFileSync(join(root, COPY_MARK), version + '\n');
 }
 
 // Restore every root staleRoots finds broken, and take away every one that
@@ -360,18 +342,16 @@ export function restoreStaleRoots(host, now = Date.now()) {
       continue;
     }
     try {
-      if (s.above) copyInto(s.root, s.current, s.currentVersion);
-      else {
-        if (lstatOf(s.root)?.isSymbolicLink()) unlinkSync(s.root);
-        mkdirSync(s.root, { recursive: true });
-        for (const name of linkable(s.current, host.manifestDir)) linkTo(join(s.root, name), join(s.current, name));
-      }
+      copyInto(s.root, s.current, s.currentVersion);
     } catch (e) {
       lines.push('could not restore ' + s.plugin + '/' + s.version + ' - ' + e.message);
       continue;
     }
-    lines.push((s.state === 'missing' ? 'restored removed root ' : s.above ? 'recopied ' : 'relinked ') + s.plugin + '/' + s.version
-      + (s.above ? ' as a copy of ' : ' to ') + s.currentVersion + ' for the sessions still running from it (' + s.marketplace + ')');
+    // The restore starts the record's week, so a root found emptied and named
+    // by no record is not taken away as lapsed by the next heal.
+    writeRecords(host, [s.root], now);
+    lines.push((s.state === 'missing' ? 'restored removed root ' : 'recopied ') + s.plugin + '/' + s.version
+      + ' as a copy of ' + s.currentVersion + ' for the sessions still running from it (' + s.marketplace + ')');
   }
   return lines;
 }

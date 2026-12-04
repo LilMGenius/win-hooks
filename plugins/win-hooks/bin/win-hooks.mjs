@@ -158,7 +158,7 @@ function report({ host, plugins, incompatible, issues, settings, roots = [], ski
     ...skills.map((s) => [s.state + ' skill', s.name, 'listed by open sessions; installed at ' + s.source.replace(/\\/g, '/')]),
   ];
   const info = roots.filter((r) => r.state === 'restored')
-    .map((r) => ['restored root', rootName(r), (r.above ? 'a copy of ' : 'links to ') + r.currentVersion + ' for the sessions still running from it']);
+    .map((r) => ['restored root', rootName(r), 'a copy of ' + r.currentVersion + ' for the sessions still running from it']);
   const width = Math.max(0, ...[...rows, ...info].map(([type]) => type.length));
   const line = ([type, subject, detail]) => '  ' + type.padEnd(width) + '  ' + subject + '  ' + detail;
   lines.push(...rows.map(line));

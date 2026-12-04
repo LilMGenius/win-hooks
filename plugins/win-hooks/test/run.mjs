@@ -694,7 +694,19 @@ function stageCodexCache(sb, version, { emptied = false } = {}) {
 // What a live session's hook does: run a script under the root it loaded.
 const runFrom = (root) => spawnSync(process.execPath, [join(root, 'components/check/dist/cli.js')], { encoding: 'utf8' });
 
-test('CASE-35: a version directory a live session still runs from is linked to the installed one', (sb) => {
+// Codex refuses a reparse point at or inside a plugin root (CASE-39), so a
+// restored root must hold real files and directories at every depth.
+function assertNoReparsePoint(dir) {
+  assert(!lstatSync(dir).isSymbolicLink(), 'a restored root must not be a link: ' + dir);
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    const st = lstatSync(path);
+    assert(!st.isSymbolicLink(), 'a restored root must hold no link at any depth: ' + path);
+    if (st.isDirectory()) assertNoReparsePoint(path);
+  }
+}
+
+test('CASE-35: a version directory a live session still runs from is restored from the installed one', (sb) => {
   sb.install('shScript', 'case35', 'codex');
   sb.run('heal', 'codex');
   const whole = stageCodexCache(sb, '0.9.0');
@@ -708,7 +720,7 @@ test('CASE-35: a version directory a live session still runs from is linked to t
   assert(after.status === 0 && after.stdout.includes('ran 1.1.0'),
     'the session\'s hook should run the installed version, got ' + after.status + ': ' + after.stderr);
   assert(out.includes('demo/1.0.0'), 'the repair should be reported, got: ' + out);
-  assert(!existsSync(join(stale, '.codex-plugin')), 'a restored root must not read as an installed version');
+  assertNoReparsePoint(stale);
   assert(!lstatSync(join(whole, 'components')).isSymbolicLink(), 'a version left whole must stay untouched');
   assert(!sb.run('heal', 'codex', '--changed-only').out.includes('demo/1.0.0'), 'a restored root needs no second repair');
 
@@ -716,7 +728,7 @@ test('CASE-35: a version directory a live session still runs from is linked to t
   rmSync(installed, { recursive: true, force: true });
   stageCodexCache(sb, '1.2.0');
   sb.run('heal', 'codex', '--changed-only');
-  assert(runFrom(stale).stdout.includes('ran 1.2.0'), 'links should follow the newly installed version');
+  assert(runFrom(stale).stdout.includes('ran 1.2.0'), 'the copy should follow the newly installed version');
 });
 
 // -- Removed plugin roots (both hosts) ---------------------------------
@@ -764,7 +776,7 @@ for (const host of ['codex', 'claude']) {
       assert(r.status === 0, 'the session\'s hook should run the installed version, got '
         + r.status + ': ' + r.stdout + r.stderr);
     }
-    assert(!existsSync(join(old, CACHE_OF[host][1])), 'a restored root must not read as an installed version');
+    assertNoReparsePoint(old);
 
     // The host's cleanup removes it again; a person's patch puts it back.
     rmSync(old, { recursive: true, force: true });
@@ -791,7 +803,7 @@ test('CASE-36: another plugin\'s version directory removed whole is restored', (
   sb.run('heal', 'codex', '--changed-only');
   const after = runFrom(old);
   assert(after.status === 0 && after.stdout.includes('ran 1.1.0'), 'the hook should run the installed version, got ' + after.stderr);
-  assert(!existsSync(join(old, '.codex-plugin')), 'a restored root must not read as an installed version');
+  assertNoReparsePoint(old);
 });
 
 test('CASE-36: an expired root record restores nothing', (sb) => {
@@ -881,8 +893,10 @@ test('CASE-36: a recorded root above the installed version is restored as a real
   rmSync(newer, { recursive: true, force: true });
   const installed = stageCodexCache(sb, '1.0.89');
   sb.run('heal', 'codex', '--changed-only');
-  const isRealCopy = () => lstatSync(newer).isDirectory() && !lstatSync(newer).isSymbolicLink()
-    && !lstatSync(join(newer, 'components')).isSymbolicLink() && existsSync(join(newer, '.codex-plugin/plugin.json'));
+  const isRealCopy = () => {
+    assertNoReparsePoint(newer);
+    return existsSync(join(newer, '.codex-plugin/plugin.json'));
+  };
   assert(existsSync(newer) && isRealCopy(), 'the root above the install must come back as a real directory holding a copy and its manifest');
   assert(runFrom(newer).stdout.includes('ran 1.0.89'), 'the session\'s hook should run the installed version');
   healthy(sb, 'codex');
@@ -939,7 +953,7 @@ for (const host of ['codex', 'claude']) {
 
     const healed = sb.runAt(join(now, 'plugins/win-hooks'), 'heal', ...hostArgs, '--changed-only').out;
     assert(healed.includes('1.18.0'), 'the restore should be reported, got: ' + healed);
-    assert(lstatSync(old).isDirectory() && !lstatSync(old).isSymbolicLink(), 'the restored root must be a real directory');
+    assertNoReparsePoint(old);
     const r = replayHook(sb, old, 'heal', ...hostArgs, '--changed-only');
     assert(r.status === 0, 'the session\'s hook should run the win-hooks agenv carries, got ' + r.status + ': ' + r.stdout + r.stderr);
     const roots = JSON.parse(read(join(sb.home, CACHE_OF[host][0], '../../win-hooks/roots.json')));
@@ -947,6 +961,35 @@ for (const host of ['codex', 'claude']) {
       'a heal from a folder inside a version root records the version root, got ' + Object.keys(roots));
   });
 }
+
+// Measured 2026-12-05: 0.97.0 restored show-me-the-env/1.18.0 as a real folder
+// whose bin, docs, hooks, scripts, src and test were junctions, and Codex failed
+// the hook with "unsupported plugin entry type: ...\1.18.0\bin" (CASE-39).
+test('CASE-39: a root restored as links by an earlier release becomes a copy with no reparse point at any depth', (sb) => {
+  sb.install('shScript', 'case39', 'codex');
+  const older = stageCodexCache(sb, '1.0.0');
+  const installed = stageCodexCache(sb, '1.1.0');
+  // The installed version itself holds a link, which the copy must follow.
+  mkdirSync(join(sb.dir, 'case39-shared'));
+  writeFileSync(join(sb.dir, 'case39-shared/data.txt'), 'shared\n');
+  symlinkSync(join(sb.dir, 'case39-shared'), join(installed, 'shared'), 'junction');
+  // What the earlier release left: the old root holding only junctions.
+  rmSync(older, { recursive: true, force: true });
+  mkdirSync(older);
+  symlinkSync(join(installed, 'components'), join(older, 'components'), 'junction');
+
+  const status = statusOf(sb, 'codex');
+  assert(/emptied root\s+demo\/1\.0\.0/.test(status) && !status.includes('healthy'),
+    'a root holding links must read as broken, got:\n' + status);
+  sb.run('heal', 'codex', '--changed-only');
+  assertNoReparsePoint(older);
+  assert(read(join(older, 'shared/data.txt')) === 'shared\n', 'a link inside the installed version is copied as real files');
+  assert(runFrom(older).stdout.includes('ran 1.1.0'), 'the session\'s hook should run the installed version');
+  assert(existsSync(join(sb.dir, 'case39-shared/data.txt')), 'replacing the links must not follow them');
+  sb.run('heal', 'codex', '--changed-only');
+  assert(existsSync(join(older, 'components/check/dist/cli.js')), 'a copy the restore recorded must survive the next heal');
+  healthy(sb, 'codex');
+});
 
 summarize('win-hooks test suite', {
   'CASE-14': 'a work principle - never repair a machine by hand - not a code path a test can exercise',
