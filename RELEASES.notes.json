@@ -1,6 +1,33 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.95.1": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "a fallback model cooling down still took units",
+          "breaking": false,
+          "bullets": [
+            "The reserve and no-share branches moved read-only units to the fallback model without reading its own 429, so coggs-module-audit-1204 and two relaunches ended on a cooling account within seconds",
+            "A fallback that ended a session on a 429 within 30 min now takes no unit: under the reserve the unit stays on Claude, and with no route left it is held",
+            "The launch HELD line names why, where it said visual for every hold"
+          ]
+        },
+        {
+          "type": "ci",
+          "scope": "release",
+          "subject": "the release port kept three bugs fixed in another copy",
+          "breaking": false,
+          "bullets": [
+            "tools/release/release.mjs and body.mjs are LilMSkills repokit's canonical copy at fce9bf3, which took three fixes made in another copy of the port",
+            "A bullet's own list marker is stripped, --bodies keeps every version with its count of changes, and the restart root renders in English and Korean",
+            "The restart root v0.1.0 now renders its one line alone, without the line saying nothing changed for users, and its Release body is rendered again; the other 251 render byte-equal",
+            "release.mjs --selftest passes"
+          ]
+        }
+      ]
+    },
     "0.95.0": {
       "commits": [
         {
