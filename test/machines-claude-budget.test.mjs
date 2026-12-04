@@ -39,6 +39,18 @@ test('individual reset days split remaining share; held, off and inaccessible Fa
   assert.equal(fs.existsSync(f.ledgerFile), false, 'a quote writes no ledger');
 });
 
+test('a proxy drawing past one seat’s quota consumes the pool allowance, not just that seat’s slice', t => {
+  const f = fixture(t), reset = start + 7 * day;
+  const table = n => [row('a', 100, reset), row('b', n, reset)].join('\n');
+  f.read(start, table(100));
+  f.read(start + minute, table(75)); // 25 points already spent out of the pool’s 28.57 today, all on b.
+  for (const model of ['opus', 'claude-fable-9']) {
+    const quote = f.check({ now: start + minute, model });
+    assert.ok(Math.abs(quote.available - (200 / 7 - 25)) < 0.0001);
+    assert.equal(quote.ok, false);
+  }
+});
+
 test('staggered launches cannot reuse the same share; no release until the timeout and a newer reading', (t) => {
   const f = fixture(t);
   const table = row('a', 100, start + 7 * day);
