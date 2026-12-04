@@ -335,6 +335,22 @@ test('dispatch check: the command gets the unit\'s values, drops a flag whose pl
   assert.throws(() => w.fleet(), /preflight\.command/);
 });
 
+test('dispatch check: each further check runs after the command passes, reads the unit\'s prompt file as {prompt}, and its exit holds the unit', async (t) => {
+  // The founder's asset route rule (2026-12-04 09:33): a prompt that makes a company asset names a module route, or it waits.
+  const w = world(t);
+  const check = path.join(w.base, 'brief.mjs');
+  writeFileSync(check, "console.log(JSON.stringify({ block: 'B', faults: [] }));\n");
+  const route = path.join(w.base, 'assetroute.mjs');
+  writeFileSync(route, "import fs from 'node:fs'; const t = fs.readFileSync(process.argv[2], 'utf8'); if (/Ping/.test(t) && !/gfxgen/.test(t)) { console.log('asset route: Ping poses with no module route'); process.exit(1); }\n");
+  writeFileSync(path.join(w.workspace, 'prompts', 'U1.md'), 'Draw Ping\'s eight poses for the landing hero.\n');
+  writeFileSync(path.join(w.workspace, 'prompts', 'U2.md'), 'Draw Ping\'s eight poses for the landing hero. Write each call through gfxgen:imagegen-sdd.\n');
+  const fleet = { ...w.fleet(), preflight: { command: ['node', check, '{ledgerEntry}'], also: [['node', route, '{prompt}']] } };
+  assert.deepEqual(await runPreflight(fleet, unit('U1', { ledgerEntry: 'project lines 1' })), { ok: false, why: 'exit 1, asset route: Ping poses with no module route' });
+  assert.deepEqual(await runPreflight(fleet, unit('U2', { ledgerEntry: 'project lines 2' })), { ok: true, block: 'B' });
+  writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'a/b.exe', routes: { claude: 'x' }, preflight: { command: ['node', check], also: [['assetroute.mjs']] } }));
+  assert.throws(() => w.fleet(), /preflight\.also/);
+});
+
 test('cut session: a folder of the unit\'s name with no record here and no live wrapper is kept, and the unit runs next under a retry name', async (t) => {
   const w = world(t);
   w.units([unit('U1')]);

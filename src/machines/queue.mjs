@@ -87,7 +87,9 @@ export function readFleet(file, { queueFile, home = os.homedir(), hostname = os.
   need(typeof raw.workspace === 'string' && raw.workspace, 'workspace, the folder on this machine that holds repository checkouts by name');
   need(typeof raw.agentCli === 'string' && raw.agentCli, 'agentCli, the agent CLI on the runners');
   need(typeof raw.routes?.claude === 'string', 'routes.claude, the model route a runner session reaches');
-  need(raw.preflight === undefined || (Array.isArray(raw.preflight?.command) && raw.preflight.command.length && raw.preflight.command.every((a) => typeof a === 'string') && (raw.preflight.command[0] === 'node' || path.isAbsolute(raw.preflight.command[0]))), 'preflight.command, a list of arguments whose first is node or an absolute program');
+  const isCommand = (c) => Array.isArray(c) && c.length && c.every((a) => typeof a === 'string') && (c[0] === 'node' || path.isAbsolute(c[0]));
+  need(raw.preflight === undefined || isCommand(raw.preflight?.command), 'preflight.command, a list of arguments whose first is node or an absolute program');
+  need(raw.preflight?.also === undefined || (Array.isArray(raw.preflight.also) && raw.preflight.also.every(isCommand)), 'preflight.also, a list of further checks, each a list of arguments whose first is node or an absolute program');
   const isPort = (p) => Number.isInteger(p) && p > 0 && p < 65536;
   // A relay puts a key in, so its proxy is on this machine and the key never crosses a network.
   need(raw.relays === undefined || (Array.isArray(raw.relays) && raw.relays.every((r) => isPort(r?.port) && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(r.upstream ?? '') && (r.key === undefined || r.key === 'cli-proxy-api'))), 'relays, each with a port, an upstream http address on this machine and key cli-proxy-api or none');
@@ -308,14 +310,25 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
   return { picks, free, skillHeld, preflightHeld, noCheckout, leaderRefused, notes };
 }
 
-// The person's dispatch check (preflight.command in the settings), run for one unit about to start. Exit 0 lets it start, and the block
-// its JSON answer carries joins the prompt; any other exit holds it, with the faults the answer names or what it printed. Placeholders:
-// {ledgerEntry}, {repository}, {workspace}, {files} (the unit's paths joined by ", "), {id} and {name}. An argument that is only a
-// placeholder with no value is left out with the flag before it, so a unit naming no path runs the check without that flag.
+// The person's dispatch check (preflight.command in the settings), run for one unit about to start, then each further check in
+// preflight.also once it passes. Exit 0 lets it start, and the first block a JSON answer carries joins the prompt; any other exit holds
+// it, with the faults the answer names or what it printed. Placeholders: {ledgerEntry}, {repository}, {workspace}, {files} (the unit's
+// paths joined by ", "), {prompt} (the unit's prompt file), {id} and {name}. An argument that is only a placeholder with no value is left
+// out with the flag before it, so a unit naming no path runs the check without that flag.
 export async function runPreflight(fleet, u, home = os.homedir()) {
-  const values = { ledgerEntry: ledgerKey(u), repository: String(u.repository ?? ''), workspace: fleet.workspace, files: touched(u).join(', '), id: u.id, name: u.name };
+  const values = { ledgerEntry: ledgerKey(u), repository: String(u.repository ?? ''), workspace: fleet.workspace, files: touched(u).join(', '), prompt: u.prompt ? path.resolve(fleet.inputsRoot ?? fleet.workspace, u.prompt) : '', id: u.id, name: u.name };
+  let block = null;
+  for (const command of [fleet.preflight.command, ...(fleet.preflight.also ?? [])]) {
+    const r = await runCheck(command, values, home);
+    if (!r.ok) return r;
+    block ??= r.block;
+  }
+  return { ok: true, block };
+}
+
+async function runCheck(command, values, home) {
   const args = [];
-  for (const a of fleet.preflight.command) {
+  for (const a of command) {
     const only = /^\{(\w+)\}$/.exec(a);
     if (only && !values[only[1]]) { if (args.at(-1)?.startsWith('--')) args.pop(); continue; }
     args.push(a.replace(/\{(\w+)\}/g, (m, k) => values[k] ?? m).replace(/^~(?=[\\/])/, home));
@@ -325,7 +338,7 @@ export async function runPreflight(fleet, u, home = os.homedir()) {
   let answer = null;
   try { answer = JSON.parse(r.stdout.text); } catch {}
   if (r.exit === 0) return { ok: true, block: answer?.block ?? null };
-  const said = Array.isArray(answer?.faults) && answer.faults.length ? answer.faults.join('; ') : r.stderr.text.trim() || (r.timedOut ? 'no answer in 60 s' : 'no output');
+  const said = Array.isArray(answer?.faults) && answer.faults.length ? answer.faults.join('; ') : r.stderr.text.trim() || r.stdout.text.trim() || (r.timedOut ? 'no answer in 60 s' : 'no output');
   return { ok: false, why: 'exit ' + (r.exit ?? r.error) + ', ' + said.replace(/\s+/g, ' ').slice(0, 400) };
 }
 

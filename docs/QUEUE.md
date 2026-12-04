@@ -44,7 +44,7 @@ Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--s
 | `sessionPrompts` | `{ continuePrompt, routePrompt }`: your wording of the turns that continue a session | English wording |
 | `promptNotes`, `promptReplace` | Notes appended to every launched prompt, and `[from, to]` pairs replaced once | none |
 | `skipFolders` | Input folder names never copied, beside `node_modules`, `.git` and any `*.local` | none |
-| `preflight` | `{ command: [...] }`: your dispatch check, run for each unit about to take a slot (below) | none |
+| `preflight` | `{ command: [...], also: [[...]] }`: your dispatch check and any further checks, run for each unit about to take a slot (below) | none |
 | `sweep`, `alertFile` | `{ hours, skip }`: how far back a pass looks for finished sessions nobody brought home, and name patterns of sessions another pipeline brings home; the file each found result is written to | 24 and none; `queue-alerts.md` beside the state |
 | `models` | The model rule's files, below | below |
 | `relays` | `[{ port, upstream, key, logDir }]`: a relay on this machine's loopback `port` to the proxy `upstream` (an http address on this machine); `key` `cli-proxy-api` puts that proxy's key in the placeholder's place, none passes the placeholder on | none; `logDir` `relay-logs/<port>` beside the settings |
@@ -59,7 +59,7 @@ The state keeps `launched` (id to `{ name, host, at, model, minutes, effort }`, 
 
 ## The dispatch check
 
-`preflight.command` is a program and its arguments, run on this machine for each unit that has a runner with a free slot, before it takes the slot; its first word is `node` or an absolute path, and `{ledgerEntry}`, `{repository}`, `{workspace}`, `{files}` (the unit's paths joined by `, `), `{id}` and `{name}` take the unit's values. An argument that is only a placeholder with no value is left out together with the flag before it. Exit 0 lets the unit start, and the `block` of its JSON answer is appended to the prompt; any other exit holds the unit, logs the answer's `faults` (or what it printed) once, and leaves the slot to the next unit. A batch whose `files` name no path gives the check nothing to compare, so it starts without the check, with a log line saying so, and the batch rule under Collisions decides what runs beside it. A shadow pass runs the check too, so it shows what would be held.
+`preflight.command` is a program and its arguments, run on this machine for each unit that has a runner with a free slot, before it takes the slot; its first word is `node` or an absolute path, and `{ledgerEntry}`, `{repository}`, `{workspace}`, `{files}` (the unit's paths joined by `, `), `{prompt}` (the unit's prompt file), `{id}` and `{name}` take the unit's values. An argument that is only a placeholder with no value is left out together with the flag before it. `preflight.also` lists further checks in the same form, run in order once the command passes. Exit 0 lets the unit start, and the first `block` a JSON answer carries is appended to the prompt; any other exit holds the unit, logs the answer's `faults` (or what it printed) once, and leaves the slot to the next unit. A batch whose `files` name no path gives the check nothing to compare, so it starts without the check, with a log line saying so, and the batch rule under Collisions decides what runs beside it. A shadow pass runs the check too, so it shows what would be held.
 
 ## Decisions
 
