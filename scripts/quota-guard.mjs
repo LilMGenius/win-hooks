@@ -139,7 +139,9 @@ export function pass({ rows, state: before = {}, now, servesFable = () => false,
   // The pool is every account the proxy serves with share left and no hold. Its use is each account's fall since the reading about
   // 30 minutes back (the oldest kept when none is that old), scaled to 30 minutes; when the pool is short of that use, one RESET NOW
   // line names the account to reset: of the accounts with a reset ticket left, the one with the least share.
-  state.hist = [...state.hist, { at: now.toISOString(), w: Object.fromEntries(Object.entries(rows).filter(([, r]) => typeof r.weekly === 'number').map(([e, r]) => [e, r.weekly])) }].slice(-limits.history);
+  const serving = Object.entries(rows).filter(([email, r]) => r.cpa === 'on' && !state.held[email] && !r.hold).map(([, r]) => r);
+  const drained = serving.length && serving.every(r => r.weekly === 0 && Date.parse(r.resetAt) > now.getTime());
+  state.hist = [...state.hist, { at: now.toISOString(), w: Object.fromEntries(Object.entries(rows).filter(([, r]) => typeof r.weekly === 'number').map(([e, r]) => [e, r.weekly])), ...(drained ? { drainedUntil: Math.min(...serving.map(r => Date.parse(r.resetAt))) } : {}) }].slice(-limits.history);
   const pool = Object.entries(rows).filter(([e, r]) => r.cpa === 'on' && typeof r.weekly === 'number' && r.weekly > 0 && !state.held[e]);
   const poolLeft = pool.reduce((s, [, r]) => s + r.weekly, 0);
   const back = [...state.hist].reverse().find((h) => now - Date.parse(h.at) >= 25 * 60000) ?? state.hist[0];

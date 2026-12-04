@@ -7,6 +7,15 @@ const points = (n) => Number.isFinite(n) && n >= 0 && n <= 100;
 const no = (why) => ({ ok: false, available: 0, why });
 const json = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
+// An empty *weekly* pool restricts automatic handoffs. A missing observation grants no Claude, but does not mean GPT itself is down.
+export function poolDepleted(file, now = Date.now()) {
+  if (!file) return false;
+  try {
+    const sample = json(file).hist.at(-1), at = Date.parse(sample.at);
+    return now >= at && now - at <= 30 * minute && sample.drainedUntil > now;
+  } catch { return false; }
+}
+
 // Quote without writing, or reserve immediately before dispatch. Every picker for the pool must name the same local ledger.
 // A reservation is an operator's estimated upper bound for a whole unit. Pacing is admission control, not a per-token cutoff.
 export function claudeAdmission({ shareFile, ledgerFile, launchPoints, model = 'opus', minutes, reserve = false, now = Date.now() }) {

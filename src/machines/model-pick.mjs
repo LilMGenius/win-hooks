@@ -75,7 +75,7 @@ function measuredRoutes(settings, row) {
 }
 
 // Receive a read-only pacing quote here. The dispatcher makes an atomic reservation just before a real start.
-export function pick(u, settings, { admission, effortPin = null, throttled = {}, now = Date.now(), hasGptRoute = true } = {}) {
+export function pick(u, settings, { admission, depleted = false, effortPin = null, throttled = {}, now = Date.now(), hasGptRoute = true } = {}) {
   const { kind, source } = classify(u), row = workKinds.find(r => r.kind === kind);
   let basis = `kind ${kind} (${source})`, model = null, effort = effortPin ?? row?.effort;
   const hold = why => ({ kind, model, effort, basis, held: true, why });
@@ -89,6 +89,7 @@ export function pick(u, settings, { admission, effortPin = null, throttled = {},
   // Old opus/sonnet defaults do not pin a row. An explicit model is never silently substituted on a 429.
   const pin = named && (u.modelPinned || !['opus', 'sonnet'].includes(named)) ? named : null;
   if (pin && !row.routes.includes(pin)) return hold('row model ' + u.model + ' conflicts with kind ' + kind);
+  if (depleted && !row.easy && !(pin && /^(?:gpt-|xai\/grok-)/.test(pin))) return hold('weekly Claude pool empty: only easy work or an explicit eligible non-Claude assignment continues');
   let ids;
   try { ids = discovered(settings.routes); } catch { return hold('cannot read model discovery at ' + settings.routes); }
   const candidates = pin ? [pin] : [...new Set(routes)];
