@@ -2,8 +2,11 @@
 // Windows reports no such folder (the USERPROFILE a test or a probe's scratch home names has no
 // AppData\Local), PowerShell writes Microsoft\Windows\PowerShell\ModuleAnalysisCache relative to its
 // working folder, which left that folder in the product root after verify runs started from it.
-// The stand-in powershell.exe asks .NET for the folder the same way and does that same write when
-// the answer is empty, so each probe here must leave the folder it is called from untouched.
+// The stand-in powershell.exe asks .NET for the folder the same way and writes that same cache file
+// when the answer is empty, so each probe here must leave the folder it is called from untouched.
+// The cache is a file, as a real run leaves it: the probes' shared working folder under the temp
+// directory already held one on a machine where Windows PowerShell had run there, and a stand-in that
+// made a folder of that name stopped with an IOException (exit 0xE0434352) before any check ran.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
@@ -25,8 +28,11 @@ function standInSystemRoot(t) {
   writeFileSync(src, [
     "using System; using System.IO;",
     "public static class P { public static int Main(string[] a) {",
-    "  if (Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) == \"\")",
-    "    Directory.CreateDirectory(Path.Combine(\"Microsoft\", \"Windows\", \"PowerShell\", \"ModuleAnalysisCache\"));",
+    "  if (Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) == \"\") {",
+    "    string dir = Path.Combine(\"Microsoft\", \"Windows\", \"PowerShell\");",
+    "    Directory.CreateDirectory(dir);",
+    "    string cache = Path.Combine(dir, \"ModuleAnalysisCache\");",
+    "    if (!Directory.Exists(cache)) File.WriteAllText(cache, \"\"); }",
     "  return 0; } }",
   ].join("\n"))
   const ps = path.join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
