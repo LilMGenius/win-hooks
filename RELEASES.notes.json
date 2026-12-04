@@ -1,6 +1,33 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.96.5": {
+      "commits": [
+        {
+          "type": "chore",
+          "scope": "support",
+          "subject": "win-hooks cells cited the commit before their own",
+          "breaking": false,
+          "bullets": [
+            "a078d9f recorded the win-hooks support cells for the CLI agenv ships, and a commit cannot name itself, so they cited 6f532ce, the main they were written on; they now cite a078d9f, whose code they describe"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "agenv installed win-hooks from npm, not the CLI it ships",
+          "breaking": false,
+          "bullets": [
+            "Since 5c3205d the show-me-the-env package carries the plugin's CLI and agenv win-hooks starts it, but the win-hooks adapter still ran npm install -g @lilmgenius/win-hooks@<pin> to install and update it and called the win-hooks on PATH to detect and repair",
+            "The adapter now detects through the CLI agenv ships (plugins/win-hooks/bin/win-hooks.mjs, its version read from the plugin's package.json, which the npm package now carries) and repairs with that CLI's patch, under the Node agenv runs on or, in a native build, Node from PATH; bin/agenv.mjs takes the same CLI path and Node from the adapter",
+            "Install and update are not applicable on Windows, since the CLI comes with agenv: a profile that selects win-hooks plans nothing, and a pin agenv does not carry is reported as not applicable instead of fetched. macOS and Linux stay unsupported",
+            "The catalog profile lilmgenius-agent-setup pins win-hooks 1, any 1.x agenv carries, instead of 1.17.0; its index entry reads not-applicable for install, and the windows-x64 install cell the npm route earned on a clean guest is gone",
+            "test/win-hooks.test.mjs and the win-hooks QA case drive a stand-in CLI laid out as agenv ships it: on main the test file cannot load and the QA happy variant fails its plan, detection and repair checks; now 8 of 8 pass and both variants match",
+            "docs/WIN-HOOKS-GAP.md closes G2 and names the CLI agenv ships as each case's agenv route, plugins/win-hooks/AGENTS.md says the adapter uses that CLI, and references/support.md is regenerated"
+          ]
+        }
+      ]
+    },
     "0.96.4": {
       "commits": [
         {

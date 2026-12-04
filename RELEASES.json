@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.96.5",
+      "tag": "v0.96.5",
+      "at": "2026-12-04T16:55:00+09:00",
+      "through": "4b4440b5b67c179e7e450cac616fcf372556807b",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "agenv installed win-hooks from npm, not the CLI it ships",
+          "breaking": false,
+          "sha": "a078d9f25c7c08cd11a7f125cbc55a18a922ca0a"
+        }
+      ]
+    },
+    {
       "version": "0.96.4",
       "tag": "v0.96.4",
       "at": "2026-12-04T16:45:25+09:00",
