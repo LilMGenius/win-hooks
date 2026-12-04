@@ -42,6 +42,24 @@ function Get-ProfileManifest {
     Get-Content (Join-Path (Get-DataRoot) 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 
+# Both skill tasks use the profile's declared sources and the same token rules.
+function Get-SkillLinkSources($Manifest) {
+    $links = $Manifest.PSObject.Properties.Match('skillLinks') | Select-Object -ExpandProperty Value
+    if ($links) {
+        $links.PSObject.Properties.Match('sources') | Select-Object -ExpandProperty Value | ForEach-Object { Expand-Token $_ $Manifest }
+    }
+}
+
+# Build a hidden task action without passing profile values through Windows command-line quoting.
+function New-HiddenPowerShellArguments([string]$Command) {
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Command))
+    return '--headless "' + (Join-Path $PSHOME 'pwsh.exe') + '" -NoProfile -NonInteractive -EncodedCommand ' + $encoded
+}
+
+function ConvertTo-PowerShellLiteral([string]$Value) {
+    return "'" + ($Value -replace "(['‘’‚‛])", '$1$1') + "'"
+}
+
 function Get-LocalHome {
     if ($env:USERPROFILE) { return $env:USERPROFILE.TrimEnd('\', '/') }
     return $env:HOME.TrimEnd('\', '/')

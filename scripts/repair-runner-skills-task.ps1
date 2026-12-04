@@ -19,16 +19,31 @@ $manifest = Get-ProfileManifest
 $spec = (Get-ProductManifest).tasks.runnerSkills
 if (-not $IsWindows) { Write-Output 'runner skill links are Windows junctions here; on macOS and Linux run runner-skills.mjs by hand'; return }
 $runner = Expand-Token $spec.runner $manifest
-$log = Expand-Token $spec.log $manifest
 if (-not $Check -and -not (Test-UserEnvWrite $runner)) { throw 'refusing to register a user task for another home or a temporary action' }
-$runners = $manifest.skillLinks.runners
-if (-not $runners -or @($runners.hosts).Count -eq 0) { Write-Output 'PASS: the profile names no runner under skillLinks.runners, so no runner skill task is needed'; return }
+$task = Get-ScheduledTask -TaskName $spec.taskName -TaskPath $spec.taskPath -ErrorAction SilentlyContinue
+$links = $manifest.PSObject.Properties.Match('skillLinks') | Select-Object -ExpandProperty Value
+$runners = if ($links) { $links.PSObject.Properties.Match('runners') | Select-Object -ExpandProperty Value }
+$hosts = @(if ($runners) { $runners.PSObject.Properties.Match('hosts') | Select-Object -ExpandProperty Value | Where-Object { $_ } })
+if (-not $hosts.Count) {
+    if ($task) {
+        if ($Check) { throw 'runner skill task is registered but the profile names no runner' }
+        Unregister-ScheduledTask -TaskName $spec.taskName -TaskPath $spec.taskPath -Confirm:$false
+    }
+    Write-Output 'PASS: the profile names no runner under skillLinks.runners, so no runner skill task is needed'
+    return
+}
+$log = Expand-Token $spec.log $manifest
 $conhost = Join-Path $env:WINDIR 'System32\conhost.exe'
-$pwsh = Join-Path $PSHOME 'pwsh.exe'
 $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
-$runnerArgs = @(@($runners.hosts) | ForEach-Object { "--host '" + $_ + "'" }) + @("--root '" + $runners.root + "'") + @(@($runners.exclude) | Where-Object { $_ } | ForEach-Object { "--exclude '" + $_ + "'" }) + @(@($runners.plugins) | Where-Object { $_ } | ForEach-Object { "--plugin '" + $_ + "'" })
-$command = "& '" + $node + "' '" + $runner + "' " + ($runnerArgs -join ' ') + " *> '" + $log + "'"
-$arguments = '--headless "' + $pwsh + '" -NoProfile -NonInteractive -Command "' + $command + '"'
+$runnerArgs = @($hosts | ForEach-Object { '--host ' + (ConvertTo-PowerShellLiteral $_) }) + ('--root ' + (ConvertTo-PowerShellLiteral $runners.root))
+foreach ($name in 'exclude', 'plugins') {
+    $flag = if ($name -eq 'plugins') { '--plugin ' } else { '--exclude ' }
+    $runnerArgs += @($runners.PSObject.Properties.Match($name) | Select-Object -ExpandProperty Value | Where-Object { $_ } | ForEach-Object { $flag + (ConvertTo-PowerShellLiteral $_) })
+}
+$sources = @(Get-SkillLinkSources $manifest)
+$runnerArgs += if ($sources.Count) { $sources | ForEach-Object { '--source ' + (ConvertTo-PowerShellLiteral $_) } } else { '--no-sources' }
+$command = "& $(ConvertTo-PowerShellLiteral $node) $(ConvertTo-PowerShellLiteral $runner) $($runnerArgs -join ' ') *> $(ConvertTo-PowerShellLiteral $log)"
+$arguments = New-HiddenPowerShellArguments $command
 $source = Join-Path $PSScriptRoot 'runner-skills.mjs'
 $linker = Join-Path (Split-Path -Parent $runner) 'link-skills.mjs'
 
@@ -38,7 +53,6 @@ function Test-RunnerSkillTask($Task) {
     return ($actions.Count -eq 1 -and $actions[0].Execute -eq $conhost -and $actions[0].Arguments -eq $arguments -and $hourly -and $Task.Settings.Hidden)
 }
 
-$task = Get-ScheduledTask -TaskName $spec.taskName -TaskPath $spec.taskPath -ErrorAction SilentlyContinue
 if (-not $Check) {
     New-Item -ItemType Directory -Path (Split-Path -Parent $runner) -Force | Out-Null
     $null = Copy-FileIfChanged -Source $source -Destination $runner

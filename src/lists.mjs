@@ -17,6 +17,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } 
 import os from 'node:os';
 import path from 'node:path';
 import { launchCommand, whichAll } from './adapters.mjs';
+import { digest } from './canonical.mjs';
 import { freshPath, freshWhich, runSteps } from './lifecycle.mjs';
 import { isOwnHome } from './platform/own-user.mjs';
 import { expandTokens, run } from './runtime.mjs';
@@ -45,7 +46,7 @@ export const COVERAGE = Object.freeze({
   chromeExtensions: { save: handled('lists: the named Chrome profile'), load: handled('lists: each missing extension is planned for a person to install from its store page') },
   skillPackages: { save: excluded('a source joins on purpose; the skills lock also lists sources added by hand, which skillInstall.note says are not restored'), load: handled('lists: the skills CLI with skillInstall.args') },
   skillInstall: { save: excluded('settings of skillPackages, written by a person'), load: handled('lists: read by the skillPackages handler') },
-  skillLinks: { save: excluded('checkouts a person names on purpose'), load: handled('lists: scripts/link-skills.mjs --link-mode junction --prune') },
+  skillLinks: { save: excluded('checkouts a person names on purpose'), load: handled('lists: junctions and Windows skill task reconciliation') },
   ghExtensions: { save: handled('lists: gh extension list'), load: handled('lists: gh extension install') },
   packageLists: { save: handled('lists: one reader per package manager'), load: handled('lists: one installer per package manager') },
   vscodeExtensions: { save: handled('lists: code --list-extensions'), load: handled('lists: code --install-extension') },
@@ -478,6 +479,22 @@ export const LISTS = [
     apply: (ctx, e) => linkSkills(ctx, e.item, true),
   },
   {
+    key: 'skillLinks.tasks',
+    profileKey: 'skillLinks',
+    // Task drift is independent of link drift, including when the last source is removed.
+    items: (p, ctx) => ctx.platform === 'win32' && ctx.dataRoot && ownHome(ctx.home) ? [item('skillLinks.tasks', 'Windows skill tasks', { inputs: { settings: digest({ dataRoot: ctx.dataRoot, skillLinks: p.skillLinks }) } })] : [],
+    read: async (ctx) => {
+      const r = await repairSkillTasks(ctx, true);
+      return r.missing ? { ok: false, missing: true, reason: r.reason } : { ok: true, current: r.status === 'satisfied' };
+    },
+    present: (e, r) => r.current,
+    operation: 'configure', resource: () => 'config:scheduled-tasks/skill-links', permissions: ['write-home'],
+    async apply(ctx, e) {
+      if (digest(readJson(path.join(ctx.dataRoot, 'manifest.json')).skillLinks ?? null) !== digest(e.profile.skillLinks)) return { status: 'failed', reason: 'profile skillLinks changed; plan the load again' };
+      return repairSkillTasks(ctx, false);
+    },
+  },
+  {
     key: 'ghExtensions',
     owner: 'gh',
     items: (p) => (p.ghExtensions ?? []).map((x) => item('ghExtensions', x)),
@@ -537,6 +554,19 @@ function linkSkills(ctx, source, apply) {
   return exec(ctx, ['node', script, '--source', source, ...targets.flatMap((t) => ['--target', t]), '--link-mode', 'junction', '--prune', ...(apply ? ['--apply'] : [])], { fresh: true, timeoutMs: 300_000 });
 }
 
+// Each repair script owns its task's action, triggers and installed files. Run them serially
+// because both maintain the installed link-skills.mjs; a preview calls only their read-only check.
+async function repairSkillTasks(ctx, check) {
+  const failures = [];
+  for (const name of ['skill-links', 'runner-skills']) {
+    const script = path.join(ctx.applicationRoot, 'scripts', 'repair-' + name + '-task.ps1');
+    const r = await exec(ctx, ['pwsh', '-NoProfile', '-NonInteractive', '-File', script, '-DataRoot', ctx.dataRoot, ...(check ? ['-Check'] : [])], { fresh: true });
+    if (r.missing) return r;
+    if (r.status !== 'satisfied') failures.push(name + ': ' + r.reason);
+  }
+  return failures.length ? { status: 'failed', reason: failures.join('; ') } : { status: 'satisfied' };
+}
+
 // --- load ------------------------------------------------------------------------------------
 
 const actionId = (list, id) => 'list:' + list + ':' + id;
@@ -561,7 +591,7 @@ export async function planLists({ profile, ctx, installing = new Set() }) {
   const taken = new Set();
   const reads = new Map();
   for (const spec of LISTS) {
-    if (get(profile, spec.key) === undefined || !spec.read) continue;
+    if (get(profile, spec.profileKey ?? spec.key) === undefined || !spec.read) continue;
     const listed = spec.items(profile, ctx).map((e) => ({ ...e, profile }));
     const entries = spec.refine ? await spec.refine(ctx, profile, listed) : listed;
     const row = { key: spec.key, declared: entries.length, present: 0, missing: 0 };
@@ -587,7 +617,7 @@ export async function planLists({ profile, ctx, installing = new Set() }) {
       taken.add(key);
       const problem = r.ok ? spec.problem?.(e, r) : null;
       const block = e.block ?? (problem ? { status: 'failed', code: 'list-unreadable', reason: problem } : e.person ? { status: 'needs-consent', code: 'person-step', reason: e.person } : null);
-      desired.push({ id: actionId(spec.key, e.item), adapterId: 'lists', operation: spec.operation, ...(spec.owner ? { owner: spec.owner } : {}), inputs: { list: spec.key, item: e.item, ...(e.version ? { version: e.version } : {}) }, writes: [key], afterLists: [...(e.after ?? []), ...(spec.owner ? ownerEntries(profile, spec.owner) : [])], permissions: spec.permissions ?? ['network', 'write-home'], ...(block ? { block } : {}) });
+      desired.push({ id: actionId(spec.key, e.item), adapterId: 'lists', operation: spec.operation, ...(spec.owner ? { owner: spec.owner } : {}), inputs: { list: spec.key, item: e.item, ...(e.version ? { version: e.version } : {}), ...e.inputs }, writes: [key], afterLists: [...(e.after ?? []), ...(spec.owner ? ownerEntries(profile, spec.owner) : [])], permissions: spec.permissions ?? ['network', 'write-home'], ...(block ? { block } : {}) });
     }
     report.push(row);
   }

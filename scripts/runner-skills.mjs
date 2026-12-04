@@ -5,9 +5,9 @@
 // junctions the skill-links task keeps on this machine. Codex plugin skills a runner session names come from this machine's plugin
 // cache, newest version, copied by plugin and version and linked beside them. A folder an earlier hand copy left under a source skill's
 // name is moved aside whole, never deleted, since link-skills refuses to displace what it did not create.
-//   node scripts/runner-skills.mjs --host <ssh alias>... --root <runner folder> [--source <checkout>/skills]... [--exclude <checkout>]...
-//                                  [--plugin <plugin>/<skill>]... [--data-root <profile>] [--dry-run]
-// Without --source the sources are the profile's skillLinks.sources. --dry-run prints the plan and touches no runner.
+//   node scripts/runner-skills.mjs --host <ssh alias>... --root <runner folder> [--source <checkout>/skills ... | --no-sources]
+//                                  [--exclude <checkout>]... [--plugin <plugin>/<skill>]... [--data-root <profile>] [--dry-run]
+// Without either source flag, read the profile's skillLinks.sources. --dry-run prints the plan and touches no runner.
 // Exit 0 when every host links every expected skill, 1 when one does not, 2 on a usage error.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -16,10 +16,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-const USAGE = 'usage: node scripts/runner-skills.mjs --host <ssh alias>... --root <runner folder> [--source <checkout>/skills]... [--exclude <checkout>]... [--plugin <plugin>/<skill>]... [--data-root <profile>] [--dry-run]';
+const USAGE = 'usage: node scripts/runner-skills.mjs --host <ssh alias>... --root <runner folder> [--source <checkout>/skills ... | --no-sources] [--exclude <checkout>]... [--plugin <plugin>/<skill>]... [--data-root <profile>] [--dry-run]';
 let values;
 try {
-  ({ values } = parseArgs({ options: { host: { type: 'string', multiple: true }, root: { type: 'string' }, source: { type: 'string', multiple: true }, exclude: { type: 'string', multiple: true }, plugin: { type: 'string', multiple: true }, 'data-root': { type: 'string' }, 'dry-run': { type: 'boolean' } } }));
+  ({ values } = parseArgs({ options: { host: { type: 'string', multiple: true }, root: { type: 'string' }, source: { type: 'string', multiple: true }, 'no-sources': { type: 'boolean' }, exclude: { type: 'string', multiple: true }, plugin: { type: 'string', multiple: true }, 'data-root': { type: 'string' }, 'dry-run': { type: 'boolean' } } }));
+  if (values.source && values['no-sources']) throw new Error('--source and --no-sources are mutually exclusive');
 } catch (e) { console.error(e.message + '\n' + USAGE); process.exit(2); }
 const hosts = values.host ?? [], root = values.root?.replaceAll('\\', '/');
 if (!hosts.length || !root || hosts.some((h) => !/^[\w][\w@.-]*$/.test(h)) || !/^[A-Za-z]:\/[\w./ -]+$/.test(root)) { console.error(USAGE); process.exit(2); }
@@ -32,7 +33,7 @@ function profileSources() {
 }
 const git = (args, timeout = 1800000) => spawnSync('git', args, { encoding: 'utf8', windowsHide: true, timeout });
 const excluded = new Set(values.exclude ?? []);
-const sources = (values.source ?? profileSources()).map((s) => path.resolve(s)).filter((s) => fs.existsSync(s) && !excluded.has(path.basename(path.dirname(s))));
+const sources = (values['no-sources'] ? [] : values.source ?? profileSources()).map((s) => path.resolve(s)).filter((s) => fs.existsSync(s) && !excluded.has(path.basename(path.dirname(s))));
 // Each source's checkout, the commit its origin/main names, and the skill names that commit holds.
 const plan = sources.map((dir) => {
   const repo = path.dirname(dir), name = path.basename(repo), sub = path.basename(dir);
@@ -75,13 +76,15 @@ for (const host of hosts) {
     const pushed = git(['-C', p.repo, 'push', '-q', '--force', '--receive-pack=git receive-pack', host + ':' + root + '/' + p.name + '.git', p.sha + ':refs/skills/main']);
     if (pushed.status !== 0) say(host, 'push', p.name, 'FAILED', clean(pushed.stderr).slice(-300));
   }
-  say(host, 'checkout', clean(ps(host, plan.map((p) => {
-    const wt = root + '/skill-src/' + p.name;
-    return "if (-not (Test-Path '" + wt + "/.git')) { git --git-dir='" + root + '/' + p.name + ".git' worktree add -q --detach --no-checkout '" + wt + "' refs/skills/main 2>&1 | Out-Null; git -C '" + wt + "' sparse-checkout set --cone " + p.sub + " .claude-plugin 2>&1 | Out-Null }; git -C '" + wt + "' checkout -q --detach --force refs/skills/main 2>&1 | Out-Null; '" + p.name + " ' + (git -C '" + wt + "' rev-parse --short HEAD)";
-  }).join('; ')).stdout).replace(/\r?\n/g, ' | '));
-  const names = plan.flatMap((p) => p.skills).map((n) => "'" + n + "'").join(',');
-  say(host, 'aside', clean(ps(host, "$names = @(" + names + "); $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'; foreach ($r in @('.agents','.claude')) { foreach ($n in $names) { $p = Join-Path $HOME ($r + '/skills/' + $n); $i = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue; if ($i -and -not $i.LinkType) { New-Item -ItemType Directory -Force '" + root + "/skill-src/_replaced' | Out-Null; $to = '" + root + "/skill-src/_replaced/' + $r + '-' + $n + '-' + $stamp; Move-Item -LiteralPath $p -Destination $to; 'moved ' + $p + ' to ' + $to } } }").stdout).replace(/\r?\n/g, ' | ') || 'nothing in the way');
-  say(host, 'link', clean(ps(host, "node '" + root + "/bin/link-skills.mjs' " + plan.map((p) => "--source '" + root + '/skill-src/' + p.name + '/' + p.sub + "'").join(' ') + " --link-mode junction --prune --apply > '" + root + "/skill-src/link-skills.log' 2>&1; 'exit ' + $LASTEXITCODE; Get-Content '" + root + "/skill-src/link-skills.log' -Tail 3").stdout).replace(/\r?\n/g, ' | '));
+  if (plan.length) {
+    say(host, 'checkout', clean(ps(host, plan.map((p) => {
+      const wt = root + '/skill-src/' + p.name;
+      return "if (-not (Test-Path '" + wt + "/.git')) { git --git-dir='" + root + '/' + p.name + ".git' worktree add -q --detach --no-checkout '" + wt + "' refs/skills/main 2>&1 | Out-Null; git -C '" + wt + "' sparse-checkout set --cone " + p.sub + " .claude-plugin 2>&1 | Out-Null }; git -C '" + wt + "' checkout -q --detach --force refs/skills/main 2>&1 | Out-Null; '" + p.name + " ' + (git -C '" + wt + "' rev-parse --short HEAD)";
+    }).join('; ')).stdout).replace(/\r?\n/g, ' | '));
+    const names = plan.flatMap((p) => p.skills).map((n) => "'" + n + "'").join(',');
+    say(host, 'aside', clean(ps(host, "$names = @(" + names + "); $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'; foreach ($r in @('.agents','.claude')) { foreach ($n in $names) { $p = Join-Path $HOME ($r + '/skills/' + $n); $i = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue; if ($i -and -not $i.LinkType) { New-Item -ItemType Directory -Force '" + root + "/skill-src/_replaced' | Out-Null; $to = '" + root + "/skill-src/_replaced/' + $r + '-' + $n + '-' + $stamp; Move-Item -LiteralPath $p -Destination $to; 'moved ' + $p + ' to ' + $to } } }").stdout).replace(/\r?\n/g, ' | ') || 'nothing in the way');
+    say(host, 'link', clean(ps(host, "node '" + root + "/bin/link-skills.mjs' " + plan.map((p) => "--source '" + root + '/skill-src/' + p.name + '/' + p.sub + "'").join(' ') + " --link-mode junction --prune --apply > '" + root + "/skill-src/link-skills.log' 2>&1; 'exit ' + $LASTEXITCODE; Get-Content '" + root + "/skill-src/link-skills.log' -Tail 3").stdout).replace(/\r?\n/g, ' | '));
+  }
   for (const p of plugins.filter((x) => !x.missing)) {
     const dest = root + '/skill-src/_plugins/' + p.plugin + '-' + p.version;
     const have = clean(ps(host, "if (Test-Path '" + dest + '/' + p.skill + "/SKILL.md') { 'have' } else { New-Item -ItemType Directory -Force '" + dest + "' | Out-Null; 'need' }").stdout);
