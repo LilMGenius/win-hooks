@@ -158,6 +158,17 @@ test('an entry removed from the profile unregisters its task, and no other task 
   assert.deepEqual(tasks.map((t) => t.name).sort(), ['agenv-cli-proxy-api', 'agenv-forged', 'bsk-daemon-0a1b']);
 });
 
+test('an entry that switches to its own service has its agenv task ended and unregistered', async () => {
+  const { h, tasks } = host({ answers: { sample: true } });
+  await loadAll({ keepRunning: [sample] }, ctxOf(h));
+  assert.deepEqual(tasks.map((t) => t.name), ['agenv-sample']);
+  const owned = { keepRunning: [{ id: 'sample', ownedBy: 'the program service', health: sample.health }] };
+  const { results } = await loadAll(owned, ctxOf(h));
+  assert.deepEqual(results.map((r) => [r.id, r.status]), [['list:keepRunning:remove agenv-sample', 'changed']]);
+  assert.deepEqual(tasks, []);
+  assert.deepEqual((await planLists({ profile: owned, ctx: ctxOf(h) })).desired, []);
+});
+
 test('a program its own service keeps running is only checked, never registered', async () => {
   const { h, tasks, answers } = host({ answers: { tailscale: true } });
   const profile = { keepRunning: [{ id: 'tailscale', ownedBy: 'Windows service Tailscale', health: ['tailscale', 'status', '--self=true', '--peers=false'] }] };
