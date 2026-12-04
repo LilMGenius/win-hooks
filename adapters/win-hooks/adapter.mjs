@@ -20,11 +20,11 @@ import { lifecycleAdapter, notApplicable, route, unsupported } from '../../src/l
 import { probe, run } from '../../src/runtime.mjs';
 
 export const REPO = 'LilMGenius/show-me-the-env';
-// The plugin and the marketplace it ships in are both named show-me-the-env, as the founder ruled on 2026-12-03
-// when win-hooks became this repository; win-hooks@win-hooks was the name before.
-export const PLUGIN = 'show-me-the-env@show-me-the-env';
-// An install made under the earlier name runs the same plugin, and the Claude Code marketplace still lists it.
-const LEGACY_PLUGIN = 'win-hooks@win-hooks';
+// win-hooks ships inside agenv's own plugin, agenv@show-me-the-env, so one plugin carries every agenv
+// skill and these hooks; it shipped as show-me-the-env@show-me-the-env and before that as win-hooks@win-hooks.
+export const PLUGIN = 'agenv@show-me-the-env';
+// An install made under an earlier name runs the same hooks until its host removes it.
+const EARLIER_PLUGINS = ['show-me-the-env@show-me-the-env', 'win-hooks@win-hooks'];
 export const SOURCES = Object.freeze({ readme: 'https://github.com/LilMGenius/show-me-the-env/blob/main/plugins/win-hooks/README.md' });
 export const NOT_WINDOWS = 'win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively';
 export const SHIPPED = 'win-hooks ships inside agenv (plugins/win-hooks), so installing or updating agenv installs or updates it, and agenv installs no npm package for it';
@@ -43,12 +43,17 @@ export async function nodeFor(env, platform = process.platform) {
 // The CLI a context runs: the one this package ships, or the stand-in a test names.
 const cliOf = (ctx) => ctx.winHooksCli ?? CLI;
 
-// The plugin's version, from the package.json beside its bin folder; null when that file is not
-// there, and an error with its cause when it exists and cannot be read.
+// The plugin's version, from the nearest package.json above its bin folder that names one: the
+// package's own, since win-hooks ships inside it. null when none does, and an error with its cause
+// when one exists and cannot be read.
 function versionOf(cli) {
-  let text;
-  try { text = readFileSync(path.join(path.dirname(path.dirname(cli)), 'package.json'), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
-  return JSON.parse(text).version ?? null;
+  for (let dir = path.dirname(path.dirname(cli)); ; dir = path.dirname(dir)) {
+    let text = null;
+    try { text = readFileSync(path.join(dir, 'package.json'), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    const version = text === null ? null : JSON.parse(text).version;
+    if (version) return version;
+    if (path.dirname(dir) === dir) return null;
+  }
 }
 
 // status prints "# <Host> - N hook file(s) scanned" and then "healthy" or what is not.
@@ -85,9 +90,9 @@ export async function detect(ctx) {
 const ONLY_WINDOWS = () => unsupported(NOT_WINDOWS, SOURCES.readme, { os: ['macos', 'linux'] });
 
 // Whether each host has the plugin switched on, read from the files the host itself reads:
-// enabledPlugins in ~/.claude/settings.json and the [plugins."show-me-the-env@show-me-the-env"] table in
-// Codex config.toml, or the win-hooks@win-hooks entries an install under the earlier name made, so a
-// host that has either never gets a second copy. Nothing else in either file is read.
+// enabledPlugins in ~/.claude/settings.json and the [plugins."agenv@show-me-the-env"] table in
+// Codex config.toml, or the entries an install under an earlier name made, so a host that has any of
+// them never gets a second copy. Nothing else in either file is read.
 export function activation(ctx) {
   const env = ctx.env ?? process.env;
   const home = ctx.home ?? '';
@@ -95,7 +100,7 @@ export function activation(ctx) {
   // cannot be read or parsed is an error with its cause, so detection never reports a silent "off".
   const present = (file) => { try { return readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
   const settings = present(path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'settings.json'));
-  const claude = settings !== null && [PLUGIN, LEGACY_PLUGIN].some((id) => JSON.parse(settings).enabledPlugins?.[id] === true);
+  const claude = settings !== null && [PLUGIN, ...EARLIER_PLUGINS].some((id) => JSON.parse(settings).enabledPlugins?.[id] === true);
   let codex = false;
   const toml = present(path.join(env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'));
   if (toml !== null) {
@@ -104,7 +109,7 @@ export function activation(ctx) {
       const line = raw.trim();
       const h = line.match(/^\[(.+)\]$/);
       if (h) { table = h[1]; continue; }
-      if ([PLUGIN, LEGACY_PLUGIN].some((id) => table === 'plugins."' + id + '"') && /^enabled\s*=\s*true\b/.test(line)) codex = true;
+      if ([PLUGIN, ...EARLIER_PLUGINS].some((id) => table === 'plugins."' + id + '"') && /^enabled\s*=\s*true\b/.test(line)) codex = true;
     }
   }
   return { claude, codex };

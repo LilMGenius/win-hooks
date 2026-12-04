@@ -33,9 +33,9 @@ A skill is a set of instructions your coding agent loads; each of these drives `
 | `agenv:load` | Brings this machine to your profile, previewing every change first |
 | `agenv:contribute` | Turns what `agenv` could not install, configure or detect into an issue or pull request, sent once you approve its preview |
 | `agenv:attach` | Attaches another computer you own so it can take this machine's long jobs; see [docs/MACHINES.md](docs/MACHINES.md) |
-| `/show-me-the-env:patch` | Repairs Claude Code and Codex plugin hooks that fail on Windows, from the [plugin below](#plugin-hooks-on-windows) |
+| `agenv:patch` | Repairs Claude Code and Codex plugin hooks that fail on Windows, with the [hooks below](#plugin-hooks-on-windows) |
 
-The command is `agenv`, and the five profile skills install under its name, `agenv:*`.
+The command is `agenv`, and its one plugin installs every skill under that name, `agenv:*`.
 
 ## Quickstart
 
@@ -107,16 +107,16 @@ Verified means init, save, load, an update, a repeated load, a refused approval,
 
 ## Plugin hooks on Windows
 
-The show-me-the-env plugin repairs Claude Code and Codex plugin hooks that cannot run on Windows; it was published as win-hooks until that repository merged into this one.
+The agenv plugin carries win-hooks, which repairs Claude Code and Codex plugin hooks that cannot run on Windows at every session start; it was published as win-hooks until that repository merged into this one, and then as the plugin show-me-the-env.
 
 ```bash
-claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin install show-me-the-env@show-me-the-env
-codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add show-me-the-env@show-me-the-env
+claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin install agenv@show-me-the-env
+codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add agenv@show-me-the-env
 ```
 
 Without installing the plugin, `npx show-me-the-env win-hooks patch` checks and repairs both hosts once, from any terminal.
 
-If you already have `win-hooks@win-hooks`, it keeps working; [plugins/win-hooks](plugins/win-hooks/README.md) says what the plugin fixes and how to move that install to the new name.
+If you installed it as `show-me-the-env@show-me-the-env` or `win-hooks@win-hooks`, remove that install when you add this one; [plugins/win-hooks](plugins/win-hooks/README.md) says what win-hooks fixes and how to move.
 
 ## Limitations
 

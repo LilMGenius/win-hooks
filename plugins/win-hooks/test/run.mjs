@@ -71,14 +71,14 @@ test('CASE-34: a wrapper the map shadows is a leftover, one it does not is a bri
     'the shadowed wrapper and the undispatched name are what nothing can reach: ' + orphans.join(', '));
 });
 
-// The plugin ships as show-me-the-env@show-me-the-env since win-hooks became that repository. Under
-// that name, as under win-hooks, it never patches itself: its own hooks already dispatch through
-// run-hook.cmd, and a rewrite would replace the dispatcher it runs from. Another plugin beside it is
-// still repaired, so the name does not switch the repair off.
-for (const host of ['claude', 'codex']) {
-  test('the plugin never patches itself under its show-me-the-env name on ' + host, (sb) => {
-    const own = sb.install('shScript', 'show-me-the-env', host);
-    const other = sb.install('shScript', 'beside-show-me-the-env', host);
+// win-hooks ships inside agenv@show-me-the-env, and shipped as show-me-the-env@show-me-the-env
+// before that. Under either name, as under win-hooks, it never patches itself: its own hooks already
+// dispatch through run-hook.cmd, and a rewrite would replace the dispatcher it runs from. Another
+// plugin beside it is still repaired, so the name does not switch the repair off.
+for (const [host, name] of [['claude', 'agenv'], ['codex', 'agenv'], ['claude', 'show-me-the-env'], ['codex', 'show-me-the-env']]) {
+  test('the plugin never patches itself under its ' + name + ' name on ' + host, (sb) => {
+    const own = sb.install('shScript', name, host);
+    const other = sb.install('shScript', 'beside-' + name, host);
     const before = read(join(own, 'hooks/hooks.json'));
     sb.run('heal', host);
     assert(read(join(own, 'hooks/hooks.json')) === before, 'its own hooks.json must be left as shipped');
@@ -98,6 +98,24 @@ test('the shipped hook manifests declare timeouts in seconds', () => {
     assert(!raw.startsWith('\uFEFF'), name + ' must not carry a BOM');
     for (const [, value] of raw.matchAll(/"timeout":\s*(\d+)/g)) {
       assert(Number(value) <= 600, name + ' timeout ' + value + ' is not seconds');
+    }
+  }
+});
+
+// win-hooks' hooks ship from the agenv plugin at the repository root, so each
+// hook command names its dispatcher under plugins/win-hooks of that root, and
+// the root's manifests name these hook files.
+test('the agenv plugin at the repository root ships the hooks, and every hook command names a file it carries', () => {
+  const pluginRoot = join(REPO, '../..');
+  const manifests = { 'hooks/hooks.json': '.claude-plugin/plugin.json', 'hooks/codex-hooks.json': '.codex-plugin/plugin.json' };
+  for (const [name, manifest] of Object.entries(manifests)) {
+    const declared = JSON.parse(read(join(pluginRoot, manifest))).hooks;
+    assert(declared === './plugins/win-hooks/' + name, manifest + ' must declare ' + name + ', got ' + declared);
+    for (const { hook } of eachHook(JSON.parse(read(join(REPO, name))))) {
+      for (const command of [hook.command, hook.commandWindows].filter(Boolean)) {
+        const file = command.match(/\$\{(?:CLAUDE_)?PLUGIN_ROOT\}([^"]+)"/)?.[1];
+        assert(file && existsSync(join(pluginRoot, file)), name + ': ' + command + ' names no file the plugin carries');
+      }
     }
   }
 });

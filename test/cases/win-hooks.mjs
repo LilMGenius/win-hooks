@@ -67,7 +67,7 @@ export async function happy(ctx) {
   ctx.check("carried-release-plans-nothing", out.carriedPlan.length === 0, out.carriedPlan)
   ctx.check("detects-the-cli-agenv-carries", out.detected.installed === true && out.detected.executable === true && out.detected.manager === "agenv" && out.detected.version === out.version, out.detected)
   if (!out.win) return ctx.notRun("windows-lifecycle", "win-hooks activates and repairs on Windows only; this runner checks the plan, detection and the explicit cells")
-  ctx.check("activation-names-one-host", out.activate.status === "changed" && JSON.stringify(out.calls.filter((c) => /^(claude|codex) /.test(c))) === JSON.stringify(["codex plugin marketplace add LilMGenius/show-me-the-env", "codex plugin add show-me-the-env@show-me-the-env"]), out.calls)
+  ctx.check("activation-names-one-host", out.activate.status === "changed" && JSON.stringify(out.calls.filter((c) => /^(claude|codex) /.test(c))) === JSON.stringify(["codex plugin marketplace add LilMGenius/show-me-the-env", "codex plugin add agenv@show-me-the-env"]), out.calls)
   ctx.check("repair-through-the-cli", out.repair.status === "changed" && out.calls.includes("win-hooks patch claude codex"), out.repair)
 }
 

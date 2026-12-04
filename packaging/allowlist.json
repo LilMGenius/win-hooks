@@ -21,6 +21,7 @@
     "plugins/win-hooks/src/",
     "ui/dist/",
     "references/",
-    ".claude-plugin/"
+    ".claude-plugin/",
+    ".codex-plugin/"
   ]
 }

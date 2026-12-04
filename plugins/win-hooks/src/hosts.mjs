@@ -26,8 +26,9 @@ export function* eachHook(data) {
 }
 
 // win-hooks never patches itself: under the win-hooks name it was installed as before it became
-// show-me-the-env's plugin, or under the show-me-the-env name it ships as now.
-const isSelf = (id) => /win-hooks|^show-me-the-env@/i.test(id);
+// show-me-the-env's plugin, the show-me-the-env name it shipped as next, or inside the agenv plugin
+// it ships in now.
+const isSelf = (id) => /win-hooks|^(show-me-the-env|agenv)@/i.test(id);
 
 const target = (id, installPath, hooksFile) =>
   (existsSync(hooksFile) ? [{ id, installPath, hooksFile }] : []);

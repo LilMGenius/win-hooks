@@ -4,18 +4,14 @@
     "name": "LilMGenius"
   },
   "metadata": {
-    "description": "Show me the env: agenv shows what your AI coding environment is made of, keeps it in a git repository you own, and brings it back on the next machine."
+    "description": "agenv: save and restore your agent environment, and repair Windows plugin hooks."
   },
   "plugins": [
     {
-      "name": "show-me-the-env",
-      "source": "./plugins/win-hooks",
-      "description": "Show me the env: agenv shows what your AI coding environment is made of, keeps it in a git repository you own, and brings it back on the next machine.",
+      "name": "agenv",
+      "source": "./",
+      "description": "Save and restore your whole agent and coding environment as one versioned .agenv repository, and repair the plugin hooks Windows cannot run.",
       "version": "0.96.6"
-    },
-    {
-      "name": "win-hooks",
-      "source": "./plugins/win-hooks"
     }
   ]
 }

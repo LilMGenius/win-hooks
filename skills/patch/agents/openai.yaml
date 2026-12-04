@@ -1,0 +1,4 @@
+interface:
+  display_name: "Patch"
+  short_description: "Diagnose and repair plugin hooks that fail on Windows"
+  default_prompt: "Use $patch to check and repair my Claude Code and Codex plugin hooks on Windows."

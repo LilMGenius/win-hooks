@@ -1,0 +1,43 @@
+{
+  "name": "agenv",
+  "version": "0.96.6",
+  "description": "Save and restore your whole agent and coding environment as one versioned .agenv repository, and repair the plugin hooks Windows cannot run.",
+  "author": {
+    "name": "LilMGenius",
+    "url": "https://github.com/LilMGenius"
+  },
+  "homepage": "https://github.com/LilMGenius/show-me-the-env",
+  "repository": "https://github.com/LilMGenius/show-me-the-env",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "codex",
+    "claude-code",
+    "environment-restore",
+    "dotfiles",
+    "windows",
+    "hooks"
+  ],
+  "skills": "./skills/",
+  "hooks": "./plugins/win-hooks/hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "agenv",
+    "shortDescription": "Save and restore your agent environment",
+    "longDescription": "agenv saves this machine's agent and coding environment into a versioned .agenv repository and brings another machine to it. On Windows its win-hooks hooks repair, at every session start and after every plugin update, the plugin hooks that cannot run there: .sh scripts cmd.exe cannot execute, bare Unix commands that do not resolve, UTF-8 BOMs, backslash paths, and version folders an upgrade removed under open sessions.",
+    "developerName": "LilMGenius",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Skills",
+      "Hooks",
+      "Workflow"
+    ],
+    "websiteURL": "https://github.com/LilMGenius/show-me-the-env",
+    "privacyPolicyURL": "https://github.com/LilMGenius/show-me-the-env/blob/main/README.md",
+    "termsOfServiceURL": "https://github.com/LilMGenius/show-me-the-env/blob/main/LICENSE",
+    "defaultPrompt": [
+      "Use $save to preview and save my environment into my agenv profile."
+    ],
+    "brandColor": "#0078D6",
+    "screenshots": []
+  }
+}

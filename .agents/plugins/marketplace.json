@@ -2,10 +2,10 @@
   "name": "show-me-the-env",
   "plugins": [
     {
-      "name": "show-me-the-env",
+      "name": "agenv",
       "source": {
         "source": "local",
-        "path": "./plugins/win-hooks"
+        "path": "./"
       }
     }
   ]

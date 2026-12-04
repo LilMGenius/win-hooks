@@ -49,14 +49,13 @@ test('win-hooks ships inside agenv: install and update are not applicable on Win
   const seen = await wh.detect({ ...m.ctx, platform: 'win32' });
   assert.deepEqual([seen.installed, seen.executable, seen.route.manager, seen.route.path, seen.route.version, seen.hosts.claude.healthy, seen.hosts.codex.healthy], [true, true, 'agenv', m.cli, VERSION, true, true]);
   const shipped = await wh.detect({ home: m.home, env: {}, platform: 'linux' });
-  const plugin = JSON.parse(fs.readFileSync(new URL('../plugins/win-hooks/package.json', import.meta.url), 'utf8'));
-  assert.deepEqual([shipped.installed, shipped.route.path, shipped.route.version], [true, CLI, plugin.version], 'with no stand-in named, detection reads the plugin this package ships');
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.deepEqual([shipped.installed, shipped.route.path, shipped.route.version], [true, CLI, pkg.version], 'with no stand-in named, detection reads the version of the package win-hooks ships in');
   assert.ok(pkg.files.includes('plugins/win-hooks/package.json'), 'the npm package carries the file the version is read from');
 });
 
 test('activation registers the plugin only with the hosts named, from this repository on both hosts, and repair runs the CLI agenv carries', { skip: !win && 'win-hooks activates and repairs on Windows only' }, async (t) => {
-  assert.deepEqual(activationSteps(['codex']).map((s) => s.run.join(' ')), ['codex plugin marketplace add LilMGenius/show-me-the-env', 'codex plugin add show-me-the-env@show-me-the-env']);
+  assert.deepEqual(activationSteps(['codex']).map((s) => s.run.join(' ')), ['codex plugin marketplace add LilMGenius/show-me-the-env', 'codex plugin add agenv@show-me-the-env']);
   assert.throws(() => activationSteps(['cursor']), /claude and codex only/);
   const m = machine(t);
   const wh = (await builtinRegistry()).get('win-hooks');
@@ -64,7 +63,7 @@ test('activation registers the plugin only with the hosts named, from this repos
   assert.equal(nobody.status, 'satisfied');
   assert.deepEqual(m.calls(), [], 'declined activation registers nothing');
   await applyOperation(wh, 'configure', m.ctx, { version: VERSION, hosts: ['claude'] }, { observation: { installed: true } });
-  assert.deepEqual(m.calls().map((c) => c.join(' ')), ['claude plugin marketplace add LilMGenius/show-me-the-env', 'claude plugin install show-me-the-env@show-me-the-env']);
+  assert.deepEqual(m.calls().map((c) => c.join(' ')), ['claude plugin marketplace add LilMGenius/show-me-the-env', 'claude plugin install agenv@show-me-the-env']);
   writeFileSync(m.env.FAKE_HOOKS_STATE, 'broken');
   const fixed = await applyOperation(wh, 'repair', m.ctx, {}, { observation: { installed: true } });
   assert.equal(fixed.status, 'changed', fixed.summary);
@@ -82,9 +81,9 @@ test('a host that enabled the plugin under either name counts as activated, so a
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
   fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
   writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ enabledPlugins: { 'win-hooks@win-hooks': true } }));
-  writeFileSync(path.join(home, '.codex', 'config.toml'), '[plugins."show-me-the-env@show-me-the-env"]\nenabled = true\n');
+  writeFileSync(path.join(home, '.codex', 'config.toml'), '[plugins."agenv@show-me-the-env"]\nenabled = true\n');
   assert.deepEqual(activation({ home, env: {} }), { claude: true, codex: true });
-  writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ enabledPlugins: { 'show-me-the-env@show-me-the-env': false, 'other@win-hooks': true } }));
+  writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ enabledPlugins: { 'agenv@show-me-the-env': false, 'other@win-hooks': true } }));
   writeFileSync(path.join(home, '.codex', 'config.toml'), '[plugins."win-hooks@win-hooks"]\nenabled = false\n');
   assert.deepEqual(activation({ home, env: {} }), { claude: false, codex: false }, 'a disabled entry or another plugin is not this one switched on');
 });

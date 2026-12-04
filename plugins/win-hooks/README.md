@@ -25,13 +25,13 @@ Pick your tool and paste one line.
 **Claude Code**
 
 ```bash
-claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin install show-me-the-env@show-me-the-env
+claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin install agenv@show-me-the-env
 ```
 
 **Codex**
 
 ```bash
-codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add show-me-the-env@show-me-the-env
+codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add agenv@show-me-the-env
 ```
 
 **Neither, just fix my plugins now**
@@ -42,7 +42,7 @@ npx show-me-the-env win-hooks
 
 That's the whole setup. No config, no flags, nothing to remember.
 
-Installed it earlier as `win-hooks@win-hooks`? It keeps working: Claude Code keeps updating it from this repository, and Codex keeps running the version it installed. To move to the new name, run `claude plugin uninstall win-hooks@win-hooks && claude plugin marketplace remove win-hooks` or `codex plugin remove win-hooks@win-hooks && codex plugin marketplace remove win-hooks`, then the line above. Keep one of the two, or every repair runs twice.
+win-hooks ships inside agenv's plugin, so one install carries its hooks and every agenv skill. Installed it earlier as `show-me-the-env@show-me-the-env` or `win-hooks@win-hooks`? That install keeps running the version it has and gets no updates. Remove it when you add the line above (`claude plugin uninstall show-me-the-env@show-me-the-env` or `codex plugin remove show-me-the-env@show-me-the-env`, and for the oldest name `claude plugin uninstall win-hooks@win-hooks && claude plugin marketplace remove win-hooks` or `codex plugin remove win-hooks@win-hooks && codex plugin marketplace remove win-hooks`), or every repair runs twice. Sessions still open from the removed install keep working: win-hooks restores the folder they run from.
 
 You need Windows 10/11. Node.js already comes with Claude Code and Codex, and [Git for Windows](https://git-scm.com/download/win) is needed only for plugins whose hooks are shell scripts.
 
@@ -75,7 +75,7 @@ At the start of a session it says so in one line, so you can tell a clean run fr
 
 | Command | What it does |
 |---|---|
-| `/show-me-the-env:patch` | Checks every plugin, shows what it found, repairs anything broken |
+| `/agenv:patch` | Checks every plugin, shows what it found, repairs anything broken |
 | `npx show-me-the-env win-hooks patch` | The same, from any terminal |
 
 ## Privacy
