@@ -578,7 +578,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     if (onDisk.hold.has(u.id) || onDisk.skip.has(u.id)) { say('launch HELD ' + u.id + ': ' + (onDisk.hold.has(u.id) ? 'held' : 'skipped') + ' in the state file while this pass ran'); return; }
     const chosen = pickModel(u, fleet.models, { claudeShareLeft: shareLeft(fleet.models.shareFile), effortPin: pins[u.id] ?? u.effort ?? null, throttled: st.throttled ?? {} });
     say('pick ' + u.id + ' -> ' + chosen.model + ' ' + chosen.effort + ': ' + chosen.basis);
-    if (chosen.held) { say('launch HELD ' + u.id + ': a visual unit would start on ' + chosen.model + ', not Fable'); return; }
+    if (chosen.held) { say('launch HELD ' + u.id + ': ' + chosen.why); return; }
     const started = await io.startSession(fleet, runnerOf(runner), {
       name, promptFile: p.prompt, repoDir: path.join(fleet.workspace, p.repo), sha: p.sha, mode: 'write', model: chosen.model, effort: chosen.effort, minutes,
       branch: 'fleet/' + name, cap: capOverride ?? runnerOf(runner).cap, inputsDir: p.inputs.bytes > 0 || p.inputs.skipped || p.inputs.shared.length ? p.inputs.dir : null,

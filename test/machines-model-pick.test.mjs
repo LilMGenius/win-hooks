@@ -123,6 +123,28 @@ test('reserve: under the Claude reserve a read-only or markdown unit moves to th
   assert.equal(pick(reads, modelSettings({ whenThrottled: { opus: 'gpt-9-fast' } }, base), { claudeShareLeft: 172 }).model, 'opus', 'no reserve set, no move');
 });
 
+// 2026-12-04 11:1x: coggs-module-audit-1204 and both of its relaunches were sent to the reserve's model while that model's only
+// account was cooling down, and each ended on a 429 within seconds. A fallback that ended a session on a 429 within 30 minutes
+// takes no unit: under the reserve the unit stays on Claude, and with no route left it is held.
+test('reserve: a fallback that ended a session on a 429 within 30 min takes no unit', (t) => {
+  const { base } = home(t);
+  const settings = modelSettings({ whenThrottled: { opus: 'gpt-9-fast' }, claudeReserve: 200 }, base);
+  const reads = { id: 'R', model: 'opus', files: ['out/'], minutes: 60 };
+  const fallbackHot = { 'gpt-9-fast': Date.now() };
+  const stays = pick(reads, settings, { claudeShareLeft: 172, throttled: fallbackHot });
+  assert.equal(stays.model, 'opus');
+  assert.equal(stays.held, false);
+  assert.match(stays.basis, /gpt-9-fast ended a session on 429 within 30 min, so the knowledge unit stays on opus/);
+  const bothHot = { ...fallbackHot, opus: Date.now() };
+  assert.equal(pick(reads, settings, { claudeShareLeft: 172, throttled: bothHot }).held, true);
+  const noShare = pick(coding, settings, { claudeShareLeft: 0, throttled: fallbackHot });
+  assert.equal(noShare.held, true);
+  assert.match(noShare.why, /no Claude share left and gpt-9-fast ended a session on 429/);
+  assert.equal(pick(coding, settings, { throttled: bothHot }).held, true);
+  const stale = { 'gpt-9-fast': Date.now() - THROTTLE_MS - 60000 };
+  assert.equal(pick(reads, settings, { claudeShareLeft: 172, throttled: stale }).model, 'gpt-9-fast', 'an old 429 no longer holds the fallback back');
+});
+
 test('effort pin: a pinned effort replaces the picked one and says so', (t) => {
   const { settings } = home(t);
   const p = pick(coding, settings, { effortPin: 'xhigh' });

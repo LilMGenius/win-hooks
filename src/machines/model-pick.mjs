@@ -125,8 +125,8 @@ function resolveEffort(effort, omoReasoning) {
   return EFFORTS[Math.min(want, ceiling)];
 }
 
-// pick(u, settings, { claudeShareLeft, effortPin, throttled, now }) -> { model, effort, held, basis }; throttled maps a model to the
-// time a session of it ended on a 429.
+// pick(u, settings, { claudeShareLeft, effortPin, throttled, now }) -> { model, effort, held, why, basis }; throttled maps a model
+// to the time a session of it ended on a 429, and why says what holds a held unit.
 export function pick(u, settings, { claudeShareLeft = Infinity, effortPin = null, throttled = {}, now = Date.now() } = {}) {
   const agents = readOmo(settings.omo);
   const allowed = new Set(Object.values(agents).map((a) => a.model));
@@ -140,23 +140,31 @@ export function pick(u, settings, { claudeShareLeft = Infinity, effortPin = null
   let extra = '';
   const hot = (m) => now - (throttled[m] ?? 0) < THROTTLE_MS;
   let held = false;
+  let why = '';
   const elsewhere = settings.whenThrottled[model];
+  // A fallback that ended a session on a 429 within 30 min takes no unit (2026-12-04 11:1x: coggs-module-audit-1204 and both
+  // relaunches went to the reserve's model while its one account cooled down, and each ended on a 429 within seconds).
+  const fallbackHot = Boolean(elsewhere) && hot(elsewhere);
   if (isVisual(u)) {
     model = newestFable(settings.routes);
     if (EFFORTS.indexOf(effort) < EFFORTS.indexOf('high')) effort = 'high';
     extra = '; visual unit, forced to ' + model + ' (newest Fable in ' + settings.routes.replaceAll('\\', '/') + ')';
-    if (hot(model)) { held = true; extra += '; ' + model + ' ended a session on 429 within 30 min, held'; }
+    if (hot(model)) { held = true; why = model + ' ended a session on 429 within 30 min'; extra += '; ' + why + ', held'; }
   } else if (claudeShareLeft <= 0 && elsewhere) {
-    extra = '; no Claude share left at the account guard, ' + model + ' runs as ' + elsewhere;
-    model = elsewhere;
+    if (fallbackHot) { held = true; why = 'no Claude share left and ' + elsewhere + ' ended a session on 429 within 30 min'; extra = '; ' + why + ', held'; }
+    else { extra = '; no Claude share left at the account guard, ' + model + ' runs as ' + elsewhere; model = elsewhere; }
   } else if (claudeShareLeft < settings.claudeReserve && elsewhere && (chk.domain === 'knowledge' || chk.domain === 'writing')) {
-    extra = '; Claude share ' + claudeShareLeft + ' under the reserve ' + settings.claudeReserve + ', a ' + chk.domain + ' unit runs as ' + elsewhere;
-    model = elsewhere;
+    if (fallbackHot) {
+      held = hot(model);
+      why = model + ' and ' + elsewhere + ' each ended a session on 429 within 30 min';
+      extra = '; Claude share ' + claudeShareLeft + ' under the reserve ' + settings.claudeReserve + ', but ' + elsewhere + ' ended a session on 429 within 30 min, so the ' + chk.domain + ' unit stays on ' + model + (held ? ', which did too, held' : '');
+    } else { extra = '; Claude share ' + claudeShareLeft + ' under the reserve ' + settings.claudeReserve + ', a ' + chk.domain + ' unit runs as ' + elsewhere; model = elsewhere; }
   } else if (hot(model) && elsewhere) {
-    extra = '; ' + model + ' ended a session on 429 within 30 min, runs as ' + elsewhere;
-    model = elsewhere;
+    if (fallbackHot) { held = true; why = model + ' and ' + elsewhere + ' each ended a session on 429 within 30 min'; extra = '; ' + why + ', held'; }
+    else { extra = '; ' + model + ' ended a session on 429 within 30 min, runs as ' + elsewhere; model = elsewhere; }
   }
   if (effortPin) effort = effortPin;
   const basis = 'omo.jsonc [codex].agents.' + key + ' = ' + omoRow.model + ' ' + omoRow.reasoning + '; model-ladder: ' + lad.line + '; modelchk: ' + chk.tier + ' + ' + chk.effort + ', ' + chk.domain + ' (' + chk.why + ')' + extra + (effortPin ? '; effort pinned ' + effortPin : '');
-  return { model, effort, held: held || heldVisual(u, model), basis };
+  if (!held && heldVisual(u, model)) { held = true; why = 'a visual unit would start on ' + model + ', not Fable'; }
+  return { model, effort, held, why, basis };
 }
