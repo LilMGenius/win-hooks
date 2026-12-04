@@ -1,6 +1,85 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.96.3": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "skills",
+          "subject": "a stale or detached skill source passed verify",
+          "breaking": false,
+          "bullets": [
+            "verify-skill-sources failed only for a skill folder the default branch has and the source lacks, so a skill the default branch changed stayed old in every agent home without a word",
+            "It now also fails for each skill a commit on the default branch changed since the source's HEAD, and for a source on a detached HEAD, which nothing moves forward",
+            "Two tests plant a changed skill and a detached HEAD, and both were red before the change",
+            "The verify line names both conditions"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "machines",
+          "subject": "the fake background child ended before it was seen",
+          "breaking": false,
+          "bullets": [
+            "test/fixtures/fake-agent-cli.mjs: the background child lives 10 s, not 4 s; the session wrapper finds it by starting Windows PowerShell for Get-CimInstance, and on the loaded leader that read came back after a 4 s child had ended, so test/machines-session-run.test.mjs line 58 once read no waiting line (2026-12-04)",
+            "Read on the leader: test/machines-session-run.test.mjs 14/14 in 134 s"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "qa",
+          "subject": "repo-split gave up on gh after one hang",
+          "breaking": false,
+          "bullets": [
+            "visibility() retried a GitHub read only when gh exited with an error, and stopped at once when gh hung to its 30 s limit, as one Windows qa run did (47088658273) while its other runs answered at once",
+            "A hang is now retried like an error, at most three reads in all, and a run that never gets an answer is still inconclusive"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "machines",
+          "subject": "the firewall serve test gave a cold runner 15 s",
+          "breaking": false,
+          "bullets": [
+            "The server writes its record only after New-NetFirewallRule, and the first NetSecurity module load on a cold hosted Windows runner once passed the 15 s wait (qa run 47088511596)",
+            "The wait for that record is 180 s, the bound the Windows Terminal adapter gives Get-AppxPackage for the same cold module load (over 60 s in verify run 41748356045); the other waits keep 15 s"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "ci",
+          "subject": "two Windows flakes failed with no word of why",
+          "breaking": false,
+          "bullets": [
+            "test/skill-source-verification.test.mjs: both exit-code checks carry the tool's stdout and stderr, since the one red on Windows qa (run 47088525585, line 34) showed only that the code was 1",
+            "test/package-lists.test.mjs: the fake gh says the helper's exit status, spawn error and PATH when it cannot start it, since its one red (run 47088522575) read only \"helper: command not found\"",
+            "Read on the leader: both files pass (1/1 and 16/16)"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "runtime",
+          "subject": "a parent that failed to start its grandchild said nothing",
+          "breaking": false,
+          "bullets": [
+            "The deadline test's parent writes the error to a file and exits 3 when spawning the grandchild throws or emits error, and the timedOut assertion names that error, or else the parent's exit and stderr tail",
+            "Its one failure (Windows verify run 47132869435, back in 563 ms with no timeout) could not be read, since the parent left no trace of why it ended early",
+            "Read on the leader: the test passes, and the same parent pointed at a missing executable writes \"spawn ... ENOENT\" and exits 3 in 139 ms"
+          ]
+        },
+        {
+          "type": "test",
+          "scope": "adapters",
+          "subject": "the PowerShell stand-in crashed on a real cache file",
+          "breaking": false,
+          "bullets": [
+            "Windows PowerShell writes ModuleAnalysisCache as a file; the stand-in made a folder of that name, so where the probes' shared working folder (%TEMP%\\agenv-powershell) already held the file from a real run, it stopped with an IOException (exit 0xE0434352) and the windows-terminal and agent-desktop probes failed before any check ran",
+            "The stand-in now writes the cache file the way PowerShell does and leaves an existing folder of that name alone, so a probe that runs in the caller's folder still leaves Microsoft there and fails the test",
+            "Read on the leader: red on f17647c (probe-failed, exit 3762504530), green after (2/2); CI's fresh runners passed before and pass the same"
+          ]
+        }
+      ]
+    },
     "0.96.2": {
       "commits": [
         {
