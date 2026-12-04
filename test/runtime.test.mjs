@@ -104,13 +104,17 @@ test('the deadline ends the whole process tree', async (t) => {
   const dir = tmp(t, 'tree');
   const started = path.join(dir, 'grandchild-started');
   const marker = path.join(dir, 'grandchild-survived');
+  // A parent that cannot start the grandchild ends at once, which once read as a run that returned in
+  // 563 ms with no timeout (Windows verify run 47132869435); it writes the error here so the next one says why.
+  const parentError = path.join(dir, 'parent-error');
   // The grandchild is detached so it leaves Node's own kill-on-close job on Windows and its
   // process group on POSIX: only a tree kill by the runtime can end it.
   const grandchild = 'require("fs").writeFileSync(' + JSON.stringify(started) + ', String(process.pid)); setTimeout(() => require("fs").writeFileSync(' + JSON.stringify(marker) + ', "x"), 30000)';
-  const parent = 'require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "ignore", detached: true, windowsHide: true }); setInterval(() => {}, 1000)';
+  const parent = 'const fail = (e) => { require("fs").writeFileSync(' + JSON.stringify(parentError) + ', String((e && e.stack) || e)); process.exit(3) }; try { require("child_process").spawn(process.execPath, ["-e", ' + JSON.stringify(grandchild) + '], { stdio: "ignore", detached: true, windowsHide: true }).on("error", fail) } catch (e) { fail(e) } setInterval(() => {}, 1000)';
   const begun = Date.now();
   const r = await run({ executable: node, args: ['-e', parent], timeoutMs: 2000 });
-  assert.equal(r.timedOut, true);
+  const why = existsSync(parentError) ? 'the parent could not start the grandchild: ' + readFileSync(parentError, 'utf8') : 'the parent ended before the deadline: exit ' + r.exit + ', stderr ' + String(r.stderr?.text ?? '').slice(-400);
+  assert.equal(r.timedOut, true, why);
   assert.equal(r.status, 'failed');
   assert.equal(r.error, 'timeout');
   assert.ok(Date.now() - begun < 20_000);
