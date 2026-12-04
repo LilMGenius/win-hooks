@@ -129,7 +129,7 @@ async function shimTarget(file) {
   return rel ? at(rel) : null;
 }
 
-function runningAsSea() {
+export function runningAsSea() {
   try { return createRequire(import.meta.url)('node:sea').isSea(); } catch { return false; }
 }
 

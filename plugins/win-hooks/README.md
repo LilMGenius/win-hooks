@@ -37,7 +37,7 @@ codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add show
 **Neither, just fix my plugins now**
 
 ```bash
-npx @lilmgenius/win-hooks
+npx show-me-the-env win-hooks
 ```
 
 That's the whole setup. No config, no flags, nothing to remember.
@@ -76,7 +76,7 @@ At the start of a session it says so in one line, so you can tell a clean run fr
 | Command | What it does |
 |---|---|
 | `/show-me-the-env:patch` | Checks every plugin, shows what it found, repairs anything broken |
-| `npx @lilmgenius/win-hooks patch` | The same, from any terminal |
+| `npx show-me-the-env win-hooks patch` | The same, from any terminal |
 
 ## Privacy
 

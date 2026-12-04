@@ -53,7 +53,7 @@ node "$(cat ~/.claude/win-hooks/root)/bin/win-hooks.mjs" patch $ARGUMENTS
 
 `$ARGUMENTS` is optionally `claude` or `codex`; with neither, both are done. If
 the `root` file is missing, win-hooks has never run - use
-`npx @lilmgenius/win-hooks patch` instead.
+`npx show-me-the-env win-hooks patch` instead.
 
 The command reports what it found, repairs whatever is not healthy, and
 re-reports to prove the result. Running it again on a healthy host changes

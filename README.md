@@ -114,6 +114,8 @@ claude plugin marketplace add LilMGenius/show-me-the-env && claude plugin instal
 codex plugin marketplace add LilMGenius/show-me-the-env && codex plugin add show-me-the-env@show-me-the-env
 ```
 
+Without installing the plugin, `npx show-me-the-env win-hooks patch` checks and repairs both hosts once, from any terminal.
+
 If you already have `win-hooks@win-hooks`, it keeps working; [plugins/win-hooks](plugins/win-hooks/README.md) says what the plugin fixes and how to move that install to the new name.
 
 ## Limitations

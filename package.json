@@ -43,6 +43,9 @@
     "scripts/",
     "launchers/",
     "skills/",
+    "plugins/win-hooks/bin/",
+    "plugins/win-hooks/hooks/",
+    "plugins/win-hooks/src/",
     "ui/dist/",
     "references/",
     ".claude-plugin/"

@@ -2,9 +2,11 @@
 // agenv: save and restore a whole agent and coding environment as one versioned .agenv
 // repository. Every command reads the same roots, plans through the same engine and reports
 // the same statuses and exit codes; nothing here needs a language model.
+import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { runningAsSea, whichAll } from '../src/adapters.mjs';
 import { adopt, follow } from '../src/commands/adopt.mjs';
 import { catalog } from '../src/commands/catalog.mjs';
 import { contribute } from '../src/commands/contribute.mjs';
@@ -39,6 +41,7 @@ const HELP = [
   "  run      Run a command at your commit on another machine, in a free lane there, and keep a receipt",
   "  ignored  Keep ignored ledgers, evidence and notes in your private profile, and put them back on another machine",
   "  machine  Attach another computer so it can take work: bootstrap writes its setup script, serve hands it over on this network",
+  "  win-hooks  Repair the Claude Code and Codex plugin hooks Windows cannot run: patch, status or heal [claude|codex]",
   "",
   "Options",
   "  --data-root <dir>     The profile checkout (default: AGENV_DATA_ROOT)",
@@ -92,6 +95,20 @@ const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string
 // Commands that wait for Ctrl+C themselves to stop a server (ui, desktop) keep their own handling.
 const STOPS_ITSELF = new Set(['ui', 'desktop']);
 
+// The win-hooks CLI this package ships in plugins/win-hooks, the one the plugin's own hooks start.
+// agenv win-hooks hands it every word and flag after its name and answers with its exit code, so a
+// repair from a terminal needs no second package. A native build's process.execPath is agenv
+// itself, so Node then comes from PATH, which the plugin's hooks need anyway.
+const WIN_HOOKS_CLI = fileURLToPath(new URL('../plugins/win-hooks/bin/win-hooks.mjs', import.meta.url));
+
+async function winHooks(args, env) {
+  const node = runningAsSea() ? (await whichAll('node', { env, platform: process.platform })).find((f) => !/\.(cmd|bat)$/i.test(f)) : process.execPath;
+  if (!node) return { exitCode: EXIT.failure, text: 'agenv win-hooks: no Node on PATH to start ' + WIN_HOOKS_CLI };
+  const r = spawnSync(node, [WIN_HOOKS_CLI, ...args], { env, stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1 << 26, windowsHide: true });
+  if (r.error) return { exitCode: EXIT.failure, text: 'agenv win-hooks: ' + r.error.message };
+  return { exitCode: r.status ?? EXIT.failure, text: r.stdout.replace(/\r?\n$/, '') };
+}
+
 // Ctrl+C or SIGTERM cancels through the executor: the running step finishes, nothing new starts,
 // its locks are released in the executor's finally, and the command then exits 130. A second
 // interrupt exits at once; proper-lockfile removes the locks it holds as the process exits.
@@ -108,6 +125,8 @@ function cancelOnInterrupt(controller) {
 }
 
 export async function main(argv, env = process.env, { interrupts = false } = {}) {
+  // win-hooks reads its own words and flags, so they reach its CLI unparsed.
+  if (argv[0] === 'win-hooks') return winHooks(argv.slice(1), env);
   let parsed;
   try { parsed = parseArgs({ args: argv, options: { ...OPTIONS, ...RUN_OPTIONS, ...MACHINE_OPTIONS }, allowPositionals: true, strict: true }); }
   catch (e) { return { exitCode: EXIT.invalidInput, text: e.message + '\n\n' + HELP }; }

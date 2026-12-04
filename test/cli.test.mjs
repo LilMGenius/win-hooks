@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../src/runtime.mjs';
+import { matchesAllowlist } from '../scripts/package-check.mjs';
 
 const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'agenv.mjs');
 function tmp(t, label) {
@@ -48,6 +49,22 @@ test('help explains every command and malformed input exits 2', async (t) => {
   assert.equal((await cli('--bogus')).exit, 2);
   assert.equal((await cli('fly')).exit, 2);
   assert.equal((await cli('load', '--jobs', '99')).exit, 2);
+});
+
+test('win-hooks hands its own words, flags and exit code to the win-hooks CLI the package ships', async (t) => {
+  const { cli } = world(t);
+  assert.match((await cli('--help')).out, /^  win-hooks  /m);
+  // An unknown host is the CLI's own usage error on every platform, before it reads any host.
+  const r = await cli('win-hooks', 'status', 'nosuchhost', '--changed-only');
+  assert.equal(r.exit, 2);
+  assert.match(r.err, /usage: win-hooks \[heal\|status\|patch\]/);
+  // npx show-me-the-env win-hooks runs from the published package, so the CLI and every file it
+  // starts must be in the npm payload.
+  const root = path.join(path.dirname(bin), '..');
+  const include = JSON.parse(readFileSync(path.join(root, 'packaging', 'allowlist.json'), 'utf8')).include;
+  const shipped = ['bin', 'src', 'hooks'].flatMap((dir) => readdirSync(path.join(root, 'plugins', 'win-hooks', dir)).map((f) => 'plugins/win-hooks/' + dir + '/' + f));
+  assert.ok(shipped.includes('plugins/win-hooks/bin/win-hooks.mjs'));
+  for (const f of shipped) assert.ok(matchesAllowlist(f, include), f + ' is not in the npm package');
 });
 
 test('a command that needs a profile without one exits 2 and names the fix', async (t) => {
