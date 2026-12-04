@@ -58,23 +58,36 @@ export function shimText(platform, l, name) {
 
 const xmlEscape = (s) => String(s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c])
 
+// A hidden, current-user logon task in the XML schtasks /Create /XML reads. user (DOMAIN\name) binds
+// the trigger and principal to the person registering it, so no administrator right is needed.
+// restart adds the failure-restart policy ({ count, interval }); without it the task runs once.
+export function logonTaskXml({ name, user, description, command, args, restart, runOnBattery = true, executionTimeLimit = "PT0S" }) {
+  assertOwned(name)
+  const who = user ? "<UserId>" + xmlEscape(user) + "</UserId>" : ""
+  const settings = [
+    restart ? "<RestartOnFailure><Interval>" + xmlEscape(restart.interval) + "</Interval><Count>" + Number(restart.count) + "</Count></RestartOnFailure>" : "",
+    "<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>",
+    "<DisallowStartIfOnBatteries>" + !runOnBattery + "</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>" + !runOnBattery + "</StopIfGoingOnBatteries>",
+    restart ? "<StartWhenAvailable>true</StartWhenAvailable>" : "",
+    "<ExecutionTimeLimit>" + xmlEscape(executionTimeLimit) + "</ExecutionTimeLimit><Hidden>true</Hidden><Enabled>true</Enabled>",
+  ].join("")
+  const text = [
+    '<?xml version="1.0" encoding="UTF-16"?>',
+    '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
+    "  <RegistrationInfo><Description>" + xmlEscape(description ?? name + ", registered by agenv") + "</Description></RegistrationInfo>",
+    "  <Triggers><LogonTrigger><Enabled>true</Enabled>" + who + "</LogonTrigger></Triggers>",
+    '  <Principals><Principal id="Author">' + who + "<LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>",
+    "  <Settings>" + settings + "</Settings>",
+    '  <Actions Context="Author"><Exec><Command>' + xmlEscape(command) + "</Command><Arguments>" + xmlEscape(args) + "</Arguments></Exec></Actions>",
+    "</Task>",
+    "",
+  ].join("\r\n")
+  return { kind: "task-xml", text, bytes: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]) }
+}
+
 export function definition(platform, { name, shim, user }) {
   assertOwned(name)
-  if (platform === "win32") {
-    const who = user ? "<UserId>" + xmlEscape(user) + "</UserId>" : ""
-    const text = [
-      '<?xml version="1.0" encoding="UTF-16"?>',
-      '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
-      "  <RegistrationInfo><Description>" + xmlEscape(name) + ", registered by agenv</Description></RegistrationInfo>",
-      "  <Triggers><LogonTrigger><Enabled>true</Enabled>" + who + "</LogonTrigger></Triggers>",
-      '  <Principals><Principal id="Author">' + who + "<LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>",
-      "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Hidden>true</Hidden><Enabled>true</Enabled></Settings>",
-      '  <Actions Context="Author"><Exec><Command>%SystemRoot%\\System32\\conhost.exe</Command><Arguments>--headless %SystemRoot%\\System32\\cmd.exe /d /c "' + xmlEscape(shim) + '"</Arguments></Exec></Actions>',
-      "</Task>",
-      "",
-    ].join("\r\n")
-    return { kind: "task-xml", text, bytes: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]) }
-  }
+  if (platform === "win32") return logonTaskXml({ name, user, command: "%SystemRoot%\\System32\\conhost.exe", args: '--headless %SystemRoot%\\System32\\cmd.exe /d /c "' + shim + '"' })
   if (platform === "linux") {
     const text = ["[Unit]", "Description=" + name + ", registered by agenv", "", "[Service]", "Type=simple", "ExecStart=/bin/sh " + shim, "Restart=no", "", "[Install]", "WantedBy=default.target", ""].join("\n")
     return { kind: "systemd-unit", text, bytes: Buffer.from(text) }

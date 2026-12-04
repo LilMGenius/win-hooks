@@ -13,11 +13,12 @@
 // the machine and proposes the change in its preview. COVERAGE names, for every top-level
 // section a manifest may carry, what save and load do with it or why they do nothing, and
 // uncovered() reports a section neither names, so a new section can no longer go unnoticed.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launchCommand, whichAll } from './adapters.mjs';
 import { freshPath, freshWhich, runSteps } from './lifecycle.mjs';
+import { capture as captureKeepRunning, desiredTask, orphans, readEntry, realHost, taskDifferences, taskXml } from './platform/keep-running.mjs';
 import { isOwnHome } from './platform/own-user.mjs';
 import { expandTokens, run } from './runtime.mjs';
 import { codeLauncher } from '../adapters/vscode/adapter.mjs';
@@ -52,6 +53,7 @@ export const COVERAGE = Object.freeze({
   desktopApps: { save: excluded('a detection list: each app installs through its tool adapter and its settings return as files'), load: excluded('bootstrap.ps1 only printed whether each was found; the tools section installs them') },
   cliProxyApi: { save: excluded('settings the cli-proxy-api adapter and its service task read; the release is pinned under tools'), load: excluded('settings the cli-proxy-api adapter and its service task read; the release is pinned under tools') },
   opencodex: { save: excluded('settings the opencodex adapter reads; the package is pinned under tools'), load: excluded('settings the opencodex adapter reads; the package is pinned under tools') },
+  keepRunning: { save: handled('lists: each task this list registered that the profile lacks joins it (src/platform/keep-running.mjs)'), load: handled('lists: the hidden agenv-<id> logon task, a start until its health answers, and removal of a task whose entry left') },
   derived: { save: excluded('a record of what re-installs reproduce, never captured'), load: excluded('a record of what re-installs reproduce; bootstrap.ps1 step 8b (slides-grab install-runtime) has no agenv port yet') },
 });
 
@@ -300,6 +302,96 @@ const PACKAGE_LISTS = {
   condaEnvs: { exe: 'conda', read: fromCommand(['conda', 'env', 'list', '--json'], (t) => Object.entries(JSON.parse(t).envs_details ?? {}).filter(([, v]) => !v.base).map(([p, v]) => v.name || path.basename(p))), install: null },
 };
 
+// --- keepRunning: the programs a person keeps running across reboots ------------------------
+
+// The machine as keepRunning reads it: ctx.keepRunningHost in a test, else Task Scheduler and the
+// entries' own programs (src/platform/keep-running.mjs realHost).
+function keepHost(ctx) {
+  return ctx.keepRunningHost ?? (ctx.keepRunningHost = realHost(ctx, {
+    exec: (argv, o) => exec(ctx, argv, o),
+    locate: (c) => locate(ctx, c, true),
+    run,
+    writeTemp: (name, bytes) => { const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-task-')); const f = path.join(dir, name); writeFileSync(f, bytes); return f; },
+  }));
+}
+const keepEntries = (p, ctx) => (Array.isArray(p.keepRunning) ? p.keepRunning : []).map((raw) => readEntry(raw, { home: ctx.home, platform: ctx.platform }));
+const registers = (e, ctx) => !e.error && !e.ownedBy && ctx.platform === 'win32';
+const REMOVE = 'remove ';
+
+async function readKeepRunning(ctx, p, { health = true } = {}) {
+  const entries = keepEntries(p, ctx).filter((e) => !e.error);
+  const host = keepHost(ctx);
+  const tasks = ctx.platform === 'win32' ? await host.tasks(entries.flatMap((e) => e.replaces)) : [];
+  const programs = {};
+  const answers = {};
+  for (const e of entries) {
+    if (registers(e, ctx)) programs[e.id] = await host.resolve(e.start[0]);
+    if (health && e.health && (e.ownedBy || ctx.platform === 'win32')) answers[e.id] = await host.health(e.health);
+  }
+  return { ok: true, have: tasks, tasks, programs, answers };
+}
+
+// Whether one entry is as the profile wants it, and why not.
+function keepState(e, r) {
+  if (e.remove) return r.tasks.some((t) => t.name === e.remove) ? { ok: false, why: e.remove + ' is registered and its entry left the profile' } : { ok: true };
+  const answer = e.health ? r.answers[e.id] : { ok: true };
+  if (e.ownedBy) return answer?.ok ? { ok: true } : { ok: false, owned: true, why: e.id + ' does not answer ' + e.health.join(' ') + (answer?.reason ? ' (' + answer.reason + ')' : '') + '; ' + e.ownedBy + ' keeps it running, so agenv registers nothing for it' };
+  const program = r.programs[e.id];
+  if (!program) return { ok: false, missing: true, why: e.start[0] + ' is not on PATH, so the task for ' + e.id + ' has no program to start' };
+  const diff = taskDifferences(r.tasks.find((t) => t.name === e.name), desiredTask(e, program));
+  if (diff.length) return { ok: false, why: e.name + ': ' + diff.join(', ') };
+  if (!answer?.ok) return { ok: false, why: e.id + ' does not answer ' + e.health.join(' ') + (answer?.reason ? ' (' + answer.reason + ')' : '') };
+  const left = e.replaces.filter((n) => r.tasks.some((t) => t.name === n));
+  if (left.length) return { ok: false, why: e.name + ' replaces ' + left.join(', ') + ', still registered' };
+  return { ok: true };
+}
+
+async function applyKeepRunning(ctx, e) {
+  const host = keepHost(ctx);
+  if (e.remove) { const r = await host.unregister(e.remove); return r.ok ? { status: 'satisfied' } : { status: 'failed', reason: r.reason }; }
+  const program = await host.resolve(e.start[0]);
+  if (!program) return { status: 'failed', reason: e.start[0] + ' is not on PATH' };
+  const want = desiredTask(e, program);
+  const tasks = await host.tasks(e.replaces);
+  const have = tasks.find((t) => t.name === e.name);
+  // changeOnlyWhatChanged: a registration that already matches is not written again.
+  if (taskDifferences(have, want).length) {
+    const reg = await host.register(e.name, taskXml(want, host.user).bytes);
+    if (!reg.ok) return { status: 'failed', reason: reg.reason };
+  }
+  let answers = e.health ? await host.health(e.health) : null;
+  if (e.health ? !answers.ok : have?.state !== 'Running') {
+    const started = await host.start(e.name);
+    if (!started.ok) return { status: 'failed', reason: started.reason };
+    for (let waited = 0; e.health && !answers.ok && waited < (ctx.keepRunningWaitMs ?? 30_000); waited += ctx.keepRunningPollMs ?? 2_000) {
+      await new Promise((res) => setTimeout(res, ctx.keepRunningPollMs ?? 2_000));
+      answers = await host.health(e.health);
+    }
+  }
+  if (e.health && !answers.ok) return { status: 'failed', reason: e.name + ' is registered and started, but ' + e.health.join(' ') + ' does not answer' + (answers.reason ? ': ' + answers.reason : '') };
+  // A hand-made task this entry replaces goes only once the agenv- task is there and answering.
+  for (const n of e.replaces) {
+    if (!tasks.some((t) => t.name === n)) continue;
+    const gone = await host.unregister(n);
+    if (!gone.ok) return { status: 'failed', reason: gone.reason };
+  }
+  return { status: 'satisfied' };
+}
+
+// The check verify runs: one row per entry and per task whose entry left, ok or why not.
+export async function checkKeepRunning({ profile, ctx }) {
+  const listed = keepEntries(profile, ctx);
+  const r = await readKeepRunning(ctx, profile);
+  const rows = listed.map((e) => {
+    if (e.error) return { id: e.id, ok: false, why: e.error };
+    if (!e.ownedBy && ctx.platform !== 'win32') return { id: e.id, ok: false, unsupported: true, why: unsupportedKeep(e, ctx) };
+    return { id: e.id, ...keepState(e, r) };
+  });
+  for (const t of orphans(r.tasks, listed.filter((e) => !e.error))) rows.push({ id: t.name, ...keepState({ remove: t.name }, r) });
+  return rows;
+}
+const unsupportedKeep = (e, ctx) => 'keepRunning registers ' + e.id + ' as a logon task on Windows only; on ' + ctx.platform + ' keep it running with your own ' + (ctx.platform === 'darwin' ? 'launchd agent' : 'systemd user unit') + ', or name that owner in ownedBy so agenv only checks it';
+
 export const LISTS = [
   {
     key: 'env',
@@ -522,6 +614,26 @@ export const LISTS = [
     operation: 'configure', resource: (id) => 'config:chrome-extension/' + id.split(' ')[0], permissions: [],
     save: (ctx, { have }) => have,
   },
+  {
+    key: 'keepRunning',
+    // One entry per program; on Windows an entry with a start command is the hidden agenv-<id> logon
+    // task, an entry ownedBy another owner is only checked, and elsewhere a start entry is unsupported.
+    items: (p, ctx) => keepEntries(p, ctx).map((e) => item('keepRunning', e.id, e.error ? { block: { status: 'failed', code: 'entry-invalid', reason: e.error } } : !e.ownedBy && ctx.platform !== 'win32' ? { ...e, block: { status: 'unsupported', code: 'platform', reason: unsupportedKeep(e, ctx) } } : e)),
+    // A task this list registered whose entry left the profile is one more entry: its removal.
+    refine: async (ctx, p, listed) => {
+      if (ctx.platform !== 'win32') return listed;
+      const tasks = await keepHost(ctx).tasks([]);
+      return [...listed, ...orphans(tasks, listed.filter((e) => !e.block)).map((t) => item('keepRunning', REMOVE + t.name, { remove: t.name }))];
+    },
+    entryFor: (ctx, p, id) => (id.startsWith(REMOVE) ? item('keepRunning', id, { remove: id.slice(REMOVE.length) }) : null),
+    read: (ctx, p) => readKeepRunning(ctx, p),
+    saveRead: (ctx, p) => readKeepRunning(ctx, p, { health: false }),
+    present: (e, r) => keepState(e, r).ok,
+    problem: (e, r) => { const s = keepState(e, r); return s.owned || s.missing ? s.why : null; },
+    operation: 'configure', resource: (id) => 'config:keep-running/' + id, permissions: ['write-home'],
+    apply: applyKeepRunning,
+    save: (ctx, { declared, have }) => captureKeepRunning({ declared, tasks: have, home: ctx.home }),
+  },
 ];
 
 function skillArgv(profile, source) {
@@ -614,7 +726,7 @@ export function listAdapter({ profile, ctx }) {
       const spec = LISTS.find((l) => l.key === action.inputs.list);
       // The plan writes a path under the home as {HOME}, so the entry is matched in either form.
       const local = expandTokens(action.inputs.item, { home: ctx.home, cliProxyApiHome: ctx.cliProxyApiHome, windows: ctx.platform === 'win32' });
-      const entry = spec?.items(profile, ctx).find((e) => e.item === action.inputs.item || e.item === local);
+      const entry = spec?.items(profile, ctx).find((e) => e.item === action.inputs.item || e.item === local) ?? spec?.entryFor?.(ctx, profile, action.inputs.item);
       if (!spec?.apply || !entry) return { status: 'failed', summary: 'no list entry ' + action.inputs.list + ' ' + action.inputs.item + ' in this profile' };
       const out = await spec.apply(ctx, { ...entry, profile });
       if (out.gap) return { status: 'unsupported', summary: out.gap };
@@ -646,7 +758,7 @@ export async function readLists({ profile, ctx, file }) {
   for (const spec of LISTS) {
     if (!spec.save || !Array.isArray(declaredAt(spec.key))) continue;
     let r = { ok: true, have: [] };
-    if (spec.read && spec.saveReads !== false) r = await spec.read(ctx, profile).catch((e) => ({ ok: false, reason: e.message }));
+    if (spec.read && spec.saveReads !== false) r = await (spec.saveRead ?? spec.read)(ctx, profile).catch((e) => ({ ok: false, reason: e.message }));
     if (!r.ok) { skipped.push({ key: spec.key, reason: r.reason }); continue; }
     try {
       const next = spec.save(ctx, { declared: declaredAt(spec.key), have: r.have ?? [], file });

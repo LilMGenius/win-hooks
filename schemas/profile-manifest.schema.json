@@ -66,9 +66,56 @@
           }
         }
       }
+    },
+    "keepRunning": {
+      "$comment": "The programs a person keeps running across reboots (docs/CONTRACT.md, Programs kept running). start is registered as the hidden agenv-<id> logon task on Windows; ownedBy names the service or task that already keeps the program running, so agenv only runs its health command.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"
+          },
+          "start": {
+            "$ref": "#/$defs/argv"
+          },
+          "health": {
+            "$ref": "#/$defs/argv"
+          },
+          "ownedBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "replaces": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,128}$"
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
+    "argv": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      }
+    },
     "entry": {
       "type": "object",
       "additionalProperties": false,

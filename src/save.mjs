@@ -180,11 +180,17 @@ function setListAt(manifest, key, values) {
 }
 // A list compares as a set, so the order a person or snapshot.ps1 wrote is no change; a list that
 // changed keeps its remaining entries where they were and adds the new ones sorted at the end.
+// An entry that is an object (a keepRunning program) compares by its JSON text.
+const listKey = (v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
 function nextList(now, values) {
-  const want = new Set(values);
-  const kept = now.filter((v) => want.has(v));
-  return [...new Set([...kept, ...[...want].filter((v) => !now.includes(v)).sort()])];
+  const want = new Map(values.map((v) => [listKey(v), v]));
+  const have = new Set(now.map(listKey));
+  const kept = now.filter((v) => want.has(listKey(v)));
+  const added = [...want.keys()].filter((k) => !have.has(k)).sort().map((k) => want.get(k));
+  const seen = new Set();
+  return [...kept, ...added].filter((v) => !seen.has(listKey(v)) && seen.add(listKey(v)));
 }
+const listHas = (list, v) => list.some((x) => listKey(x) === listKey(v));
 
 // The diff against the data root and its digest; the digest is what a person approves.
 // A held entry is a record the person keeps in the data root itself (an identity or login
@@ -203,8 +209,8 @@ export function preview(prepared) {
   for (const [key, values] of Object.entries(prepared.lists)) {
     const now = Array.isArray(listAt(manifest, key)) ? listAt(manifest, key) : [];
     const next = nextList(now, values);
-    const removed = now.filter((v) => !next.includes(v));
-    const added = next.filter((v) => !now.includes(v));
+    const removed = now.filter((v) => !listHas(next, v));
+    const added = next.filter((v) => !listHas(now, v));
     if (removed.length || added.length) listChanges.push({ key, removed, added });
   }
   // A tool pin is the version load installs, so a pinned tool this machine runs at a newer version
