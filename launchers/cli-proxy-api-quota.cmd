@@ -38,7 +38,10 @@ $rows = foreach ($f in $files) {
         $j = Invoke-RestMethod -Uri $url -TimeoutSec 20 -Headers $headers
         $limits = @($j.limits)
         $all = $limits | Where-Object kind -eq 'weekly_all' | Select-Object -First 1
-        if ($all) { $row['Weekly left'] = [string](100 - $all.percent) + '%'; $row.Resets = & $local $all.resets_at }
+        if ($all) {
+            $row['Weekly left'] = [string](100 - $all.percent) + '%'
+            $row.Resets = if ($agenvQuotaGuard -and $all.resets_at) { ([DateTimeOffset]$all.resets_at).ToUniversalTime().ToString('o') } else { & $local $all.resets_at }
+        }
         $row['Model left'] = (@($limits | Where-Object { $_.scope.model.display_name } | ForEach-Object { $_.scope.model.display_name + ' ' + (100 - $_.percent) + '%' }) -join ', ')
         if ($j.five_hour) { $row['Model left'] = ('5h ' + (100 - [int]$j.five_hour.utilization) + '%, ' + $row['Model left']).TrimEnd(', ') }
         $row.Blocked = (@($limits | Where-Object is_active | Where-Object { $_.percent -ge 100 } | ForEach-Object { if ($_.scope.model.display_name) { $_.scope.model.display_name } else { 'all' } }) -join ', ')
@@ -63,6 +66,8 @@ $rows = foreach ($f in $files) {
     }
     [pscustomobject]$row
 }
+# Machine rows must not wrap an account's reset onto a second line.
+if ($agenvQuotaGuard) { $rows | ForEach-Object { ($_.PSObject.Properties.Value -join ' ') }; exit 0 }
 $rows | Format-Table -AutoSize -Wrap | Out-String -Width 220 | Write-Host
 Write-Host ('Read ' + (Get-Date -Format 'yyyy-MM-dd HH:mm') + '. Left = 100% minus used; times are local.')
 exit 0
