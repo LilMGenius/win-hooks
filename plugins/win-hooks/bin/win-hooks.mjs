@@ -136,6 +136,8 @@ function rootDetail(r) {
   if (r.state === 'shadowing') {
     return 'ranks above the installed ' + r.currentVersion + ', so Codex loads it and finds no plugin there';
   }
+  if (r.state === 'lapsed') return 'a restored copy no session has run from for a week';
+  if (r.state === 'outdated') return 'a restored copy of a version no longer installed; ' + r.currentVersion + ' is installed';
   return (r.state === 'missing' ? 'removed' : 'emptied') + ' while a session may still run from it; '
     + r.currentVersion + ' is installed';
 }
@@ -156,7 +158,7 @@ function report({ host, plugins, incompatible, issues, settings, roots = [], ski
     ...skills.map((s) => [s.state + ' skill', s.name, 'listed by open sessions; installed at ' + s.source.replace(/\\/g, '/')]),
   ];
   const info = roots.filter((r) => r.state === 'restored')
-    .map((r) => ['restored root', rootName(r), 'links to ' + r.currentVersion + ' for the sessions still running from it']);
+    .map((r) => ['restored root', rootName(r), (r.above ? 'a copy of ' : 'links to ') + r.currentVersion + ' for the sessions still running from it']);
   const width = Math.max(0, ...[...rows, ...info].map(([type]) => type.length));
   const line = ([type, subject, detail]) => '  ' + type.padEnd(width) + '  ' + subject + '  ' + detail;
   lines.push(...rows.map(line));

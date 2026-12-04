@@ -20,9 +20,15 @@
 // directory is either a whole older version or an install in progress, and
 // the restored root gets no manifest directory, so it never reads as an
 // installed version. Removing a junction does not follow it.
+//
+// A root that ranks above the installed version is the one Codex loads, so it
+// is restored as a whole copy of the installed version, manifest included, and
+// marked as ours: a later install refreshes the copy, and it is deleted once its
+// record lapses. The root itself is always a real directory, since Codex
+// refuses a plugin root that is a junction ("plugin root is not a directory").
 
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, join, relative, resolve } from 'node:path';
 import { toPosix } from './env.mjs';
 
 // A record outlives the last heal from its root by 7 days. Every prompt of a
@@ -33,6 +39,17 @@ import { toPosix } from './env.mjs';
 // idle gap seen for an open session (CASE-35's ran overnight).
 export const RECORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RECORDS = 'roots.json';
+
+// The file that marks a restored copy and names the installed version it copies.
+const COPY_MARK = '.win-hooks-restored';
+
+// Plugins win-hooks shipped as under an earlier name, keyed <marketplace>/<plugin>:
+// the plugin that carries it now and the folder of that plugin its files moved to.
+// A root of the earlier name is restored from there once the host has removed
+// the earlier plugin (CASE-38).
+const RENAMED = {
+  'show-me-the-env/show-me-the-env': { plugin: 'agenv', dir: 'plugins/win-hooks' },
+};
 
 const lstatOf = (path) => {
   try {
@@ -55,8 +72,18 @@ const isRealDir = (path) => {
   return Boolean(st && st.isDirectory() && !st.isSymbolicLink());
 };
 
-// An installed version: its manifest directory is real, not one of our links.
-const isInstalled = (root, manifest) => isRealDir(join(root, manifest)) && existsSync(join(root, manifest, 'plugin.json'));
+const copiedVersion = (root) => {
+  try {
+    return readFileSync(join(root, COPY_MARK), 'utf8').trim();
+  } catch {
+    return null;
+  }
+};
+
+// An installed version: a real directory whose manifest directory is real, not
+// one of our links, and which is not a copy we restored.
+const isInstalled = (root, manifest) => isRealDir(root) && isRealDir(join(root, manifest))
+  && existsSync(join(root, manifest, 'plugin.json')) && copiedVersion(root) === null;
 
 // Empty, or holding nothing but links: what an upgrade left of a version.
 const isEmptied = (root, manifest) => isRealDir(root) && !isInstalled(root, manifest)
@@ -98,6 +125,18 @@ function newestInstalled(base, manifest) {
 
 const linkable = (current, manifest) =>
   childNames(current).filter((name) => name !== manifest && isRealDir(join(current, name)));
+
+// What a root of this place runs once restored: the newest installed version
+// of the same plugin, or of the plugin it was renamed to. `same` says which,
+// since only a version of the same plugin ranks against it.
+function installedFor(host, place) {
+  const current = newestInstalled(place.base, host.manifestDir);
+  if (current) return { dir: current, version: basename(current), same: true };
+  const renamed = RENAMED[place.marketplace + '/' + place.plugin];
+  const now = renamed && newestInstalled(join(host.cacheDir, place.marketplace, renamed.plugin), host.manifestDir);
+  if (!now || !isRealDir(join(now, renamed.dir))) return null;
+  return { dir: join(now, renamed.dir), version: renamed.plugin + '/' + basename(now), same: false };
+}
 
 // -- Which version a host loads ----------------------------------------
 
@@ -148,13 +187,15 @@ export function compareVersions(a, b) {
 const outranks = (host, version, installed) => host.loadsHighestVersion
   && (version === 'local' || (installed !== 'local' && compareVersions(version, installed) > 0));
 
-// Where a root sits in a host's cache: <marketplace>/<plugin>/<version>.
+// Where a root sits in a host's cache: <marketplace>/<plugin>/<version>, or a
+// folder inside one, whose version root is then `root`.
 function placeOf(host, root) {
   if (!host.cacheDir) return null;
   const parts = toPosix(relative(host.cacheDir, root)).split('/');
-  if (parts.length !== 3 || parts.some((p) => !p || p === '..')) return null;
+  if (parts.length < 3 || parts.some((p) => !p || p === '..')) return null;
   const [marketplace, plugin, version] = parts;
-  return { marketplace, plugin, version, base: dirname(resolve(root)) };
+  const base = join(resolve(host.cacheDir), marketplace, plugin);
+  return { marketplace, plugin, version, base, root: join(base, version) };
 }
 
 // -- Records -----------------------------------------------------------
@@ -186,7 +227,10 @@ function readRecords(host, now) {
 // nobody runs any more.
 export function recordRoot(host, root, now = Date.now()) {
   const roots = [...installedRoots(host)];
-  if (placeOf(host, root)) roots.push(root);
+  // A copy we restored is never recorded, so it lapses with the sessions it
+  // was restored for even while the host keeps loading it.
+  const place = placeOf(host, root);
+  if (place && copiedVersion(place.root) === null) roots.push(place.root);
   if (!roots.length) return;
   try {
     const records = readRecords(host, now);
@@ -218,80 +262,116 @@ function installedRoots(host) {
 
 // Every root a live session may still run from that does not hold a working
 // copy, plus the ones already restored. `state` is `missing` (removed whole,
-// known from a record), `emptied` (left on disk with no working links),
-// `restored`, or `shadowing` (empty or links only, and ranked above the
-// installed version, so the host loads it instead). Reads only: `status`
-// reports from this.
+// known from a record, or a junction the host refuses as a root), `emptied`
+// (left on disk with no working links), `restored`, `outdated` (a copy of a
+// version no longer installed), `lapsed` (a copy whose record expired) or
+// `shadowing` (empty or links only, ranked above the installed version, and
+// named by no record, so the host loads it in place of the install). `above`
+// says the root ranks above the installed version and is restored as a copy.
+// Reads only: `status` reports from this.
 export function staleRoots(host, now = Date.now()) {
   const manifest = host.manifestDir;
   if (!host.cacheDir || !manifest) return [];
+  const records = readRecords(host, now);
+  const recorded = new Set(Object.keys(records).map((r) => toPosix(resolve(r)).toLowerCase()));
   const found = new Map();
   const add = (root, current, state) => {
     const place = placeOf(host, root);
     const key = toPosix(resolve(root)).toLowerCase();
     if (!place || found.has(key)) return;
-    found.set(key, { ...place, root, current, currentVersion: current.slice(place.base.length + 1), state });
+    const above = current.same && outranks(host, place.version, current.version);
+    found.set(key, { ...place, root, current: current.dir, currentVersion: current.version, above, state });
   };
 
   for (const marketplace of childNames(host.cacheDir)) {
     for (const plugin of childNames(join(host.cacheDir, marketplace))) {
       const base = join(host.cacheDir, marketplace, plugin);
-      const current = newestInstalled(base, manifest);
-      if (!current) continue;
       for (const name of childNames(base).filter((n) => !n.startsWith('.'))) {
         const root = join(base, name);
-        if (!isEmptied(root, manifest)) continue;
-        if (outranks(host, name, current.slice(base.length + 1))) {
-          add(root, current, 'shadowing');
+        const current = installedFor(host, placeOf(host, root));
+        if (!current) continue;
+        const isRecorded = recorded.has(toPosix(resolve(root)).toLowerCase());
+        const copied = copiedVersion(root);
+        if (copied !== null && isRealDir(root)) {
+          add(root, current, !isRecorded ? 'lapsed' : copied === current.version ? 'restored' : 'outdated');
           continue;
         }
-        const whole = linkable(current, manifest).every((n) => linkedTo(join(root, n), join(current, n)));
+        if (lstatOf(root)?.isSymbolicLink()) {
+          if (isRecorded) add(root, current, 'missing');
+          continue;
+        }
+        if (!isEmptied(root, manifest)) continue;
+        if (current.same && outranks(host, name, current.version)) {
+          add(root, current, isRecorded ? 'missing' : 'shadowing');
+          continue;
+        }
+        const whole = linkable(current.dir, manifest).every((n) => linkedTo(join(root, n), join(current.dir, n)));
         add(root, current, whole ? 'restored' : 'emptied');
       }
     }
   }
 
-  // Only a version of a plugin still installed is restored: an uninstall
-  // leaves nothing newer to run. A version above the installed one is not
-  // restored either, since the host would load it in place of the install.
-  for (const root of Object.keys(readRecords(host, now))) {
+  // Only a version of a plugin still installed, or renamed to one, is
+  // restored: an uninstall leaves nothing newer to run.
+  for (const root of Object.keys(records)) {
     const place = placeOf(host, root);
     if (!place || lstatOf(root)) continue;
-    const current = newestInstalled(place.base, manifest);
-    if (current && !outranks(host, place.version, current.slice(place.base.length + 1))) {
-      add(resolve(root), current, 'missing');
-    }
+    const current = installedFor(host, place);
+    if (current) add(resolve(root), current, 'missing');
   }
   return [...found.values()];
 }
 
+// Take away a root whatever is in it, without following a link out of it.
+function clear(root) {
+  const st = lstatOf(root);
+  if (!st) return;
+  if (st.isSymbolicLink()) unlinkSync(root);
+  else rmSync(root, { recursive: true, force: true });
+}
+
+// A whole copy of the installed version, built beside the root and renamed
+// into place, so a host never reads half of one.
+function copyInto(root, current, version) {
+  const tmp = root + '.win-hooks-' + process.pid;
+  rmSync(tmp, { recursive: true, force: true });
+  cpSync(current, tmp, { recursive: true });
+  writeFileSync(join(tmp, COPY_MARK), version + '\n');
+  clear(root);
+  renameSync(tmp, root);
+}
+
 // Restore every root staleRoots finds broken, and take away every one that
-// shadows the installed version; returns one line per root.
+// shadows the installed version or outlived its record; returns one line per root.
 export function restoreStaleRoots(host, now = Date.now()) {
   const lines = [];
   for (const s of staleRoots(host, now)) {
     if (s.state === 'restored') continue;
-    if (s.state === 'shadowing') {
+    if (s.state === 'shadowing' || s.state === 'lapsed') {
       try {
-        for (const name of childNames(s.root)) unlinkSync(join(s.root, name));
-        rmdirSync(s.root);
+        clear(s.root);
       } catch (e) {
         lines.push('could not remove ' + s.plugin + '/' + s.version + ' - ' + e.message);
         continue;
       }
-      lines.push('removed ' + s.plugin + '/' + s.version + ', which ranked above the installed '
-        + s.currentVersion + ' so the host loaded it instead (' + s.marketplace + ')');
+      lines.push('removed ' + s.plugin + '/' + s.version + (s.state === 'lapsed'
+        ? ', a restored copy no session has run from for a week ('
+        : ', which ranked above the installed ' + s.currentVersion + ' so the host loaded it instead (') + s.marketplace + ')');
       continue;
     }
     try {
-      mkdirSync(s.root, { recursive: true });
-      for (const name of linkable(s.current, host.manifestDir)) linkTo(join(s.root, name), join(s.current, name));
+      if (s.above) copyInto(s.root, s.current, s.currentVersion);
+      else {
+        if (lstatOf(s.root)?.isSymbolicLink()) unlinkSync(s.root);
+        mkdirSync(s.root, { recursive: true });
+        for (const name of linkable(s.current, host.manifestDir)) linkTo(join(s.root, name), join(s.current, name));
+      }
     } catch (e) {
       lines.push('could not restore ' + s.plugin + '/' + s.version + ' - ' + e.message);
       continue;
     }
-    lines.push((s.state === 'missing' ? 'restored removed root ' : 'relinked ') + s.plugin + '/' + s.version
-      + ' to ' + s.currentVersion + ' for the sessions still running from it (' + s.marketplace + ')');
+    lines.push((s.state === 'missing' ? 'restored removed root ' : s.above ? 'recopied ' : 'relinked ') + s.plugin + '/' + s.version
+      + (s.above ? ' as a copy of ' : ' to ') + s.currentVersion + ' for the sessions still running from it (' + s.marketplace + ')');
   }
   return lines;
 }

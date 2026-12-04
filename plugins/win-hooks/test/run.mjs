@@ -726,12 +726,12 @@ test('CASE-35: a version directory a live session still runs from is linked to t
 // as installed. Its own sessions' hooks name the root it was loaded from.
 const CACHE_OF = { codex: ['.codex/plugins/cache', '.codex-plugin'], claude: ['.claude/plugins/cache', '.claude-plugin'] };
 
-function stageWinHooks(sb, host, version) {
+function stageWinHooks(sb, host, version, { plugin = 'win-hooks/win-hooks', dir = '' } = {}) {
   const [cache, manifest] = CACHE_OF[host];
-  const root = join(sb.home, cache, 'win-hooks/win-hooks', version);
-  for (const dir of ['bin', 'src', 'hooks']) cpSync(join(REPO, dir), join(root, dir), { recursive: true });
+  const root = join(sb.home, cache, plugin, version);
+  for (const part of ['bin', 'src', 'hooks']) cpSync(join(REPO, part), join(root, dir, part), { recursive: true });
   mkdirSync(join(root, manifest), { recursive: true });
-  writeFileSync(join(root, manifest, 'plugin.json'), JSON.stringify({ name: 'win-hooks', version }));
+  writeFileSync(join(root, manifest, 'plugin.json'), JSON.stringify({ name: plugin.split('/')[1], version }));
   return root;
 }
 
@@ -867,10 +867,13 @@ test('CASE-36: versions rank the way Codex ranks them when it picks the one to l
   assert(compareVersions('1.2.3', '1.2.3') === 0, 'a version ranks equal to itself');
 });
 
-// Measured 2026-12-02: openai-curated-remote moved visualize back from 1.0.109
-// to 1.0.89. Every heal restored 1.0.109, Codex loaded it as the highest
-// version, found no plugin.json, and its next startup sync removed it again.
-test('CASE-36: a root above the installed version is never restored, and one restored is taken away', (sb) => {
+// Measured 2026-12-05: show-me-the-env moved from 1.18.0 to 0.96.6, Codex
+// removed 1.18.0, and every session still running from it failed its hooks,
+// because a root above the installed version was never restored. A junction
+// put there by hand made Codex fail the hook with "plugin root is not a
+// directory", so the restore is a real directory: a whole copy of the
+// installed version, manifest included, since Codex loads the highest version.
+test('CASE-36: a recorded root above the installed version is restored as a real copy', (sb) => {
   sb.install('shScript', 'case36down', 'codex');
   const newer = stageCodexCache(sb, '1.0.109');
   sb.run('heal', 'codex');
@@ -878,10 +881,41 @@ test('CASE-36: a root above the installed version is never restored, and one res
   rmSync(newer, { recursive: true, force: true });
   const installed = stageCodexCache(sb, '1.0.89');
   sb.run('heal', 'codex', '--changed-only');
-  assert(!existsSync(newer), 'a root above the installed version must not be restored, Codex would load it');
+  const isRealCopy = () => lstatSync(newer).isDirectory() && !lstatSync(newer).isSymbolicLink()
+    && !lstatSync(join(newer, 'components')).isSymbolicLink() && existsSync(join(newer, '.codex-plugin/plugin.json'));
+  assert(existsSync(newer) && isRealCopy(), 'the root above the install must come back as a real directory holding a copy and its manifest');
+  assert(runFrom(newer).stdout.includes('ran 1.0.89'), 'the session\'s hook should run the installed version');
   healthy(sb, 'codex');
 
-  // A root an earlier release restored there is taken away.
+  // A junction made in its place by hand is replaced by a real copy.
+  rmSync(newer, { recursive: true, force: true });
+  symlinkSync(installed, newer, 'junction');
+  sb.run('heal', 'codex', '--changed-only');
+  assert(isRealCopy(), 'a junction root must be replaced by a real directory');
+
+  // The next install refreshes the copy.
+  rmSync(installed, { recursive: true, force: true });
+  const next = stageCodexCache(sb, '1.0.90');
+  sb.run('heal', 'codex', '--changed-only');
+  assert(runFrom(newer).stdout.includes('ran 1.0.90'), 'the copy should follow the newly installed version');
+
+  // Once no session has run from it for a week the copy is deleted.
+  writeFileSync(join(sb.home, '.codex/win-hooks/roots.json'), JSON.stringify({
+    [newer.replace(/\\/g, '/')]: new Date(Date.now() - 8 * 86400000).toISOString(),
+  }));
+  sb.run('heal', 'codex', '--changed-only');
+  assert(!existsSync(newer), 'a copy whose record lapsed must be removed');
+  assert(existsSync(join(next, 'components/check/dist/cli.js')), 'removing it must leave the install whole');
+});
+
+// Measured 2026-12-02: openai-curated-remote moved visualize back from 1.0.109
+// to 1.0.89. Every heal restored 1.0.109 as links, Codex loaded it as the
+// highest version, found no plugin.json, and its next startup sync removed it.
+test('CASE-36: a links-only root above the installed version that no record names is taken away', (sb) => {
+  sb.install('shScript', 'case36shadow', 'codex');
+  const installed = stageCodexCache(sb, '1.0.89');
+  sb.run('heal', 'codex');
+  const newer = join(dirname(installed), '1.0.109');
   mkdirSync(newer);
   symlinkSync(join(installed, 'components'), join(newer, 'components'), 'junction');
   const status = statusOf(sb, 'codex');
@@ -892,6 +926,27 @@ test('CASE-36: a root above the installed version is never restored, and one res
   assert(existsSync(join(installed, 'components/check/dist/cli.js')), 'removing it must not follow its links');
   healthy(sb, 'codex');
 });
+
+// win-hooks shipped as the plugin show-me-the-env until it moved into agenv,
+// at plugins/win-hooks of the same repository (CASE-38).
+for (const host of ['codex', 'claude']) {
+  test('CASE-38: a ' + host + ' root of the earlier plugin name is restored from the plugin that carries win-hooks now', (sb) => {
+    const hostArgs = host === 'codex' ? ['codex'] : [];
+    const old = stageWinHooks(sb, host, '1.18.0', { plugin: 'show-me-the-env/show-me-the-env' });
+    sb.runAt(old, 'heal', ...hostArgs, '--announce');
+    const now = stageWinHooks(sb, host, '0.97.0', { plugin: 'show-me-the-env/agenv', dir: 'plugins/win-hooks' });
+    rmSync(dirname(old), { recursive: true, force: true });
+
+    const healed = sb.runAt(join(now, 'plugins/win-hooks'), 'heal', ...hostArgs, '--changed-only').out;
+    assert(healed.includes('1.18.0'), 'the restore should be reported, got: ' + healed);
+    assert(lstatSync(old).isDirectory() && !lstatSync(old).isSymbolicLink(), 'the restored root must be a real directory');
+    const r = replayHook(sb, old, 'heal', ...hostArgs, '--changed-only');
+    assert(r.status === 0, 'the session\'s hook should run the win-hooks agenv carries, got ' + r.status + ': ' + r.stdout + r.stderr);
+    const roots = JSON.parse(read(join(sb.home, CACHE_OF[host][0], '../../win-hooks/roots.json')));
+    assert(Object.keys(roots).some((root) => root.endsWith('/show-me-the-env/agenv/0.97.0')),
+      'a heal from a folder inside a version root records the version root, got ' + Object.keys(roots));
+  });
+}
 
 summarize('win-hooks test suite', {
   'CASE-14': 'a work principle - never repair a machine by hand - not a code path a test can exercise',
