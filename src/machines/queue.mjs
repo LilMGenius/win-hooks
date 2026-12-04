@@ -395,12 +395,30 @@ function saveState(file, state) {
   fs.renameSync(tmp, file);
 }
 
+// The lists a person changes while the watcher runs, by editing the state file between passes. A pass works on the copy it read at its
+// start, so an edit made while it ran was written over at its next save: on 2026-12-04 09:33 a pass that had read the state before six
+// units were held launched them and saved the state without their holds. A save takes the additions and removals made on disk since the
+// pass last read or wrote the lists (base), and a launch reads the lists on disk once more just before it starts its session.
+const PERSON_LISTS = ['hold', 'skip'];
+const listsOf = (state) => Object.fromEntries(PERSON_LISTS.map((k) => [k, new Set(state[k] ?? [])]));
+function mergePersonLists(st, disk, base) {
+  for (const k of PERSON_LISTS) {
+    const now = new Set(disk[k] ?? []);
+    const added = [...now].filter((x) => !base[k].has(x));
+    const removed = new Set([...base[k]].filter((x) => !now.has(x)));
+    st[k] = [...new Set([...(st[k] ?? []), ...added])].filter((x) => !removed.has(x));
+    base[k] = new Set(st[k]);
+  }
+}
+
 // One pass. io is the runner side (session.mjs) and git; a test passes its own. Returns what the pass did, or in shadow mode what it would.
 export async function fillPass({ fleet, queueFile, options = {}, shadow = false, io, onLine = () => {} }) {
   const say = (s) => { const line = stamp() + ' ' + (shadow ? 'shadow ' : '') + s; if (!shadow) fs.appendFileSync(fleet.log, line + '\n'); onLine(line); };
   const q = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
-  const st = applyOptions(loadState(fleet.state), { skip: list(options.skip), hold: list(options.hold), release: list(options.release), retry: list(options.retry) });
-  const save = () => { if (!shadow) saveState(fleet.state, st); };
+  const loaded = loadState(fleet.state);
+  const base = listsOf(loaded);
+  const st = applyOptions(loaded, { skip: list(options.skip), hold: list(options.hold), release: list(options.release), retry: list(options.retry) });
+  const save = () => { if (shadow) return; mergePersonLists(st, loadState(fleet.state), base); saveState(fleet.state, st); };
   const unitOf = Object.fromEntries(q.units.map((u) => [u.id, u]));
   const runnerOf = (id) => fleet.runners.find((r) => r.id === id);
   const place = Object.fromEntries(list(options.place).map((x) => x.split('=')));
@@ -543,6 +561,8 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     const { unit: u, runner } = p;
     const name = names[u.id], minutes = u.minutes ?? 60;
     if (p.inputs.shared.some((rel) => !sharedAt[runner + ' ' + rel])) { say('launch HELD ' + u.id + ': its shared input could not be placed on ' + runner); return; }
+    const onDisk = listsOf(loadState(fleet.state));
+    if (onDisk.hold.has(u.id) || onDisk.skip.has(u.id)) { say('launch HELD ' + u.id + ': ' + (onDisk.hold.has(u.id) ? 'held' : 'skipped') + ' in the state file while this pass ran'); return; }
     const chosen = pickModel(u, fleet.models, { claudeShareLeft: shareLeft(fleet.models.shareFile), effortPin: pins[u.id] ?? u.effort ?? null, throttled: st.throttled ?? {} });
     say('pick ' + u.id + ' -> ' + chosen.model + ' ' + chosen.effort + ': ' + chosen.basis);
     if (chosen.held) { say('launch HELD ' + u.id + ': a visual unit would start on ' + chosen.model + ', not Fable'); return; }

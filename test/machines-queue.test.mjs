@@ -534,3 +534,23 @@ test('unreachable runner: a session status read whose ssh did not connect keeps 
   assert.equal(state.launched.U1.ended, undefined);
   assert.equal(state.cut?.U1, undefined);
 });
+
+test('state edits during a pass: a hold, skip or release written while a pass runs holds for that pass and survives its save', async (t) => {
+  // 2026-12-04 09:33: a pass that had read the state before six units were held launched them and saved the state without their holds.
+  const w = world(t);
+  w.units([unit('U1'), unit('U2'), unit('U3'), unit('U4')]);
+  const fleet = w.fleet();
+  writeFileSync(fleet.state, JSON.stringify({ launched: {}, skip: [], hold: ['U3'] }));
+  // Another process edits the state after the pass read it: U1 held, U2 skipped, U3 released.
+  const edit = () => { const s = JSON.parse(readFileSync(fleet.state, 'utf8')); s.hold = ['U1']; s.skip = ['U2']; writeFileSync(fleet.state, JSON.stringify(s)); };
+  const io = w.io({ readLoads: async () => { edit(); return { 'RUNNER-A': load(0), 'RUNNER-B': load(0) }; } });
+  const r = await fillPass({ fleet, queueFile: w.queueFile, io });
+  assert.deepEqual(w.calls.started.map((s) => s.name), ['u4'], 'the held and the skipped unit do not start; the released one waits for the next pass');
+  assert.deepEqual(r.launched, ['U4']);
+  const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.deepEqual(state.hold, ['U1']);
+  assert.deepEqual(state.skip, ['U2']);
+  assert.equal(state.launched.U4.name, 'u4');
+  const next = await fillPass({ fleet, queueFile: w.queueFile, io: w.io({ readLoads: async () => ({ 'RUNNER-A': load(0), 'RUNNER-B': load(0) }) }) });
+  assert.deepEqual(next.launched, ['U3'], 'the released unit starts on the next pass');
+});
