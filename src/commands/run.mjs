@@ -11,6 +11,7 @@ import { fillPass, readFleet, watchQueue } from '../machines/queue.mjs';
 import { keepRoutes } from '../machines/routes.mjs';
 import { fetchSession, readLoads, runnerIo, runnerTools, sessionStatus, startSession } from '../machines/session.mjs';
 import { gitIn } from '../git.mjs';
+import { acquire } from '../locks.mjs';
 import { installStepsOf, UsageError } from './context.mjs';
 
 const USAGE = 'usage: agenv run --host <ssh host | local> --runner-root <folder on that machine> [--lanes <n>] [--install "<command>"]... [--no-install] [--commit <sha>] [--holder <name>] [--timeout <minutes>] [--wait <minutes>] [--receipt <file>] <worktree> -- <command and arguments>\n       agenv run --show --host <ssh host | local> --runner-root <folder> [--lanes <n>]';
@@ -71,14 +72,29 @@ function fleetOf(values, m, queueFile) {
   try { return readFleet(fleetFileOf(values, m), { queueFile, home: m.home }); } catch (e) { throw new UsageError(e.message + '\n' + FLEET_USAGE); }
 }
 
+// The routes keeper and the queue watcher each run once per settings file on a machine: a copy
+// started while another holds the lock (a logon task beside a hand-started one, a second task run)
+// exits before it touches a port, a tunnel or the state, with EXIT_HELD, so a task's failure
+// restart tries again each minute and takes over once the other copy ends. The lock is
+// proper-lockfile's (src/locks.mjs), refreshed while its holder lives and stale 10 s after it dies.
+export const EXIT_HELD = 75;
+async function once(m, key) {
+  try { return await acquire([key], { lockRoot: path.join(m.stateRoot, 'locks'), retries: 0 }); }
+  catch (e) { if (e.code === 'ELOCKED') return null; throw e; }
+}
+const held = (what, file) => ({ status: 'conflict', exitCode: EXIT_HELD, lines: ['agenv run ' + what + ': another copy already runs for ' + file + '; this one exits and changes nothing'] });
+
 // --routes runs until stopped, like --watch: the relays answer and the tunnels are kept up while it runs.
 async function routesCommand(values, m) {
   const fleet = fleetOf(values, m);
   if (!fleet.relays.length && !fleet.tunnels.length) throw new UsageError('The fleet settings name no relays and no tunnels for --routes to keep.\n' + FLEET_USAGE);
+  const release = await once(m, 'run --routes ' + fleetFileOf(values, m).toLowerCase());
+  if (!release) return held('--routes', fleetFileOf(values, m));
   const lines = [];
   const onLine = (line) => (m.live && !values.json ? m.live(line + '\n') : lines.push(line));
   try { await keepRoutes({ fleet, tools: await runnerTools(m.env), env: m.env, signal: m.signal, onLine }); }
   catch (e) { return { status: 'failed', exitCode: 1, error: e.message, lines: [...lines, 'agenv run --routes: ' + e.message] }; }
+  finally { await release(); }
   return { status: 'cancelled', exitCode: 130, lines };
 }
 
@@ -92,7 +108,12 @@ async function fleetCommand(values, m) {
     const options = { skip: values.skip, hold: values.hold, release: values.release, retry: values.retry, only: values.only, place: values.place, cap: values.cap, effort: values.effort };
     if (options.cap !== undefined && !(Number(options.cap) > 0)) throw new UsageError('--cap takes a number above 0, got ' + options.cap);
     const ctx = { fleet, fleetFile: fleetFileOf(values, m), home: m.home, queueFile, options, shadow: Boolean(values.shadow), io, onLine };
-    if (values.watch) { await watchQueue(ctx, { signal: m.signal }); return { status: 'cancelled', exitCode: 130, lines }; }
+    if (values.watch) {
+      const release = await once(m, 'run --queue --watch ' + queueFile.toLowerCase());
+      if (!release) return held('--queue --watch', queueFile);
+      try { await watchQueue(ctx, { signal: m.signal }); } finally { await release(); }
+      return { status: 'cancelled', exitCode: 130, lines };
+    }
     try {
       const pass = await fillPass(ctx);
       return { status: 'satisfied', exitCode: 0, pass, lines };
