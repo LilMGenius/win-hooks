@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.3": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "a row's own model wins and a failed route stays throttled",
+          "breaking": false,
+          "bullets": [
+            "A row naming gpt-* or grok-*, or opus/sonnet with modelPinned, runs on that model under the Claude reserve; a row model that ended a session on a 429 within 30 min holds the unit",
+            "A session ending on \"the model route failed\", billing_exhausted or a hard lock marks its model throttled in the state file, so a restarted watch keeps the mark (2026-12-05 01:25-02:37: 80 sessions on a hard-locked ChatGPT account ended so, none marked GPT, and each next pick chose GPT again)",
+            "When the reserve's fallback is hot, the model whenThrottled names for that fallback takes the unit, and grok-* sessions use the opencodex route"
+          ]
+        }
+      ]
+    },
     "0.97.2": {
       "commits": [
         {

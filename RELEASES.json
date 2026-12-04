@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.97.3",
+      "tag": "v0.97.3",
+      "at": "2026-12-05T03:01:07+09:00",
+      "through": "8c5aa1ca50a1550f885dcb64e90468c67f2a32c3",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "a row's own model wins and a failed route stays throttled",
+          "breaking": false,
+          "sha": "8c5aa1ca50a1550f885dcb64e90468c67f2a32c3"
+        }
+      ]
+    },
+    {
       "version": "0.97.2",
       "tag": "v0.97.2",
       "at": "2026-12-05T01:04:38+09:00",
