@@ -18,13 +18,13 @@
 4. **src/verify.mjs** — new issue type → add the check.
 5. **test/run.mjs** — new CASE → a fixture in `test/fixtures.mjs` and a test, in the same commit.
 6. **Cross-check** — the issue-type vocabulary matches between `src/verify.mjs` and SKILL.md.
-7. **Version, descriptions, keywords** — `package.json` is the SSOT for all of them; run `node scripts/sync-manifests.mjs`, which also writes the version into the repository root's `.claude-plugin/marketplace.json`. New detection or repair capability is `feat:` (minor); fixing existing detection, docs, and refactors are patch.
+7. **Version, descriptions, keywords** — `package.json` is the SSOT for all of them; run `node scripts/sync-manifests.mjs`, which also writes the version into the repository root's `.claude-plugin/marketplace.json`. The version itself is the repository's and only the version commit changes it. New detection or repair capability is `feat:` (minor); fixing existing detection, docs, and refactors are patch.
 
 ### Commits and releases
 
 **Commit messages:** a `type(scope): problem` subject of at most 72 characters, then one bullet per line, no wrapping inside a bullet, no co-author tags, no version-bump lines. The repository root's `hooks/commit-msg` checks each commit, and `.github/workflows/commits.yml` every pushed one.
 
-**Releases.** This plugin ships from `plugins/win-hooks` of show-me-the-env, whose release workflow versions the repository as a whole. The plugin keeps its own version in `package.json`, and the hosts read it from the manifests. The show-me-the-env package on npm carries this plugin's `bin/`, `hooks/`, `src/` and `package.json`: `agenv win-hooks` (`npx show-me-the-env win-hooks`) starts its CLI with every word and flag after the name, and agenv's win-hooks adapter detects and repairs through the same CLI and reads its version from that `package.json`. win-hooks published `@lilmgenius/win-hooks` to npm from its own tags up to 1.17.0; that workflow and its runbook stay on the branch `win-hooks/20261203-130954`, and nothing in this repository publishes that package.
+**Releases.** This plugin ships from `plugins/win-hooks` of show-me-the-env, whose release workflow versions the repository as a whole. The plugin carries the repository's version: the version commit (`tools/release/release.mjs`) writes it into this `package.json`, the manifests and the marketplace entry, the hosts read it from the manifests, and the root `scripts/package-check.mjs` fails when any of them differs from the root `package.json`. The show-me-the-env package on npm carries this plugin's `bin/`, `hooks/`, `src/` and `package.json`: `agenv win-hooks` (`npx show-me-the-env win-hooks`) starts its CLI with every word and flag after the name, and agenv's win-hooks adapter detects and repairs through the same CLI and reads its version from that `package.json`. win-hooks published `@lilmgenius/win-hooks` to npm from its own tags up to 1.17.0; that workflow and its runbook stay on the branch `win-hooks/20261203-130954`, and nothing in this repository publishes that package (`package.json` is `private`).
 
 ---
 
