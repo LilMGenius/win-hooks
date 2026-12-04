@@ -1,6 +1,38 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.0": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "a session root above the installed version stayed gone",
+          "breaking": false,
+          "bullets": [
+            "show-me-the-env went from 1.18.0 to 0.96.6, Codex removed 1.18.0, and the sessions still running from it failed every hook, because stale.mjs never restored a recorded root that ranks above the installed one",
+            "Such a root now comes back as a real directory holding a whole copy of the installed version, manifest included, since Codex loads the highest version and refuses a junction root (\"plugin root is not a directory\"); a .win-hooks-restored file marks the copy, the next install recopies it (outdated root) and it is removed once its record lapses (lapsed root)",
+            "A junction in place of a recorded root is replaced the same way, and a links-only root above the install that no record names is still removed as shadowing",
+            "A root of the earlier plugin show-me-the-env@show-me-the-env is restored from plugins/win-hooks of the newest agenv install (CASE-38), and a heal run from a folder inside a version root records that version root",
+            "The CASE-36 and new CASE-38 tests failed 3 of 66 on the previous stale.mjs and pass 68 of 68 now; the case catalogue, the patch skill's symptom table and the gap table follow"
+          ]
+        },
+        {
+          "type": "feat",
+          "scope": "plugin",
+          "subject": "win-hooks shipped as a second plugin beside agenv",
+          "breaking": false,
+          "bullets": [
+            "The repository root is the one plugin, agenv@show-me-the-env: .codex-plugin/plugin.json joins .claude-plugin/plugin.json, both declare the win-hooks hook files under plugins/win-hooks/hooks and every skill, so the patch skill reads agenv:patch",
+            "Both marketplaces list only agenv, sourced from the root; the show-me-the-env and win-hooks entries and the nested manifests are gone, and the nested package.json names no version, since win-hooks carries the package's",
+            "The hook commands start ${PLUGIN_ROOT}/plugins/win-hooks/hooks/run-hook.cmd, and a win-hooks test fails when a root manifest or a hook command names a file the plugin does not carry",
+            "skills/patch holds the skill with an agents/openai.yaml, and win-hooks never patches itself under the agenv name either",
+            "agenv's win-hooks adapter activates agenv@show-me-the-env, counts an install under either earlier name as active, and reads the version from the package's own package.json",
+            "sync-manifests keeps only the README one-liner, since win-hooks has no manifest of its own; the READMEs, the win-hooks AGENTS.md and the npm file list follow",
+            "Codex plugin add agenv@show-me-the-env from a local marketplace installed one plugin listing all six skills, and claude plugin validate passed with both hooks and agenv:patch"
+          ]
+        }
+      ]
+    },
     "0.96.6": {
       "commits": [
         {
