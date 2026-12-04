@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.96.2",
+      "tag": "v0.96.2",
+      "at": "2026-12-04T14:14:41+09:00",
+      "through": "b33e3cfa62ef2d3e0bab698064b47a3709a7d89e",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "two profile files for one live file could race under --jobs",
+          "breaking": false,
+          "sha": "b33e3cfa62ef2d3e0bab698064b47a3709a7d89e"
+        }
+      ]
+    },
+    {
       "version": "0.96.1",
       "tag": "v0.96.1",
       "at": "2026-12-04T14:02:18+09:00",

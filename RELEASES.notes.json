@@ -1,6 +1,22 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.96.2": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "load",
+          "subject": "two profile files for one live file could race under --jobs",
+          "breaking": false,
+          "bullets": [
+            "Each file write also holds its live file as a resource key (file: and the target, with the home as {HOME}), so the executor never runs two writes of one file at once and the locks cover it across processes; the later write in plan order stops as a conflict at every --jobs value",
+            "The files adapter takes its own config: key from the action instead of the first key",
+            "test/load.test.mjs: two entries for one live file share a key and end changed then conflict, with the same live bytes, at --jobs 1 and in four --jobs 4 runs; red before the load change",
+            "test/cases/performance.mjs: the overlap check's receipt keeps the results behind each distinct outcome, which the one divergent qa run lacked"
+          ]
+        }
+      ]
+    },
     "0.96.1": {
       "commits": [
         {
