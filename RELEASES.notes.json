@@ -1,6 +1,45 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.96.6": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "the show-me-the-env plugin described only win-hooks",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks package.json description and longDescription now say what show-me-the-env does, from the root README's first lines, and sync-manifests copied them into both manifests, the marketplace card and the plugin README's bold line",
+            "package.json is private, so the deprecated @lilmgenius/win-hooks is never published again; its name, the hooks and every path stay as they were",
+            "AGENTS.md says the plugin carries the repository's version, written by the version commit and checked by package-check",
+            "sync-manifests --check is in sync and the win-hooks suite passes 63 of 63"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "the plugin Codex installed read 1.18.0 beside 0.96.5",
+          "breaking": false,
+          "bullets": [
+            "plugins/win-hooks package.json, both plugin manifests and the root .claude-plugin/marketplace.json entry carry 0.96.5, written by the plugin's own sync-manifests from package.json",
+            "package-check fails when any plugin manifest, nested plugin package.json or local marketplace entry differs from the root version, asking release.mjs manifestsWith which files the version commit would still move",
+            "package-check.test.mjs failed on this repository with the four files at 1.18.0 and passes now, and a fixture repository covers the refusal"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "release",
+          "subject": "the version commit left the nested plugin at 1.18.0",
+          "breaking": false,
+          "bullets": [
+            "tools/release/release.mjs and publish.mjs are LilMSkills repokit's canonical copy with this unit's change: the version commit writes every plugin manifest in the repository, root and nested, the package.json of a nested plugin and every marketplace entry with a source in the repository",
+            "plugins/win-hooks is sourced by both marketplaces and holds tracked .claude-plugin and .codex-plugin manifests, so the next version commit moves it with package.json",
+            "An existing version is replaced in place, so the inline keywords array sync-manifests compares keeps its bytes",
+            "release.mjs --selftest failed 5 new cases on the old copy and passes now"
+          ]
+        }
+      ]
+    },
     "0.96.5": {
       "commits": [
         {

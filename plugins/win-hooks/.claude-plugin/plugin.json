@@ -1,6 +1,6 @@
 {
   "name": "show-me-the-env",
-  "version": "0.96.5",
+  "version": "0.96.6",
   "description": "agenv shows what your AI coding environment is made of, keeps it in a git repository you own, and brings it back on the next machine. It sets up a new Windows or Linux machine with the agent CLIs, settings, plugins and skills your last one had. Every change is shown first as a plan with a short hash, its digest, and nothing is written until you approve that digest.",
   "author": {
     "name": "LilMGenius",

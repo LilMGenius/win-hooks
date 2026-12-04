@@ -11,7 +11,7 @@
       "name": "show-me-the-env",
       "source": "./plugins/win-hooks",
       "description": "Show me the env: agenv shows what your AI coding environment is made of, keeps it in a git repository you own, and brings it back on the next machine.",
-      "version": "0.96.5"
+      "version": "0.96.6"
     },
     {
       "name": "win-hooks",

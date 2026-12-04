@@ -2,6 +2,35 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.96.6",
+      "tag": "v0.96.6",
+      "at": "2026-12-04T20:54:49+09:00",
+      "through": "40bc8a70c677dd852f9cde11247e00d304a15977",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "the show-me-the-env plugin described only win-hooks",
+          "breaking": false,
+          "sha": "40bc8a70c677dd852f9cde11247e00d304a15977"
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "the plugin Codex installed read 1.18.0 beside 0.96.5",
+          "breaking": false,
+          "sha": "d89728aaa41e918257841382e0c3b03fc43b606e"
+        },
+        {
+          "type": "fix",
+          "scope": "release",
+          "subject": "the version commit left the nested plugin at 1.18.0",
+          "breaking": false,
+          "sha": "6ba88fe063789429249cb2dcc169711b8fedd334"
+        }
+      ]
+    },
+    {
       "version": "0.96.5",
       "tag": "v0.96.5",
       "at": "2026-12-04T16:55:00+09:00",
