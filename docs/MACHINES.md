@@ -69,6 +69,21 @@ One module owns each operation, so a second place that needs it asks the owner.
 | 75 | no lane came free in time |
 | 124 | the time limit stopped the command |
 
+### Before an unattended overnight run (Windows)
+
+Immediately before starting the job, run this in PowerShell **on the machine that will do the work**, not on the machine submitting it. These commands read the current power source and the active plan; they do not change either.
+
+```powershell
+Get-Date -Format o
+Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+[System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus
+powercfg.exe /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE
+```
+
+`Online` means AC; `Offline` means battery. Under **Sleep after**, read both *current* setting indexes (AC and DC), not the minimum or maximum. Each is a hexadecimal count of idle seconds: `0x00002a30` is 10800 s; zero means no automatic sleep from this timer, not protection against a closed lid or loss of power.
+
+Before launch, save the output in the job's private run log with its job ID, runner, power source, AC seconds and DC seconds. Hold the job if the source is battery or unknown, either index is missing, or the AC timeout could expire during the unattended window. Ask the operator for a suitable powered runner and repeat the reading there. If the job starts, keep its actual start time or run receipt beside the reading so the order can be checked.
+
 ### The receipt
 
 One JSON file per run, in the receipts folder under the state root (`agenv --state-root` or the product default), beside a `.log` with the full output. Keys: `tool`, `started_at`, `ended_at`, `seconds`, `worktree`, `head`, `commit`, `snapshot` (null, or `{ over, paths }` when uncommitted changes were sent), `kind`, `files`, `holder`, `concurrency`, `repo`, `command`, `install`, `runner` (`host`, `machine`, `lane`, `versions`), `phases` (`snapshot_s`, `push_s`, `wait_s`, `prepare_s`, `run_s`), the test totals `tests`, `pass`, `fail`, `cancelled`, `skipped`, `todo`, `duration_ms` (read from the spec or TAP lines the test runner prints, null when the command prints neither), `exit_code`, `error` and `log`. A test fixes the key paths and value types, so a tool that reads these receipts keeps working; a key is added, never renamed.
