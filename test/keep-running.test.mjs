@@ -46,6 +46,7 @@ function host({ tasks = [], answers = {}, programs = { node: NODE } } = {}) {
       return { ok: true };
     },
     async start(name) { calls.push(['start', name]); const t = tasks.find((x) => x.name === name); if (t) { t.state = 'Running'; const id = name.replace(/^agenv-/, ''); if (id in answers) answers[id] = true; } return { ok: true }; },
+    async stop(name) { calls.push(['stop', name]); return { ok: true }; },
     async unregister(name) { calls.push(['unregister', name]); const at = tasks.findIndex((t) => t.name === name); if (at >= 0) tasks.splice(at, 1); return { ok: true }; },
     async health(argv) { calls.push(['health', argv.join(' ')]); const id = Object.keys(answers).find((k) => argv.join(' ').includes(k)); return { ok: Boolean(answers[id]), reason: answers[id] ? null : 'exited 1' }; },
   };
@@ -150,6 +151,7 @@ test('an entry removed from the profile unregisters its task, and no other task 
   tasks.push({ name: 'agenv-cli-proxy-api', description: 'agenv-cli-proxy-api', actions: 1 }, { name: 'bsk-daemon-0a1b', description: '', actions: 1 }, { name: 'agenv-forged', description: MARK + 'other', actions: 1 });
   const { results } = await loadAll({ keepRunning: [sample] }, ctxOf(h));
   assert.deepEqual(results.map((r) => [r.id, r.status]), [['list:keepRunning:remove agenv-old', 'changed']]);
+  assert.deepEqual(h.calls.filter((c) => c[0] === 'stop' || c[0] === 'unregister'), [['stop', 'agenv-old'], ['unregister', 'agenv-old']]);
   assert.deepEqual(tasks.map((t) => t.name).sort(), ['agenv-cli-proxy-api', 'agenv-forged', 'agenv-sample', 'bsk-daemon-0a1b']);
   // An empty list removes every task the list registered.
   await loadAll({ keepRunning: [] }, ctxOf(h));

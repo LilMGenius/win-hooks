@@ -350,7 +350,12 @@ function keepState(e, r) {
 
 async function applyKeepRunning(ctx, e) {
   const host = keepHost(ctx);
-  if (e.remove) { const r = await host.unregister(e.remove); return r.ok ? { status: 'satisfied' } : { status: 'failed', reason: r.reason }; }
+  // A removed entry's task is ended first, so its launcher starts the program no more, then unregistered.
+  if (e.remove) {
+    await host.stop(e.remove);
+    const r = await host.unregister(e.remove);
+    return r.ok ? { status: 'satisfied' } : { status: 'failed', reason: r.reason };
+  }
   const program = await host.resolve(e.start[0]);
   if (!program) return { status: 'failed', reason: e.start[0] + ' is not on PATH' };
   const launcher = host.launcher(ctx.home);

@@ -228,6 +228,7 @@ export function realHost(ctx, { exec, locate, run, writeTemp }) {
       return { ok: true };
     },
     start: (name) => schtasks(['/Run', '/TN', name]),
+    stop: (name) => schtasks(['/End', '/TN', name]),
     unregister: (name) => schtasks(['/Delete', '/TN', name, '/F']),
     // A bare program is found the way a new terminal finds it; an absolute one runs as named.
     async health(argv) {
