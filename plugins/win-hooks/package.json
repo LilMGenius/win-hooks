@@ -1,6 +1,6 @@
 {
   "name": "@lilmgenius/win-hooks",
-  "version": "1.18.0",
+  "version": "0.96.5",
   "publishConfig": {
     "access": "public"
   },

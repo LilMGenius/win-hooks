@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkPackage } from './package-check.mjs';
 
 const include = ['README.md', 'scripts/'];
@@ -64,6 +65,25 @@ test('a home path in an allowlisted file is refused', (t) => {
 test('package.json files that drift from the allowlist fail', (t) => {
   const { root } = fixture(t, { files: ['README.md', 'scripts/', 'extra/'] });
   assert.match(checkPackage(root).join('\n'), /package\.json files differs from packaging\/allowlist\.json include/);
+});
+
+test('a plugin manifest, marketplace entry or nested plugin package.json at another version than package.json fails', (t) => {
+  const { root, git, write } = fixture(t);
+  write('.claude-plugin/plugin.json', JSON.stringify({ name: 'fixture', version: '0.0.0' }));
+  write('plugins/p/.codex-plugin/plugin.json', JSON.stringify({ name: 'fixture', version: '0.0.0' }));
+  write('plugins/p/package.json', JSON.stringify({ name: '@fixture/p', version: '0.0.0', private: true }));
+  write('.claude-plugin/marketplace.json', JSON.stringify({ name: 'fixture', plugins: [{ name: 'fixture', source: './plugins/p', version: '0.0.0' }] }));
+  git('add', '-A');
+  assert.deepEqual(checkPackage(root), []);
+  write('plugins/p/.codex-plugin/plugin.json', JSON.stringify({ name: 'fixture', version: '1.18.0' }));
+  write('plugins/p/package.json', JSON.stringify({ name: '@fixture/p', version: '1.18.0', private: true }));
+  write('.claude-plugin/marketplace.json', JSON.stringify({ name: 'fixture', plugins: [{ name: 'fixture', source: './plugins/p', version: '1.18.0' }] }));
+  assert.deepEqual(checkPackage(root).filter((p) => p.startsWith('plugin version')), ['plugin version differs from package.json 0.0.0: .claude-plugin/marketplace.json', 'plugin version differs from package.json 0.0.0: plugins/p/.codex-plugin/plugin.json', 'plugin version differs from package.json 0.0.0: plugins/p/package.json']);
+});
+
+test('this repository ships one version: every plugin manifest and nested package.json reads the root version', () => {
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  assert.deepEqual(checkPackage(root).filter((p) => p.startsWith('plugin version')), []);
 });
 
 test('a private package, or one that publishes without provenance, fails', (t) => {

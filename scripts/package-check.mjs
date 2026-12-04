@@ -43,6 +43,15 @@ function npmPack(root) {
   return pack.files.map((f) => f.path.replaceAll('\\', '/'));
 }
 
+// The release tool owns which files carry the version (manifestsWith); a copy of the scripts without tools/ (an installed package) has no release to check.
+const releaseTool = new URL('../tools/release/release.mjs', import.meta.url);
+const release = existsSync(releaseTool) ? await import(releaseTool.href) : null;
+export function pluginVersionDrift(root, version) {
+  if (!release) return [];
+  const read = (rel) => (existsSync(path.join(root, rel)) ? readFileSync(path.join(root, rel), 'utf8') : null);
+  return Object.keys(release.manifestsWith(read, version, git(root, ['ls-files']).split('\n').filter(Boolean))).sort();
+}
+
 export function checkPackage(root) {
   const problems = [];
   const allowlist = JSON.parse(readFileSync(path.join(root, 'packaging/allowlist.json'), 'utf8'));
@@ -52,6 +61,9 @@ export function checkPackage(root) {
   // The release workflow publishes every version to npm through trusted publishing, so the package must be public and carry provenance.
   if (pkg.private) problems.push('package.json is private, so the release workflow cannot publish it');
   if (pkg.publishConfig?.access !== 'public' || pkg.publishConfig?.provenance !== true) problems.push('package.json publishConfig must publish public with provenance');
+  // The product ships one version: every plugin manifest, nested plugin package.json and local marketplace entry reads package.json's, and a file the
+  // version commit would still move differs (Codex installed the plugin as 1.18.0 beside package 0.96.5 on 2026-12-04).
+  for (const file of pluginVersionDrift(root, pkg.version)) problems.push('plugin version differs from package.json ' + pkg.version + ': ' + file);
 
   // Every path git ever held, so a profile file committed once and deleted still fails.
   for (const p of new Set(git(root, ['log', '--all', '--format=', '--name-only']).split('\n').filter(Boolean))) {

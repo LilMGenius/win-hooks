@@ -11,7 +11,7 @@
       "name": "show-me-the-env",
       "source": "./plugins/win-hooks",
       "description": "Windows auto-patcher for vibe coders.",
-      "version": "1.18.0"
+      "version": "0.96.5"
     },
     {
       "name": "win-hooks",
