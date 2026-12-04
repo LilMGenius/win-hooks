@@ -60,5 +60,13 @@ test('a plugin skill missing from this machine\'s plugin cache fails the dry run
   const missing = run(['--host', 'runner-a', '--root', 'C:/runner', '--source', a, '--plugin', 'tool/absent', '--dry-run'], env);
   assert.equal(missing.status, 1);
   assert.match(missing.stdout, /tool:absent \(not in the plugin cache here\)/);
+
+  const pluginOnly = run(['--host', 'runner-a', '--root', 'C:/runner', '--no-sources', '--data-root', path.join(root, 'no profile'), '--plugin', 'tool/helper', '--dry-run'], env);
+  assert.equal(pluginOnly.status, 0, pluginOnly.stderr);
+  assert.match(pluginOnly.stdout, /sources\s+\| plugins tool:helper@1\.2\.0/);
+  assert.match(pluginOnly.stdout, /dry run: would sync 1 skills to runner-a/);
+  const conflicting = run(['--host', 'runner-a', '--root', 'C:/runner', '--source', a, '--no-sources', '--dry-run'], env);
+  assert.equal(conflicting.status, 2);
+  assert.match(conflicting.stderr, /mutually exclusive/);
 });
 
