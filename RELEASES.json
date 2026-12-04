@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.96.4",
+      "tag": "v0.96.4",
+      "at": "2026-12-04T16:45:25+09:00",
+      "through": "09922639b544073da083cac1563abc582ee292da",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "a skill named in the founder's quoted words held a unit",
+          "breaking": false,
+          "sha": "09922639b544073da083cac1563abc582ee292da"
+        }
+      ]
+    },
+    {
       "version": "0.96.3",
       "tag": "v0.96.3",
       "at": "2026-12-04T15:59:16+09:00",

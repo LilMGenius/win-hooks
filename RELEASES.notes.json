@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.96.4": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "a skill named in the founder's quoted words held a unit",
+          "breaking": false,
+          "bullets": [
+            "The skill preflight read $name and namespace:name inside a brief's founder section",
+            "skill-shape-modules-1204 waited for ast-grep, ulw-execute, programming and ultrawork, which it never runs",
+            "namedSkills now skips that section up to the next level-two heading"
+          ]
+        }
+      ]
+    },
     "0.96.3": {
       "commits": [
         {
