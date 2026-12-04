@@ -28,9 +28,10 @@ test('a missing remote skill fails until the source catches up', () => {
     run(writer, 'add', '.'); run(writer, 'commit', '-m', 'new skill'); run(writer, 'push', 'origin', 'main');
     const check = () => spawnSync(process.execPath, [tool, path.join(checkout, 'skills')], { encoding: 'utf8', env, windowsHide: true });
     let result = check();
-    assert.equal(result.status, 1); assert.match(result.stderr, /x: .*1 commits behind origin\/main/);
+    // Each check carries the tool's own output, since a lone exit code read on Windows qa (run 47088525585) said nothing.
+    assert.equal(result.status, 1, result.stdout + result.stderr); assert.match(result.stderr, /x: .*1 commits behind origin\/main/);
     assert.match(result.stderr, /원격에 없는 내용 1건/);
     run(checkout, 'merge', '--ff-only', 'origin/main');
-    result = check(); assert.equal(result.status, 0); assert.match(result.stdout, /contain every skill/);
+    result = check(); assert.equal(result.status, 0, result.stdout + result.stderr); assert.match(result.stdout, /contain every skill/);
   } finally { rmSync(base, { recursive: true, force: true }); }
 });

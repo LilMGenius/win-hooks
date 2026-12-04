@@ -263,7 +263,7 @@ test('a manager that starts a program the same load installed finds it on its PA
 const r = require('child_process').spawnSync('helper', [], { shell: true, stdio: 'ignore' });
 const fs = require('fs'); const st = JSON.parse(fs.readFileSync(process.env.FAKE_STATE, 'utf8'));
 if (process.argv[2] === 'extension' && process.argv[3] === 'list') process.stdout.write(st.have.gh.map((x) => 'gh ' + x + '\t' + x + '\tv1').join('\n') + '\n');
-else if (r.status !== 0) { console.error('helper: command not found'); process.exit(1); }
+else if (r.status !== 0) { console.error('helper: command not found (status ' + r.status + ', error ' + (r.error && r.error.code) + ', PATH ' + process.env.PATH + ')'); process.exit(1); }
 else { st.have.gh.push(process.argv[4]); fs.writeFileSync(process.env.FAKE_STATE, JSON.stringify(st)); }
 `;
   fakeCommand(path.join(m.root, 'bin'), 'gh', ghFake);
