@@ -7,9 +7,9 @@
       "arch": "*",
       "operation": "detect",
       "status": "experimental",
-      "reason": "reads the CLI package version and win-hooks status, which changes nothing; tier F fixtures",
+      "reason": "reads the version of the CLI agenv carries (plugins/win-hooks/package.json) and win-hooks status, which changes nothing; tier F fixtures",
       "evidence": "execution receipt task-24",
-      "revision": "9a136a71d286"
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -17,9 +17,9 @@
       "arch": "*",
       "operation": "detect",
       "status": "experimental",
-      "reason": "reports win-hooks absent or present; it has nothing to repair off Windows",
+      "reason": "reports the CLI agenv carries; it has nothing to repair off Windows",
       "evidence": "execution receipt task-24",
-      "revision": "9a136a71d286"
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -27,27 +27,27 @@
       "arch": "*",
       "operation": "detect",
       "status": "experimental",
-      "reason": "reports win-hooks absent or present; it has nothing to repair off Windows",
+      "reason": "reports the CLI agenv carries; it has nothing to repair off Windows",
       "evidence": "execution receipt task-24",
-      "revision": "9a136a71d286"
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
       "os": "windows",
       "arch": "*",
       "operation": "install",
-      "status": "unverified",
-      "reason": "npm route at the pinned release after node, fresh-launch check; no clean-guest run yet",
-      "revision": "9a136a71d286"
+      "status": "not-applicable",
+      "reason": "win-hooks ships inside agenv (plugins/win-hooks), so installing or updating agenv installs or updates it, and agenv installs no npm package for it",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
       "os": "windows",
       "arch": "*",
       "operation": "update",
-      "status": "unverified",
-      "reason": "npm route at the pinned release after node, fresh-launch check; no clean-guest run yet",
-      "revision": "9a136a71d286"
+      "status": "not-applicable",
+      "reason": "win-hooks ships inside agenv (plugins/win-hooks), so installing or updating agenv installs or updates it, and agenv installs no npm package for it",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -64,8 +64,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unverified",
-      "reason": "win-hooks patch, then status must report every host healthy",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks patch through the CLI agenv carries, then status must report every host healthy",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -73,8 +73,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -82,8 +82,8 @@
       "arch": "*",
       "operation": "install",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -91,8 +91,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -100,8 +100,8 @@
       "arch": "*",
       "operation": "update",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -109,8 +109,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -118,8 +118,8 @@
       "arch": "*",
       "operation": "configure",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -127,8 +127,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -136,8 +136,8 @@
       "arch": "*",
       "operation": "repair",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -199,8 +199,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "agenv does not remove win-hooks; npm uninstall -g and the hosts plugin remove commands do",
-      "revision": "9a136a71d286"
+      "reason": "agenv does not remove win-hooks, which ships inside it; each host's plugin remove command removes the plugin",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -208,8 +208,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     },
     {
       "adapter": "win-hooks",
@@ -217,18 +217,8 @@
       "arch": "*",
       "operation": "uninstall",
       "status": "unsupported",
-      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only",
-      "revision": "9a136a71d286"
-    },
-    {
-      "adapter": "win-hooks",
-      "os": "windows",
-      "arch": "x64",
-      "operation": "install",
-      "status": "verified",
-      "reason": "npm @lilmgenius/win-hooks 1.14.0 after winget node on clean-windows-guest, found by a fresh desktop-session PATH lookup at the pinned release",
-      "evidence": "execution receipt task-24/live-windows/happy.json (tier G, clean-windows-guest e8f52f80)",
-      "revision": "ed539ff0568a"
+      "reason": "win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively",
+      "revision": "6f532ce3ddd4"
     }
   ]
 }

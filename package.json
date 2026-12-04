@@ -45,6 +45,7 @@
     "skills/",
     "plugins/win-hooks/LICENSE",
     "plugins/win-hooks/README.md",
+    "plugins/win-hooks/package.json",
     "plugins/win-hooks/bin/",
     "plugins/win-hooks/hooks/",
     "plugins/win-hooks/src/",

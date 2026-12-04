@@ -1,46 +1,54 @@
 // win-hooks (plugins/win-hooks in this repository), an optional Windows repair for Claude Code
-// and Codex plugin hooks. agenv calls its published CLI (@lilmgenius/win-hooks, whose package
-// declares os win32) and registers the plugin this repository ships. Nothing installs or activates it unless a
-// profile names it: a lifecycle adapter runs only for a tool a profile selects, and registering
-// its plugin with a host is a separate configure action that names the hosts. Its version is
-// pinned on its own, apart from the hosts it repairs. On macOS and Linux every cell is
-// unsupported with the reason the project gives: hooks already run natively there.
-//   install, update  npm install -g @lilmgenius/win-hooks@<pin>, after node, which brings npm
+// and Codex plugin hooks. agenv carries its CLI (plugins/win-hooks/bin/win-hooks.mjs, the one
+// agenv win-hooks and the plugin's own hooks start) and registers the plugin this repository
+// ships. Nothing activates it unless a profile names it: a lifecycle adapter runs only for a tool
+// a profile selects, and registering its plugin with a host is a separate configure action that
+// names the hosts. Its version is the plugin's own, and it moves with agenv's releases. On macOS
+// and Linux every cell is unsupported with the reason the project gives: hooks already run
+// natively there.
+//   install, update  not applicable: the CLI ships inside agenv, so installing or updating agenv does it
 //   configure        registers the plugin with each named host through that host's own commands
 //                    (the routes the README documents), from this repository's main on both hosts
-//   repair           win-hooks patch <host>: report, repair what is not healthy, prove the result
-//   detect           the CLI's version from its package.json and win-hooks status, which changes nothing
-import { readFileSync } from 'node:fs';
-import fs from 'node:fs/promises';
+//   repair           win-hooks patch <host> through the CLI agenv carries: report, repair what is
+//                    not healthy, prove the result
+//   detect           the plugin's version and win-hooks status, which changes nothing
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { launchCommand, whichAll } from '../../src/adapters.mjs';
-import { freshWhich, lifecycleAdapter, notApplicable, route, unsupported, versionMatches } from '../../src/lifecycle.mjs';
+import { fileURLToPath } from 'node:url';
+import { runningAsSea, whichAll } from '../../src/adapters.mjs';
+import { lifecycleAdapter, notApplicable, route, unsupported } from '../../src/lifecycle.mjs';
 import { probe, run } from '../../src/runtime.mjs';
 
-export const PACKAGE = '@lilmgenius/win-hooks';
 export const REPO = 'LilMGenius/show-me-the-env';
 // The plugin and the marketplace it ships in are both named show-me-the-env, as the founder ruled on 2026-12-03
 // when win-hooks became this repository; win-hooks@win-hooks was the name before.
 export const PLUGIN = 'show-me-the-env@show-me-the-env';
 // An install made under the earlier name runs the same plugin, and the Claude Code marketplace still lists it.
 const LEGACY_PLUGIN = 'win-hooks@win-hooks';
-export const SOURCES = Object.freeze({ readme: 'https://github.com/LilMGenius/show-me-the-env/blob/main/plugins/win-hooks/README.md', npm: 'https://www.npmjs.com/package/@lilmgenius/win-hooks' });
-export const NOT_WINDOWS = 'win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively, and its package installs on win32 only';
+export const SOURCES = Object.freeze({ readme: 'https://github.com/LilMGenius/show-me-the-env/blob/main/plugins/win-hooks/README.md' });
+export const NOT_WINDOWS = 'win-hooks repairs plugin hooks that cannot run on Windows; on macOS and Linux they run natively';
+export const SHIPPED = 'win-hooks ships inside agenv (plugins/win-hooks), so installing or updating agenv installs or updates it, and agenv installs no npm package for it';
 const HOSTS = Object.freeze({ claude: 'claude-code', codex: 'codex' });
 
-// The package.json of the CLI a shim or link starts: <pkg>/bin/win-hooks.mjs -> <pkg>/package.json.
-async function packageOf(file) {
-  // npm puts three launchers in its global bin; the extensionless one is a shell script, so the
-  // batch shim beside it is the one that names the package on Windows.
-  if (!/\.(cmd|mjs|js)$/i.test(file) && (await fs.stat(file + '.cmd').then(() => true, () => false))) file += '.cmd';
-  let target = file;
-  if (/\.cmd$/i.test(file)) {
-    const text = await fs.readFile(file, 'utf8').catch(() => '');
-    const m = text.match(/"%(?:dp0|~dp0)%\\([^"]+win-hooks\.mjs)"/i);
-    if (m) target = path.join(path.dirname(file), m[1]);
-  }
-  const real = await fs.realpath(target).catch(() => target);
-  try { const pkg = JSON.parse(readFileSync(path.join(path.dirname(path.dirname(real)), 'package.json'), 'utf8')); return pkg.name === PACKAGE ? { version: pkg.version, root: path.dirname(path.dirname(real)) } : null; } catch { return null; }
+// The win-hooks CLI this package ships, the one agenv win-hooks and the plugin's own hooks start.
+export const CLI = fileURLToPath(new URL('../../plugins/win-hooks/bin/win-hooks.mjs', import.meta.url));
+
+// The Node that starts the CLI: this process's, except in a native build, whose process.execPath
+// is agenv itself, so Node then comes from PATH, which the plugin's hooks need anyway.
+export async function nodeFor(env, platform = process.platform) {
+  if (!runningAsSea()) return process.execPath;
+  return (await whichAll('node', { env, platform })).find((f) => !/\.(cmd|bat)$/i.test(f)) ?? null;
+}
+
+// The CLI a context runs: the one this package ships, or the stand-in a test names.
+const cliOf = (ctx) => ctx.winHooksCli ?? CLI;
+
+// The plugin's version, from the package.json beside its bin folder; null when that file is not
+// there, and an error with its cause when it exists and cannot be read.
+function versionOf(cli) {
+  let text;
+  try { text = readFileSync(path.join(path.dirname(path.dirname(cli)), 'package.json'), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  return JSON.parse(text).version ?? null;
 }
 
 // status prints "# <Host> - N hook file(s) scanned" and then "healthy" or what is not.
@@ -57,24 +65,24 @@ export function parseStatus(text) {
 
 export async function detect(ctx) {
   const obs = { id: 'win-hooks', installed: false, executable: null, reachable: null, authenticated: null, inferenceVerified: null, route: null, candidates: [], ambiguities: [], hosts: null, activated: activation(ctx) };
-  const [file] = await whichAll('win-hooks', { env: ctx.env ?? process.env, platform: ctx.platform });
-  if (!file) { obs.executable = false; return obs; }
-  const pkg = await packageOf(file);
+  const cli = cliOf(ctx);
+  // A copy of agenv from before the CLI shipped in it has none to run.
+  if (!existsSync(cli)) { obs.executable = false; return obs; }
   obs.installed = true;
-  obs.candidates.push({ path: file, realPath: pkg?.root ?? file, manager: 'npm' });
-  obs.route = { path: file, realPath: pkg?.root ?? file, manager: pkg ? 'npm' : null, architecture: null, ownership: 'user', version: pkg?.version ?? null };
-  if (!pkg) obs.ambiguities.push({ kind: 'unknown-manager', detail: file });
+  obs.candidates.push({ path: cli, realPath: cli, manager: 'agenv' });
+  obs.route = { path: cli, realPath: cli, manager: 'agenv', architecture: null, ownership: 'user', version: versionOf(cli) };
   if (ctx.platform !== 'win32') return obs;
-  const launch = await launchCommand(file, ['status'], ctx);
-  if (launch.ambiguity) { obs.ambiguities.push(launch.ambiguity); return obs; }
-  const r = await probe(ctx.env ?? process.env, (env) => run({ executable: launch.executable, args: launch.args, env: { ...env, USERPROFILE: ctx.home, HOME: ctx.home }, timeoutMs: 60_000 }));
+  const env = ctx.env ?? process.env;
+  const node = await nodeFor(env, ctx.platform);
+  if (!node) { obs.executable = false; obs.ambiguities.push({ kind: 'not-executable', detail: 'no Node on PATH to start ' + cli }); return obs; }
+  const r = await probe(env, (probeEnv) => run({ executable: node, args: [cli, 'status'], env: { ...probeEnv, USERPROFILE: ctx.home, HOME: ctx.home }, timeoutMs: 60_000 }));
   obs.executable = r.status === 'satisfied';
   obs.hosts = obs.executable ? parseStatus(r.stdout.text) : null;
   if (!obs.executable) obs.ambiguities.push({ kind: 'not-executable', detail: r.error ?? 'exit ' + r.exit });
   return obs;
 }
 
-const ONLY_WINDOWS = (op) => unsupported(NOT_WINDOWS, SOURCES.readme, { os: ['macos', 'linux'] });
+const ONLY_WINDOWS = () => unsupported(NOT_WINDOWS, SOURCES.readme, { os: ['macos', 'linux'] });
 
 // Whether each host has the plugin switched on, read from the files the host itself reads:
 // enabledPlugins in ~/.claude/settings.json and the [plugins."show-me-the-env@show-me-the-env"] table in
@@ -104,21 +112,6 @@ export function activation(ctx) {
 
 const activated = (obs, { hosts = [] }) => hosts.every((h) => obs?.activated?.[h] === true);
 
-async function npmApply(ctx, { version }, { runSteps }) {
-  return { records: await runSteps([{ run: ['npm', 'install', '-g', PACKAGE + '@' + version] }], ctx) };
-}
-
-// A fresh launch must find win-hooks at the pinned release. It is found, not started: run with no
-// command, win-hooks heals every host, and a version check must change nothing.
-async function installed(after, { version }, ctx) {
-  const found = await freshWhich('win-hooks', ctx).catch(() => null);
-  if (!found) return false;
-  after.launch = { selected: found, foundOnly: true, version: (await packageOf(found))?.version ?? null };
-  return versionMatches(after.launch.version, version);
-}
-
-const npm = route({ os: ['windows'], manager: 'npm', managerFrom: 'node', requires: ['node'], owner: 'npm', pin: 'exact', permissions: ['network'], installRoot: "npm's global prefix (%APPDATA%\\npm), for this user", integrity: 'npm checks the package tarball against the registry integrity hash', source: SOURCES.npm, plan: () => [], apply: npmApply, verify: installed });
-
 // The host commands that register the plugin, as the README gives them. Both hosts follow this
 // repository's main, where the plugin ships from plugins/win-hooks: the tags of the win-hooks
 // releases went away when win-hooks became this repository, so a Codex ref would name nothing.
@@ -142,7 +135,10 @@ async function activateApply(ctx, { hosts = [] }, { runSteps }) {
 const activate = route({ os: ['windows'], requires: ['win-hooks'], permissions: ['network', 'write-home'], installRoot: 'each named host plugin directory', integrity: "each host fetches the marketplace from GitHub at this repository's main", source: SOURCES.readme, plan: () => [], apply: activateApply, satisfied: activated, verify: (after, inputs) => activated(after, inputs) });
 
 async function patchApply(ctx, { hosts = Object.keys(HOSTS) }, { runSteps }) {
-  return { records: await runSteps([{ run: ['win-hooks', 'patch', ...hosts] }], ctx) };
+  const cli = cliOf(ctx);
+  const node = await nodeFor(ctx.env ?? process.env, ctx.platform);
+  if (!node) return { status: 'failed', code: 'command-missing', summary: 'no Node on PATH to start ' + cli, records: [] };
+  return { records: await runSteps([{ run: [node, cli, 'patch', ...hosts] }], ctx) };
 }
 const patch = route({ os: ['windows'], permissions: ['write-home'], idempotent: true, source: SOURCES.readme, plan: () => [], apply: patchApply, verify: (after) => after.hosts !== null && Object.values(after.hosts).every((h) => h.healthy === true) });
 
@@ -155,13 +151,13 @@ export const adapters = [
     detect,
     sources: Object.values(SOURCES),
     operations: {
-      install: [npm, ONLY_WINDOWS()],
-      update: [npm, ONLY_WINDOWS()],
+      install: [notApplicable(SHIPPED, SOURCES.readme), ONLY_WINDOWS()],
+      update: [notApplicable(SHIPPED, SOURCES.readme), ONLY_WINDOWS()],
       configure: [activate, ONLY_WINDOWS()],
       repair: [patch, ONLY_WINDOWS()],
       auth: notApplicable('win-hooks holds no account', SOURCES.readme),
       service: notApplicable('win-hooks runs from the hosts own session hooks, not as a service agenv manages', SOURCES.readme),
-      uninstall: [unsupported('agenv does not remove win-hooks; npm uninstall -g and the hosts plugin remove commands do', SOURCES.readme, { os: ['windows'] }), ONLY_WINDOWS()],
+      uninstall: [unsupported("agenv does not remove win-hooks, which ships inside it; each host's plugin remove command removes the plugin", SOURCES.readme, { os: ['windows'] }), ONLY_WINDOWS()],
     },
   }),
 ];

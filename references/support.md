@@ -14,7 +14,7 @@ A cell is **verified** only when a run on a clean guest restored from its base s
 
 ## Cells by adapter
 
-Verified cells: Windows 29, Linux 35, macOS 0. Experimental cells: Windows 25, Linux 13, macOS 11. The `*` row holds the cells every adapter shares, such as read-only detection.
+Verified cells: Windows 28, Linux 35, macOS 0. Experimental cells: Windows 25, Linux 13, macOS 11. The `*` row holds the cells every adapter shares, such as read-only detection.
 
 | Adapter | Windows | Linux | macOS |
 | --- | --- | --- | --- |
@@ -47,6 +47,6 @@ Verified cells: Windows 29, Linux 35, macOS 0. Experimental cells: Windows 25, L
 | `tmux` | experimental: detect; unsupported: install, update, repair, uninstall | verified: install (x64); experimental: detect; unsupported: repair, uninstall | experimental: detect; unsupported: repair, uninstall |
 | `vscode` | verified: install (x64); experimental: detect; unsupported: repair, uninstall | experimental: detect; unsupported: repair, uninstall | experimental: detect; unsupported: repair, uninstall |
 | `vscode-cli` | verified: install (x64); experimental: detect; unsupported: update, uninstall | experimental: detect; unsupported: update, uninstall | experimental: detect; unsupported: update, uninstall |
-| `win-hooks` | verified: install (x64); experimental: detect; unsupported: uninstall | experimental: detect; unsupported: install, update, configure, repair, uninstall | experimental: detect; unsupported: install, update, configure, repair, uninstall |
+| `win-hooks` | experimental: detect; unsupported: uninstall | experimental: detect; unsupported: install, update, configure, repair, uninstall | experimental: detect; unsupported: install, update, configure, repair, uninstall |
 | `windows-terminal` | verified: detect (x64); unsupported: repair, service | unsupported: install, update, repair, service, uninstall | unsupported: install, update, repair, service, uninstall |
 | `wsl` | unsupported: repair, service | unsupported: install, update, repair, service, uninstall | unsupported: install, update, repair, service, uninstall |

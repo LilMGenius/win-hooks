@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { runningAsSea, whichAll } from '../src/adapters.mjs';
+import { CLI as WIN_HOOKS_CLI, nodeFor } from '../adapters/win-hooks/adapter.mjs';
 import { adopt, follow } from '../src/commands/adopt.mjs';
 import { catalog } from '../src/commands/catalog.mjs';
 import { contribute } from '../src/commands/contribute.mjs';
@@ -95,14 +95,10 @@ const OPTIONS = { 'data-root': { type: 'string' }, 'state-root': { type: 'string
 // Commands that wait for Ctrl+C themselves to stop a server (ui, desktop) keep their own handling.
 const STOPS_ITSELF = new Set(['ui', 'desktop']);
 
-// The win-hooks CLI this package ships in plugins/win-hooks, the one the plugin's own hooks start.
-// agenv win-hooks hands it every word and flag after its name and answers with its exit code, so a
-// repair from a terminal needs no second package. A native build's process.execPath is agenv
-// itself, so Node then comes from PATH, which the plugin's hooks need anyway.
-const WIN_HOOKS_CLI = fileURLToPath(new URL('../plugins/win-hooks/bin/win-hooks.mjs', import.meta.url));
-
+// agenv win-hooks hands the CLI this package ships every word and flag after its name and answers
+// with its exit code, so a repair from a terminal needs no second package.
 async function winHooks(args, env) {
-  const node = runningAsSea() ? (await whichAll('node', { env, platform: process.platform })).find((f) => !/\.(cmd|bat)$/i.test(f)) : process.execPath;
+  const node = await nodeFor(env);
   if (!node) return { exitCode: EXIT.failure, text: 'agenv win-hooks: no Node on PATH to start ' + WIN_HOOKS_CLI };
   const r = spawnSync(node, [WIN_HOOKS_CLI, ...args], { env, stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1 << 26, windowsHide: true });
   if (r.error) return { exitCode: EXIT.failure, text: 'agenv win-hooks: ' + r.error.message };

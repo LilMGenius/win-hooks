@@ -10,7 +10,7 @@
       "label": "creator",
       "revision": {
         "path": "lilmgenius-agent-setup/profile.json",
-        "digest": "d63c83b03e1932a6607489325de8c0a2eb2e172a74703b2189749d0710afb579"
+        "digest": "6f019580dec839b70a5ba37c72d233f3f63d72db44830bf76c75c269f060b1b6"
       },
       "compatibility": {
         "windows-x64": {
@@ -22,7 +22,7 @@
           "opencodex": "experimental",
           "vscode": "verified",
           "vscode-cli": "verified",
-          "win-hooks": "verified"
+          "win-hooks": "not-applicable"
         }
       }
     }
