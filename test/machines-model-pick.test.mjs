@@ -145,6 +145,38 @@ test('reserve: a fallback that ended a session on a 429 within 30 min takes no u
   assert.equal(pick(reads, settings, { claudeShareLeft: 172, throttled: stale }).model, 'gpt-9-fast', 'an old 429 no longer holds the fallback back');
 });
 
+// Root 2026-12-05 02:5x: a row that names gpt-6.2-astra was moved by the reserve like any other, and rows asking for opus were sent to a
+// GPT account that answered 429. A model outside Claude on the row wins; opus or sonnet wins only with modelPinned; a hot row model holds.
+test('row model: a model outside Claude on the queue row wins over the reserve, opus wins only when pinned, and a hot row model holds', (t) => {
+  const { base } = home(t);
+  const settings = modelSettings({ whenThrottled: { opus: 'gpt-9-fast' }, claudeReserve: 200 }, base);
+  const reads = (more) => ({ id: 'R', files: ['out/'], minutes: 60, ...more });
+  const grok = pick(reads({ model: 'xai/grok-9' }), settings, { claudeShareLeft: 172 });
+  assert.deepEqual([grok.model, grok.held], ['grok-9', false]);
+  assert.match(grok.basis, /grok-9 named on the queue row, kept over the reserve and the share/);
+  assert.equal(pick(reads({ model: 'opus' }), settings, { claudeShareLeft: 172 }).model, 'gpt-9-fast', 'an unpinned opus row still moves under the reserve');
+  assert.equal(pick(reads({ model: 'opus', modelPinned: true }), settings, { claudeShareLeft: 172 }).model, 'opus');
+  assert.equal(pick({ ...docs, modelPinned: true }, settings).model, 'opus', 'a pinned opus row beats the fast rung');
+  const hot = pick(reads({ model: 'grok-9' }), settings, { claudeShareLeft: 172, throttled: { 'grok-9': Date.now() } });
+  assert.deepEqual([hot.model, hot.held], ['grok-9', true]);
+  assert.match(hot.why, /grok-9 named on the queue row ended a session on 429 within 30 min/);
+});
+
+// 2026-12-05 01:25: the one ChatGPT account behind gpt-6.2-astra was hard-locked until 12-10, and with Claude under the reserve every
+// read-only unit either stayed on Claude or failed on GPT. The fallback's own fallback (whenThrottled) takes the unit when the first is hot.
+test('reserve: when the fallback is hot, the model named for the fallback takes the unit', (t) => {
+  const { base } = home(t);
+  const settings = modelSettings({ whenThrottled: { opus: 'gpt-9-fast', 'gpt-9-fast': 'grok-9' }, claudeReserve: 200 }, base);
+  const reads = { id: 'R', model: 'opus', files: ['out/'], minutes: 60 };
+  const gptHot = { 'gpt-9-fast': Date.now() };
+  const moved = pick(reads, settings, { claudeShareLeft: 172, throttled: gptHot });
+  assert.deepEqual([moved.model, moved.held], ['grok-9', false]);
+  assert.match(moved.basis, /a knowledge unit runs as grok-9/);
+  assert.equal(pick(reads, settings, { claudeShareLeft: 172 }).model, 'gpt-9-fast', 'a fallback that answers keeps the unit');
+  assert.equal(pick(coding, settings, { claudeShareLeft: 0, throttled: gptHot }).model, 'grok-9');
+  assert.equal(pick(reads, settings, { claudeShareLeft: 172, throttled: { ...gptHot, 'grok-9': Date.now() } }).model, 'opus', 'both hot: the unit stays on Claude');
+});
+
 test('effort pin: a pinned effort replaces the picked one and says so', (t) => {
   const { settings } = home(t);
   const p = pick(coding, settings, { effortPin: 'xhigh' });

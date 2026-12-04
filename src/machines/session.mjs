@@ -176,7 +176,8 @@ export async function startSession(fleet, tools, runner, { name, promptFile, rep
   if (branch && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,79}$/.test(branch)) return fail('a branch name was expected, got ' + branch);
   if (!fs.existsSync(promptFile)) return fail('no prompt file ' + promptFile);
   const D = fleet.root + '/sessions/' + name;
-  const route = (/^gpt-/i.test(model) && fleet.routes.gpt ? fleet.routes.gpt : fleet.routes.claude).replace(/\/$/, '');
+  // GPT and Grok both answer through the opencodex route (routes.gpt); every other model through the Claude route.
+  const route = (/^(gpt|grok)-/i.test(model) && fleet.routes.gpt ? fleet.routes.gpt : fleet.routes.claude).replace(/\/$/, '');
   const cliName = path.basename(fleet.agentCli);
   // The runner can take it: the name is free, the CLI is installed, the runner is under its cap and the model route answers.
   const lead = leaderCheck(fleet.leaders);

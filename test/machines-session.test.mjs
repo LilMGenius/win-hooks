@@ -45,6 +45,24 @@ test('leader: a session never starts on the leader, by its runner entry or by th
   assert.equal(leaderCheck(["it's; bad", 'OK-1']), "if (@('OK-1') -contains $env:COMPUTERNAME) { 'leader ' + $env:COMPUTERNAME } else");
 });
 
+// 2026-12-05: Grok answers through the same opencodex route as GPT, so a grok session's start check asks that route, not Claude's.
+test('route: a gpt or grok session is checked against the opencodex route, any other against the Claude route', async (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agenv-session-route-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const promptFile = path.join(dir, 'prompt.txt');
+  writeFileSync(promptFile, 'Do it.\n');
+  const fleet = { root: 'C:/runner', agentCli: 'C:/runner/agents/cli/agent.exe', routes: { claude: 'http://127.0.0.1:9001', gpt: 'http://127.0.0.1:9002' }, token: 'relay', sessionEnv: {}, sessionPath: [], sessionPrompts: {}, cap: 6, leaders: [] };
+  const checked = async (model) => {
+    const calls = [];
+    const io = { ps: async (tools, host, script) => { calls.push(script); return { ok: true, out: 'no cli\r\n', err: '' }; }, scp: async () => ({ ok: true, err: '' }) };
+    await startSession(fleet, {}, { id: 'RUNNER-A', host: 'a.example' }, { name: 'unit-one', promptFile, model, minutes: 30 }, io);
+    return calls[0];
+  };
+  assert.match(await checked('grok-4.7'), /127\.0\.0\.1:9002\/v1\/models/);
+  assert.match(await checked('gpt-6.2-astra'), /127\.0\.0\.1:9002\/v1\/models/);
+  assert.match(await checked('opus'), /127\.0\.0\.1:9001\/v1\/models/);
+});
+
 test('leader: the start check\'s leader step is PowerShell that names this machine when it is a leader and passes on otherwise', { skip: process.platform !== 'win32' && 'PowerShell is a Windows program here' }, async () => {
   const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const said = async (script) => (await run({ executable: powershell, args: ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], timeoutMs: 60_000 })).stdout.text.trim();

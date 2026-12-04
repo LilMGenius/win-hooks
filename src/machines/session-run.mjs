@@ -47,7 +47,8 @@ const ROUTE_WAIT_MS = Number(process.env.SESSION_RUN_ROUTE_WAIT_MS || 20 * 60000
 const ROUTE_POLL_MS = Number(process.env.SESSION_RUN_ROUTE_POLL_MS || 15000);
 const MAX_ROUTE_CONTINUES = 4;
 const routeFailed = (e) => Boolean(e?.is_error) && /^API Error/.test(String(e?.result ?? ''));
-const isGpt = (model) => /^gpt-/i.test(String(model ?? ''));
+// GPT and Grok both answer through the opencodex route (routes.gpt).
+const isGpt = (model) => /^(gpt|grok)-/i.test(String(model ?? ''));
 
 const READ = ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];

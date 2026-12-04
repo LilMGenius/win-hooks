@@ -127,6 +127,12 @@ function resolveEffort(effort, omoReasoning) {
 
 // pick(u, settings, { claudeShareLeft, effortPin, throttled, now }) -> { model, effort, held, why, basis }; throttled maps a model
 // to the time a session of it ended on a 429, and why says what holds a held unit.
+// A model the queue row names is the row owner's choice and wins over the reserve and the share (root 2026-12-05 02:5x, after 64 opus
+// units were sent to a GPT account that answered 429): a row naming a model outside Claude (gpt-*, grok-*) gets it, and a row naming
+// opus or sonnet gets it only with modelPinned, since about 1,300 rows carry "opus" as the queue's old default and pinning them all
+// would undo the reserve. A row model that ended a session on a 429 within 30 min holds the unit, never moves it. A fallback that is hot
+// passes the unit on to the model whenThrottled names for the fallback, when that one is not hot (the grok rung behind a locked GPT
+// account).
 export function pick(u, settings, { claudeShareLeft = Infinity, effortPin = null, throttled = {}, now = Date.now() } = {}) {
   const agents = readOmo(settings.omo);
   const allowed = new Set(Object.values(agents).map((a) => a.model));
@@ -141,7 +147,13 @@ export function pick(u, settings, { claudeShareLeft = Infinity, effortPin = null
   const hot = (m) => now - (throttled[m] ?? 0) < THROTTLE_MS;
   let held = false;
   let why = '';
-  const elsewhere = settings.whenThrottled[model];
+  const rowModel = u.model && !isVisual(u) ? cliModel(String(u.model)) : null;
+  const pinned = Boolean(rowModel) && (u.modelPinned === true || (!/^(opus|sonnet)$/.test(rowModel) && rowModel !== model));
+  if (pinned) model = rowModel;
+  // The fallback of a fallback stands in when the first fallback is hot, so a locked account does not stop the reserve's move.
+  const first = settings.whenThrottled[model];
+  const second = first && hot(first) ? settings.whenThrottled[first] : null;
+  const elsewhere = second && !hot(second) ? second : first;
   // A fallback that ended a session on a 429 within 30 min takes no unit (2026-12-04 11:1x: coggs-module-audit-1204 and both
   // relaunches went to the reserve's model while its one account cooled down, and each ended on a 429 within seconds).
   const fallbackHot = Boolean(elsewhere) && hot(elsewhere);
@@ -150,6 +162,9 @@ export function pick(u, settings, { claudeShareLeft = Infinity, effortPin = null
     if (EFFORTS.indexOf(effort) < EFFORTS.indexOf('high')) effort = 'high';
     extra = '; visual unit, forced to ' + model + ' (newest Fable in ' + settings.routes.replaceAll('\\', '/') + ')';
     if (hot(model)) { held = true; why = model + ' ended a session on 429 within 30 min'; extra += '; ' + why + ', held'; }
+  } else if (pinned) {
+    extra = '; ' + model + ' named on the queue row' + (u.modelPinned === true ? ' (modelPinned)' : '') + ', kept over the reserve and the share';
+    if (hot(model)) { held = true; why = model + ' named on the queue row ended a session on 429 within 30 min'; extra += '; ' + why + ', held'; }
   } else if (claudeShareLeft <= 0 && elsewhere) {
     if (fallbackHot) { held = true; why = 'no Claude share left and ' + elsewhere + ' ended a session on 429 within 30 min'; extra = '; ' + why + ', held'; }
     else { extra = '; no Claude share left at the account guard, ' + model + ' runs as ' + elsewhere; model = elsewhere; }

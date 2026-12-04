@@ -474,6 +474,22 @@ test('pass: an ended unit is fetched and recorded, a 429 marks its model throttl
   assert.match(log, /pass done: launched U1,U2, 3 started so far, 0 waiting, free RUNNER-A 0 RUNNER-B 0/);
 });
 
+// 2026-12-05 01:25-02:37: 80 sessions on a hard-locked GPT account ended "the model route failed after 4 continuations" and none marked
+// GPT throttled, so every next pick chose GPT again; the mark must also outlive a restarted watch, which reads the state file afresh.
+test('pass: a session that ended because its model route failed marks its model throttled, and the mark stays in the state file', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  const fleet = w.fleet();
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U0: { name: 'u0', host: 'RUNNER-A', model: 'gpt-9-fast' } }, skip: [], hold: [] }));
+  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(4), 'RUNNER-B': load(6) }), sessionStatus: async (f, r, name) => name + ' | done exit 1, 5 turns, 12 s (done: the model route failed after 4 continuations that waited for it)' });
+  await fillPass({ fleet, queueFile: w.queueFile, io });
+  const marked = JSON.parse(readFileSync(fleet.state, 'utf8')).throttled['gpt-9-fast'];
+  assert.ok(marked > 0);
+  await fillPass({ fleet, queueFile: w.queueFile, io });
+  assert.equal(JSON.parse(readFileSync(fleet.state, 'utf8')).throttled['gpt-9-fast'], marked, 'a second pass, as after a restart, keeps the mark');
+  assert.match(readFileSync(fleet.log, 'utf8'), /throttled gpt-9-fast: U0 ended on a 429/);
+});
+
 test('pass: a unit whose session start fails is not recorded and waits for the next pass', async (t) => {
   const w = world(t);
   w.units([unit('U1')]);

@@ -511,8 +511,10 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     if (/running since/.test(s) || s.startsWith(UNREACHABLE)) { running.push(id); continue; }
     if (shadow) continue;
     Object.assign(l, { ended: stamp(), endStatus: s.slice(0, 300) }, runner ? await io.fetchEnded(fleet, runner, l.name) : {});
-    // A session that ended on a 429 marks its model throttled; the model pick moves new units off it for a while.
-    if (/\b429\b|rate.?limit|overloaded/i.test(l.endStatus + ' ' + (l.last ?? ''))) { (st.throttled ??= {})[l.model] = Date.now(); say('throttled ' + l.model + ': ' + id + ' ended on a 429'); }
+    // A session that ended on a 429 marks its model throttled; the model pick moves new units off it for a while. The mark lives in the
+    // state file, so a restarted watch keeps it. "the model route failed" is the wrapper's end after its route answered 429 four times
+    // (2026-12-05 01:25-02:37: 80 sessions on a hard-locked GPT account ended so, none was marked, and each next pick chose GPT again).
+    if (/\b429\b|rate.?limit|overloaded|model route failed|billing.?exhausted|hard.?lock|account is blocked/i.test(l.endStatus + ' ' + (l.last ?? ''))) { (st.throttled ??= {})[l.model] = Date.now(); say('throttled ' + l.model + ': ' + id + ' ended on a 429'); }
     say('ended ' + id + ' ' + l.name + ' on ' + l.host + ': ' + (l.last || s.slice(0, 160)) + (l.fetch ? ' | ' + l.fetch + ' (tip ' + l.tip + ')' : ''));
     // A runner that does not answer now still has its head on the remote when its branch tip is the commit an earlier carry placed.
     const before = st.carried?.[l.name];
