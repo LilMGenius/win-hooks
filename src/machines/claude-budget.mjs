@@ -21,11 +21,14 @@ export function claudeAdmission({ shareFile, ledgerFile, launchPoints, model = '
     if (!Number.isFinite(sampledAt) || sampledAt > now || now - sampledAt > 30 * minute) return no('Claude quota guard reading missing or older than two passes');
     let available = 0;
     for (const { at, weekly, pace } of Object.values(last)) {
-      if (at !== sample || pace?.ready !== true || !points(weekly) || !points(pace.opening)) continue;
+      if (!pace || !points(weekly) || !points(pace.opening)) continue;
       if (!(Number.isInteger(pace.days) && pace.days >= 1 && pace.days <= 7 && Number.isFinite(pace.reset) && pace.until === pace.reset - (pace.days - 1) * day && sampledAt >= pace.until - day && now < pace.until)) continue;
       const used = Math.max(0, pace.opening - weekly);
       const cap = /fable/i.test(model) ? (points(pace.fable) ? pace.fable : 0) : weekly;
-      available += Math.max(0, Math.min(cap, weekly, pace.opening / pace.days - used));
+      // CPA chooses the seat. Clipping each seat at zero would forgive an overdraft whenever CPA
+      // concentrates a day's work on one seat; the other seats would still admit their entire allowance.
+      const reachable = at === sample && pace.ready === true;
+      available += Math.min(reachable ? cap : 0, weekly, pace.opening / pace.days - used);
     }
     let receipts;
     try { receipts = json(ledgerFile); } catch (e) { if (e.code !== 'ENOENT') throw e; receipts = []; }
