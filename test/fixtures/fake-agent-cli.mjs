@@ -37,7 +37,9 @@ if (!resume) {
   if (plan === 'blocked') add('BLOCKED fake-session no runner today');
   else add('- running: the full check, in the background');
   // The background command: a child that outlives the CLI and keeps its output open, detached as the CLI's background shells were.
-  if (plan === 'background') spawn(process.execPath, ['-e', 'setTimeout(() => {}, 4000)'], { stdio: ['ignore', 'inherit', 'inherit'], detached: true, windowsHide: true }).unref();
+  // It lives 10 s: the wrapper finds it by starting Windows PowerShell for Get-CimInstance, and on the loaded leader a 4 s child had
+  // already ended by the time that read came back, so the wrapper logged no wait (machines-session-run test line 58, 2026-12-04).
+  if (plan === 'background') spawn(process.execPath, ['-e', 'setTimeout(() => {}, 10000)'], { stdio: ['ignore', 'inherit', 'inherit'], detached: true, windowsHide: true }).unref();
 } else if (plan === 'never') add('- still working at ' + Date.now());
 else if (plan === 'still') { /* a turn that leaves STATUS.md as it was */ }
 else add('DONE fake-session 0123abcd');
