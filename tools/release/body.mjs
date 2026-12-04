@@ -17,6 +17,7 @@ const INSIDE = new Set(TABLE.inside ?? []);
 const READER = TABLE.reader ?? 'Makers';
 export const areaOf = (scope) => AREAS.find((a) => a.scopes.includes(scope)) ?? AREAS.find((a) => a.id === 'platform') ?? { id: 'other', en: 'Other', ko: '그 밖', scopes: [] };
 const nameOf = (scope) => SCOPE_NAMES[scope] ?? (scope ? scope[0].toUpperCase() + scope.slice(1) : 'Other');
+export const ROOT_VERSION = '0.1.0';
 const VISIBLE_TYPES = new Set(['feat', 'fix', 'perf']);
 export const isVisible = (c) => c.breaking || (VISIBLE_TYPES.has(c.type) && !INSIDE.has(c.scope));
 
@@ -38,6 +39,7 @@ const TEXT = {
     nothing: (parts) => 'Nothing for ' + READER + ' changed in this version. Inside: ' + parts + '.',
     inside: (n) => 'Inside: ' + n + ' more internal ' + (n === 1 ? 'change' : 'changes') + ' (CI, tests, tooling, documentation).',
     compare: 'Full changes',
+    root: 'The first version: the restart root of this repository.',
   },
   ko: {
     lang: 'ko',
@@ -50,6 +52,7 @@ const TEXT = {
     nothing: (parts) => 'Maker가 화면에서 만나는 변경은 없어요. 내부 변경: ' + parts + '.',
     inside: (n) => '내부 변경 ' + n + '건(CI, 시험, 도구, 문서)이 더 있어요.',
     compare: '전체 변경',
+    root: '첫 버전이에요. 이 저장소를 다시 시작한 뿌리예요.',
   },
 };
 const INSIDE_NAMES = { ko: { tool: '도구와 릴리스', test: '시험', ci: 'CI와 빌드', docs: '문서', maint: '유지보수', other: '그 밖', internal: '플랫폼과 도구' }, en: { tool: 'tooling and release process', test: 'tests', ci: 'CI and build', docs: 'documentation', maint: 'maintenance', other: 'other', internal: 'platform and tooling' } };
@@ -108,7 +111,7 @@ function blockOf(rows, t) {
   const by = new Map();
   for (const r of rows) (by.get(r.name) ?? by.set(r.name, []).get(r.name)).push(r);
   const entry = (r, pad) => {
-    const bullets = (r.bullets ?? []).map((b, i) => (i === 0 && !isAction(r.subject) && isAction(b) ? t.now + b : b));
+    const bullets = (r.bullets ?? []).map((b) => b.replace(/^(?:[-*] +)+/, '')).map((b, i) => (i === 0 && !isAction(r.subject) && isAction(b) ? t.now + b : b));
     return { head: r.subject + (r.count ? t.folded(r.count) : ''), sub: bullets.map((b) => pad + '  - ' + b) };
   };
   const out = [];
@@ -155,6 +158,8 @@ export function renderBody(release, { surface = 'release', lang = 'en', level = 
   const out = [];
   const { date, time } = whenOf(release);
   out.push(t.released(date, time), '');
+  // The restart root has no commit of its own to list; it is the one version that says what it is, in every surface and language, with the compare link left out since nothing precedes it.
+  if (!commits.length && release.version === ROOT_VERSION) return out.concat(['- ' + t.root, '']).join('\n').replace(/\n+$/, '\n');
   if (surface === 'release') {
     const m = machineSummary(shown, hidden, t);
     out.push(summary ?? m.first); if (m.second) out.push(m.second);
@@ -192,8 +197,6 @@ export function renderBody(release, { surface = 'release', lang = 'en', level = 
     out.push('- ' + t.nothing([...by].map(([k, n]) => INSIDE_NAMES[lg][k] + ' ' + n + (lg === 'ko' ? '건' : '')).join(', ')), '');
     lines += 1;
   } else if (hidden.length) out.push(t.inside(hidden.length), '');
-  // The restart root has no commit of its own to list; it is the one version allowed to say what it is.
-  if (!lines && !commits.length && release.version.endsWith('.0') && /^0\.1\.0$/.test(release.version)) { out.splice(2, 0, '- The first version: the restart root of this repository.', ''); lines = 1; }
   if (!lines) throw new Error('release ' + release.version + ' has no line to write: a body with no item cannot be built');
   if (repo && prev) { const url = repo + '/compare/' + prev + '...' + release.tag; out.push(t.compare + ': ' + (link === 'label' ? '[' + prev + '...' + release.tag + '](' + url + ')' : url)); }
   return out.join('\n').replace(/\n+$/, '\n');

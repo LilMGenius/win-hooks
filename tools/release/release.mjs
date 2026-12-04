@@ -158,7 +158,7 @@ export const NOTES = 'RELEASES.notes.json';
 export const NOTES_SCHEMA = 'coggs/release-notes@1';
 // A bullet starts with a capital unless its first word is a file, a path or a flag (body.mjs, tools/readme, --replay), which keep their spelling.
 const cap = (s) => (s && /^[a-z]+(?:\s|$)/.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
-export const bulletsOf = (body) => body.split('\n').map((l) => l.trim()).filter((l) => /^[-*] /.test(l)).map((l) => cap(l.slice(2).trim().replace(/\.$/, ''))).filter(Boolean);
+export const bulletsOf = (body) => body.split('\n').map((l) => l.trim()).filter((l) => /^[-*] /.test(l)).map((l) => cap(l.replace(/^(?:[-*] +)+/, '').trim().replace(/\.$/, ''))).filter(Boolean);
 export function factsOf(commits) {
   return commits.map((c) => { const m = /^chore\(release\)/.test(c.subject) ? null : SUBJECT.exec(c.subject); return m ? { type: m[1], scope: m[2] ?? '', subject: scrub(m[4]), breaking: m[3] === '!' || /^BREAKING[ -]CHANGE: /m.test(c.body ?? ''), bullets: bulletsOf(c.body ?? '').map(scrub) } : null; }).filter(Boolean);
 }
@@ -359,7 +359,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     const releases = readRecord(root).releases;
     const level = Number(process.argv[process.argv.indexOf('--level') + 1]) || 3;
     const repo = repoUrl(root), kept = readNotes(root);
-    const rows = releases.map((rel, i) => ({ rel, prev: releases[i + 1]?.tag ?? null })).filter(({ rel }) => rel.entries.length > 0).map(({ rel, prev }) => ({ version: rel.version, tag: rel.tag, at: rel.at, en: notes(rel, { surface: 'docs', lang: 'en', level, prev, repo, link: 'label', facts: kept.versions[rel.version] ?? null }), ko: notes(rel, { surface: 'docs', lang: 'ko', level, prev, repo, link: 'label', facts: kept.versions[rel.version] ?? null }) }));
+    const rows = releases.map((rel, i) => ({ rel, prev: releases[i + 1]?.tag ?? null })).map(({ rel, prev }) => ({ version: rel.version, tag: rel.tag, at: rel.at, changes: rel.entries.length, en: notes(rel, { surface: 'docs', lang: 'en', level, prev, repo, link: 'label', facts: kept.versions[rel.version] ?? null }), ko: notes(rel, { surface: 'docs', lang: 'ko', level, prev, repo, link: 'label', facts: kept.versions[rel.version] ?? null }) }));
     process.stdout.write(JSON.stringify(rows));
   } else if (arg === '--replay') {
     const args = process.argv.slice(3);
