@@ -58,6 +58,7 @@ test('route: a gpt or grok session is checked against the opencodex route, any o
     await startSession(fleet, {}, { id: 'RUNNER-A', host: 'a.example' }, { name: 'unit-one', promptFile, model, minutes: 30 }, io);
     return calls[0];
   };
+  assert.match(await checked('xai/grok-4.7'), /127\.0\.0\.1:9002\/v1\/models/);
   assert.match(await checked('grok-4.7'), /127\.0\.0\.1:9002\/v1\/models/);
   assert.match(await checked('gpt-6.2-astra'), /127\.0\.0\.1:9002\/v1\/models/);
   assert.match(await checked('opus'), /127\.0\.0\.1:9001\/v1\/models/);

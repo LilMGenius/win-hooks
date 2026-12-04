@@ -48,7 +48,7 @@ const ROUTE_POLL_MS = Number(process.env.SESSION_RUN_ROUTE_POLL_MS || 15000);
 const MAX_ROUTE_CONTINUES = 4;
 const routeFailed = (e) => Boolean(e?.is_error) && /^API Error/.test(String(e?.result ?? ''));
 // GPT and Grok both answer through the opencodex route (routes.gpt).
-const isGpt = (model) => /^(gpt|grok)-/i.test(String(model ?? ''));
+const isGpt = (model) => /^(?:gpt-|(?:xai\/)?grok-)/i.test(String(model ?? ''));
 
 const READ = ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -139,7 +139,8 @@ async function main(op) {
   // Read mode reads files and the web; write mode may also edit inside work\, download with curl, and run git, node and the package managers.
   const allow = meta.mode === 'write' ? WRITE : READ;
   fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ permissions: { allow, deny: meta.mode === 'write' ? [] : ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash'] } }, null, 1) + '\n');
-  const base = isGpt(meta.model) && launch.routes.gpt ? launch.routes.gpt : launch.routes.claude;
+  const base = isGpt(meta.model) ? launch.routes.gpt : launch.routes.claude;
+  if (!base) throw new Error('no model route configured for ' + meta.model);
   const routeUrl = base.replace(/\/$/, '') + '/v1/models';
   const token = launch.token ?? 'relay';
   // null when the route answers 200, else what it answered.

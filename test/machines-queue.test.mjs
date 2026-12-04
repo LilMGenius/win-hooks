@@ -157,7 +157,7 @@ const LEADER_RUNNERS = [...RUNNERS, { id: 'RUNNER-L', host: 'runner-l.example', 
 const plantRegister = (w, rows, runners = LEADER_RUNNERS) => {
   const register = path.join(w.base, 'machines.json');
   writeFileSync(register, JSON.stringify({ machines: rows }));
-  writeFileSync(w.fleetFile, JSON.stringify({ runners, runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'http://127.0.0.1:9' }, register }));
+  writeFileSync(w.fleetFile, JSON.stringify({ runners, runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'http://127.0.0.1:9', gpt: 'http://127.0.0.1:8' }, register }));
 };
 
 test('leader: the register\'s leader row makes its runner the leader, with no session slot; this machine is the leader when the register says so', (t) => {
@@ -299,7 +299,7 @@ function world(t) {
   writeFileSync(path.join(skills, 'model-ladder', 'scripts', 'ladder.mjs'), 'process.exit(0);\n');
   writeFileSync(path.join(skills, 'modelchk', 'SKILL.md'), '# modelchk\n');
   writeFileSync(path.join(home, '.omo', 'omo.jsonc'), '// invented\n' + JSON.stringify({ '[codex]': { agents: { 'lazycodex-worker-low': { model: 'claude-sonnet-9-9', reasoning: 'low' }, 'lazycodex-worker-medium': { model: 'claude-opus-9-9', reasoning: 'medium' }, 'lazycodex-worker-high': { model: 'claude-opus-9-9', reasoning: 'high' } } } }));
-  writeFileSync(path.join(home, '.opencodex', 'config.json'), JSON.stringify({ modelDiscovery: { knownModels: { route: { ids: ['claude-fable-9-1', 'claude-fable-9-2'] } } } }));
+  writeFileSync(path.join(home, '.opencodex', 'config.json'), JSON.stringify({ modelDiscovery: { knownModels: { route: { ids: ['claude-fable-9-1', 'claude-fable-9-2', 'gpt-6.2-astra', 'xai/grok-4.7'] } } } }));
   const workspace = path.join(base, 'work');
   mkdirSync(path.join(workspace, 'project', '.git'), { recursive: true });
   mkdirSync(path.join(workspace, 'prompts'), { recursive: true });
@@ -307,7 +307,9 @@ function world(t) {
   mkdirSync(queueDir);
   const queueFile = path.join(queueDir, 'QUEUE.json');
   const fleetFile = path.join(base, 'fleet.json');
-  writeFileSync(fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'http://127.0.0.1:9' }, promptNotes: ['Launcher note.'] }));
+  const shareFile = path.join(base, 'shares.json'), sample = new Date().toISOString(), reset = Date.now() + 3600000;
+  writeFileSync(shareFile, JSON.stringify({ hist: [{ at: sample }], last: { example: { at: sample, weekly: 20, pace: { ready: true, days: 1, opening: 20, fable: 20, reset, until: reset } } } }));
+  writeFileSync(fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'http://127.0.0.1:9', gpt: 'http://127.0.0.1:8' }, models: { claudeLaunchPoints: 20, shareFile }, promptNotes: ['Launcher note.'] }));
   const units = (list) => { for (const u of list) writeFileSync(path.join(workspace, u.prompt), 'Do ' + u.id + '.\n'); writeFileSync(queueFile, JSON.stringify({ units: list })); };
   const calls = { started: [], fetched: [] };
   const io = (more = {}) => ({
@@ -448,9 +450,25 @@ test('shadow pass: picks what a pass would launch and launches, writes and fetch
   assert.ok(lines.some((l) => /shadow would launch U1 u1 on RUNNER-A$/.test(l)), lines.join('\n'));
 });
 
+test('a second creative unit waits without taking the slot a source tidy can use; shadow never reserves', async t => {
+  const w = world(t), fleet = w.fleet();
+  w.units([unit('One', { kind: 'brand-copy' }), unit('Two', { kind: 'creative-design' }), unit('Three', { title: 'Tidy existing sources', files: ['docs/sources.md'] })]);
+  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(4), 'RUNNER-B': load(6) }) });
+  const ctx = { fleet, queueFile: w.queueFile, io };
+  const shadow = await fillPass({ ...ctx, shadow: true });
+  assert.deepEqual(shadow.picks.map(p => p.id), ['One', 'Three']);
+  const ledger = fleet.models.shareFile + '.dispatch.json';
+  assert.equal(existsSync(ledger), false);
+  const live = await fillPass(ctx);
+  assert.deepEqual(live.launched, ['One', 'Three']);
+  assert.equal(w.calls.started[1].model, 'xai/grok-4.7');
+  assert.equal(JSON.parse(readFileSync(ledger, 'utf8')).length, 1);
+  assert.match(readFileSync(fleet.log, 'utf8'), /kind source-tidy \(inferred:title\)/);
+});
+
 test('pass: an ended unit is fetched and recorded, a 429 marks its model throttled, and each pick launches with its model and the launch is kept', async (t) => {
   const w = world(t);
-  w.units([unit('U1'), unit('U2', { files: ['README.md'], visual: true })]);
+  w.units([unit('U1'), unit('U2', { files: ['README.md'], kind: 'creative-design', visual: true })]);
   const fleet = w.fleet();
   writeFileSync(fleet.state, JSON.stringify({ launched: { U0: { name: 'u0', host: 'RUNNER-A', model: 'opus' } }, skip: [], hold: [] }));
   const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(4), 'RUNNER-B': load(6) }), sessionStatus: async (f, r, name) => name + ' | stopped without DONE: API Error 429 rate limit' });
@@ -460,17 +478,17 @@ test('pass: an ended unit is fetched and recorded, a 429 marks its model throttl
   assert.match(state.launched.U0.ended, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
   assert.ok(state.throttled.opus > 0);
   assert.deepEqual(r.launched, ['U1', 'U2']);
-  assert.deepEqual(w.calls.started.map((c) => [c.runner, c.name, c.model, c.mode, c.branch, c.sha]), [['RUNNER-A', 'u1', 'opus', 'write', 'fleet/u1', 'd'.repeat(40)], ['RUNNER-A', 'u2', 'claude-fable-9-2', 'write', 'fleet/u2', 'd'.repeat(40)]]);
+  assert.deepEqual(w.calls.started.map((c) => [c.runner, c.name, c.model, c.mode, c.branch, c.sha]), [['RUNNER-A', 'u1', 'gpt-6.2-astra', 'write', 'fleet/u1', 'd'.repeat(40)], ['RUNNER-A', 'u2', 'claude-fable-9-2', 'write', 'fleet/u2', 'd'.repeat(40)]]);
   assert.equal(w.calls.started[1].effort, 'high');
   assert.equal(readFileSync(w.calls.started[0].promptFile, 'utf8'), 'Do U1.\n\nLauncher note.\n');
-  assert.deepEqual(state.launched.U1, { ...state.launched.U1, name: 'u1', host: 'RUNNER-A', model: 'opus', minutes: 30 });
+  assert.deepEqual(state.launched.U1, { ...state.launched.U1, name: 'u1', host: 'RUNNER-A', kind: 'engineering', model: 'gpt-6.2-astra', minutes: 30 });
   assert.deepEqual(state.lastPass.launched, ['U1', 'U2']);
   assert.deepEqual([state.lastPass.waiting, state.lastPass.free], [0, { 'RUNNER-A': 0, 'RUNNER-B': 0 }]);
   const log = readFileSync(fleet.log, 'utf8');
   assert.match(log, /throttled opus: U0 ended on a 429/);
   assert.match(log, /ended U0 u0 on RUNNER-A: DONE u0 \| git fetch x refs\/heads\/fleet\/u0 \(tip c{40}\)/);
-  assert.match(log, /pick U2 -> claude-fable-9-2 high: .*visual unit, forced to claude-fable-9-2/);
-  assert.match(log, /launched U1 u1 on RUNNER-A \(opus, 30 min, inputs 0 MB, 0 left out\)/);
+  assert.match(log, /pick U2 -> claude-fable-9-2 high: .*kind creative-design \(explicit\).*Claude daily allowance/);
+  assert.match(log, /launched U1 u1 on RUNNER-A \(gpt-6.2-astra, 30 min, inputs 0 MB, 0 left out\)/);
   assert.match(log, /pass done: launched U1,U2, 3 started so far, 0 waiting, free RUNNER-A 0 RUNNER-B 0/);
 });
 
