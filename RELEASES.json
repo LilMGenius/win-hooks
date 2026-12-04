@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.97.2",
+      "tag": "v0.97.2",
+      "at": "2026-12-05T01:04:38+09:00",
+      "through": "6c2941b2d90189d03c5b2803f48345e65e0e552f",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "Codex refused the junctions a restored root held",
+          "breaking": false,
+          "sha": "6c2941b2d90189d03c5b2803f48345e65e0e552f"
+        }
+      ]
+    },
+    {
       "version": "0.97.1",
       "tag": "v0.97.1",
       "at": "2026-12-05T00:55:05+09:00",

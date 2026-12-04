@@ -1,6 +1,22 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.2": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "Codex refused the junctions a restored root held",
+          "breaking": false,
+          "bullets": [
+            "0.97.0 restored show-me-the-env/1.18.0 as a real folder whose bin, docs, hooks, scripts, src and test were junctions, and Codex failed the hook with \"unsupported plugin entry type: ...\\1.18.0\\bin\"; a junction root fails with \"plugin root is not a directory\", so Codex refuses any reparse point at or inside a plugin root (CASE-39)",
+            "stale.mjs now restores every root, below or above the install and under the earlier plugin name, as a copy of the installed version with every link followed, marked by .win-hooks-restored, and a root an earlier release left holding junctions reads as emptied root and is replaced",
+            "A directory still on disk is emptied and filled in place, since a process may hold it, and the restore records the root so the next heal does not remove it as lapsed",
+            "Every restore test walks the restored tree and fails on a reparse point at any depth; on the previous stale.mjs 7 of 70 failed, now 70 of 70 pass"
+          ]
+        }
+      ]
+    },
     "0.97.1": {
       "commits": [
         {
