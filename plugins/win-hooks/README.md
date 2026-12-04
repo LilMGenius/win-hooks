@@ -4,7 +4,7 @@
 
 ### *"Linux? Nah. WinUX!"*
 
-**Windows auto-patcher for vibe coders.**
+**Show me the env: agenv shows what your AI coding environment is made of, keeps it in a git repository you own, and brings it back on the next machine.**
 
 win-hooks repairs the plugin hooks that break on your Windows machine.<br>
 Automatically, at every session start, and again for ones added later.
