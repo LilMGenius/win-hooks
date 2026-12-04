@@ -109,12 +109,14 @@ test('allowed tools: the queue sends only per-unit needs to launch.json and the 
   fs.mkdirSync(at('project/.git'), { recursive: true });
   fs.writeFileSync(at('prompt.md'), 'Run the unit.');
   fs.writeFileSync(at('queue.json'), JSON.stringify({ units: rows }));
-  fs.writeFileSync(at('omo.json'), JSON.stringify({ '[codex]': { agents: { worker: { model: 'fake', reasoning: 'low' } } } }));
+  const model = 'gpt-6.2-astra';
+  fs.writeFileSync(at('omo.json'), JSON.stringify({ '[codex]': { agents: { worker: { model, reasoning: 'low' } } } }));
+  fs.writeFileSync(at('models.json'), JSON.stringify({ modelDiscovery: { knownModels: { relay: { ids: [model] } } } }));
   const fleet = {
     runners: [{ id: 'RUNNER-A', cap: 2 }], cap: 2, minFreeGB: 0, workspace: base, inputsRoot: base, promptsDir: at('prompts'), promptNotes: [],
-    state: at('state.json'), log: at('queue.log'), alertFile: at('alerts.md'), sweep: { hours: 24 }, agentCli: FAKE, routes: { claude: up.base },
+    state: at('state.json'), log: at('queue.log'), alertFile: at('alerts.md'), sweep: { hours: 24 }, agentCli: FAKE, routes: { claude: 'http://127.0.0.1:1', gpt: up.base },
     sessionPrompts: { continuePrompt: 'Finish the unit.', needs: ['docker'] },
-    models: { omo: at('omo.json'), tiers: { standard: 'worker' }, modelchk: at('prompt.md'), ladder: at('prompt.md'), decisions: [], whenThrottled: {} },
+    models: { omo: at('omo.json'), routes: at('models.json'), modelchk: at('prompt.md'), ladder: at('prompt.md'), decisions: [], whenThrottled: {} },
   };
   const launch = {};
   const io = {

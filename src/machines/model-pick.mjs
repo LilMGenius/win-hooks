@@ -26,15 +26,6 @@ export function modelSettings(models = {}, home = os.homedir()) {
 // Machine placement, not permission to spend Fable: a frontend fix can need a visual runner but not a creative model.
 export const isVisual = u => u.visual === true || u.model === 'fable' || u.skills?.some(s => /uiux|frontend|video|brand|design/i.test(s)) || workKinds.find(r => r.kind === classify(u).kind)?.routes.includes('fable');
 
-// Aggregate share for callers that display it; unlike daily admission, it has no reset-window information.
-export function shareLeft(file) {
-  if (!file) return Infinity;
-  try {
-    const { hist, held = {} } = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return Object.entries(hist.at(-1).w).filter(([id]) => !held[id]).reduce((sum, [, weekly]) => sum + weekly, 0);
-  } catch { return 0; }
-}
-
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 const bare = id => String(id).split('/').at(-1);
 const isClaude = route => ['opus', 'sonnet', 'fable'].includes(route);
