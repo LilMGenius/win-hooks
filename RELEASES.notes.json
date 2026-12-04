@@ -1,6 +1,44 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.95.0": {
+      "commits": [
+        {
+          "type": "docs",
+          "scope": "machines",
+          "subject": "the Fable rule did not say which units take Fable",
+          "breaking": false,
+          "bullets": [
+            "Fable goes only to the direction, creative and design work a queue owner marks; no unit moves to Fable to use up its quota, since its use counts against the same weekly share",
+            "Nothing changes in the pick: it already sends only marked units to Fable"
+          ]
+        },
+        {
+          "type": "feat",
+          "scope": "machines",
+          "subject": "a dispatch check could run only one command",
+          "breaking": false,
+          "bullets": [
+            "preflight.also runs further checks in order once preflight.command passes; the first non-zero exit holds the unit with what it printed",
+            "{prompt} names the unit's prompt file, so a check can read what the session will be told",
+            "A check that prints its reason on stdout is logged with it when stderr is empty",
+            "Red then green: each further check runs after the command passes"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "machines",
+          "subject": "a hold written while a pass ran was lost at its save",
+          "breaking": false,
+          "bullets": [
+            "A pass works on the state it read at its start, so a hold or skip written between that read and its save was overwritten; on 2026-12-04 at 09:33 six held units launched that way",
+            "A save now keeps the hold and skip additions and removals made in the file since the pass read them",
+            "A launch reads both lists from the file again just before it starts its session",
+            "Red then green: state edits during a pass"
+          ]
+        }
+      ]
+    },
     "0.94.0": {
       "commits": [
         {
