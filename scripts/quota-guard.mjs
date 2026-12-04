@@ -53,7 +53,9 @@ export function parseTable(text) {
     if (!m) continue;
     const fable = /Fable (\d+)%/.exec(line);
     const tickets = /\s(\d+)\/(\d+)(\s|$)/.exec(line.slice(m[0].length));
-    rows[m[1]] = { cpa: m[2], weekly: m[3] === undefined ? null : Number(m[3]), fable: fable ? Number(fable[1]) : null, error: m[4] ?? null, ticketsLeft: tickets ? Number(tickets[1]) : null, hold: /\borganization_on_hold\b/.test(line) };
+    // The guard's machine reading includes the weekly reset with year and offset; never infer either from a saved display table.
+    const reset = /\s(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))(?=\s|$)/.exec(line);
+    rows[m[1]] = { cpa: m[2], weekly: m[3] === undefined ? null : Number(m[3]), fable: fable ? Number(fable[1]) : null, error: m[4] ?? null, ticketsLeft: tickets ? Number(tickets[1]) : null, hold: /\borganization_on_hold\b/.test(line), ...(reset && { resetAt: reset[1] }) };
   }
   return rows;
 }
@@ -112,6 +114,14 @@ export function pass({ rows, state: before = {}, now, servesFable = () => false,
         fire('low-' + email, 'WARN', email + ' weekly ' + w + '% < ' + limits.low + ': ' + eta + '; nothing stops; add an account or press a reset');
       } else clear('low-' + email);
       state.last[email] = { weekly: w, at: now.toISOString() };
+      const day = 86_400_000, reset = Date.parse(r.resetAt);
+      const days = Math.ceil((reset - now) / day);
+      if (days >= 1 && days <= 7 && w >= 0 && w <= 100) {
+        // The day's opening balance is anchored to this account's reset, not a common midnight. The guard persists it across restarts.
+        const until = reset - (days - 1) * day;
+        const opening = prev?.pace?.until === until && prev.pace.reset === reset ? prev.pace.opening : w;
+        state.last[email].pace = { reset, until, days, opening, ready: r.cpa === 'on' && !r.hold && !state.held[email], fable: r.fable !== null && servesFable(email) ? r.fable : 0 };
+      } else if (prev?.pace) state.last[email].pace = { ...prev.pace, ready: false };
     }
     if (w !== null && !state.held[email]) { sum += w; known++; }
     parts.push(email + ' ' + (w === null ? '?' : mark + w));
@@ -197,7 +207,7 @@ function setPriority(authDir, email, priority) {
 // The table the quota launcher prints, run from the launcher's own bytes after its #PS marker the way the launcher runs itself.
 function readTable(launcher) {
   if (!fs.existsSync(launcher)) throw new Error('no quota launcher at ' + launcher + '; scripts/repair-quota-guard-task.ps1 installs it beside this script');
-  const command = "$s = [IO.File]::ReadAllText('" + launcher.replace(/'/g, "''") + "'); Invoke-Expression $s.Substring($s.LastIndexOf('#' + 'PS') + 3)";
+  const command = "$agenvQuotaGuard = $true; $s = [IO.File]::ReadAllText('" + launcher.replace(/'/g, "''") + "'); Invoke-Expression $s.Substring($s.LastIndexOf('#' + 'PS') + 3)";
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command];
   let r = spawnSync('pwsh', args, { encoding: 'utf8', windowsHide: true, timeout: 120000 });
   if (r.error?.code === 'ENOENT') r = spawnSync('powershell', args, { encoding: 'utf8', windowsHide: true, timeout: 120000 });
