@@ -159,6 +159,12 @@ export const isBatch = (u) => (u.files ?? []).some((f) => /\(batch;/.test(f));
 export const ledgerKey = (u) => String(u.ledgerEntry ?? '').replace(/;\s*cut: [\s\S]*$/, '').trim();
 export const ledgerFile = (u) => (ledgerKey(u).match(/TODO[A-Za-z0-9._-]*\.local\.md/) ?? [null])[0];
 
+// Unlike touched(), sharing an entry requires an explicit non-repository scope, not just no recognized file prefix.
+const mayShareEntry = (u) => u.parallelSafe === true && Array.isArray(u.files) && u.files.every((f) => {
+  const output = String(f).trim().replaceAll('\\', '/').match(/^(?:\.\.?\/)?out\/(.*)$/);
+  return output && !output[1].split('/').includes('..');
+});
+
 // Two units collide when they could edit the same files of one repository. Units marked parallelSafe on both sides work disjoint rows
 // and write their own records. Two batch units collide only when they work the same ledger file, or either names none: with every two
 // batches of a repository counted as colliding, 55 units once waited behind three running batches while four slots sat free.
@@ -255,7 +261,7 @@ export function candidatesFor(u, runners, free, place = {}) {
 // of the skill. Every unit starts from the base the queue pins (commitOf): origin/main for @origin/main, the named commit otherwise, so a
 // relaunch pinned to its cut session's work starts on that work (leader, 2026-12-02 23:2x). Returns the picks, the free slots left, the skill holds and the units with no checkout, and the lines
 // to log in order. A runner's own cap and free memory floor count, and --cap (capOverride) replaces every runner's cap for the pass.
-// One ledger entry has one live dispatch: a unit whose ledger entry a running or picked unit already serves waits until that one ends.
+// A ledger entry has one live dispatch unless the candidate and every running or picked peer on that entry may share it.
 // preflightOf, when the settings name a dispatch check, runs for a unit that has a runner, before it takes the slot: a unit it holds
 // keeps the slot free for the next unit, and its reason is logged once. A batch whose files name no path gives the check no surface to
 // compare, so it is passed over with a log line and the batch rule of overlaps decides what runs beside it (leader, 2026-12-02).
@@ -287,7 +293,8 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
     const live = [...running, ...picks.map((p) => p.unit.id)].map((id) => byId[id]).filter(Boolean);
     if (live.some((x) => overlaps(x, u))) continue;
     const entry = ledgerKey(u);
-    const serving = entry && live.find((x) => ledgerKey(x) === entry);
+    const sharesEntry = entry && mayShareEntry(u);
+    const serving = entry && live.find((x) => ledgerKey(x) === entry && !(sharesEntry && mayShareEntry(x)));
     if (serving) {
       waits.set(u.id, { reason: 'ledger entry already served by ' + serving.id });
       continue;
