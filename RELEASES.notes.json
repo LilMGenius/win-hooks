@@ -1,6 +1,30 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.99.2": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "carry left commits in a second session clone",
+          "breaking": false,
+          "bullets": [
+            "Carry each extra clone to the rescue ref on its matching workspace origin",
+            "Reproduce the missing ref with two local bare repositories and preserve the work result"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "openness",
+          "subject": "verify scanned the caller checkout",
+          "breaking": false,
+          "bullets": [
+            "Resolve tracked files from the gate checkout, not the caller",
+            "Reproduce the false pass with a separate synthetic checkout"
+          ]
+        }
+      ]
+    },
     "0.99.1": {
       "commits": [
         {
