@@ -1,6 +1,20 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.100.3": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "run patch from a dependency-free plugin cache",
+          "breaking": false,
+          "bullets": [
+            "Load profile commands after dispatch so Windows hook repair does not import the executor",
+            "Exercise the shipped command in a temporary marketplace copy with no npm dependencies"
+          ]
+        }
+      ]
+    },
     "0.100.2": {
       "commits": [
         {

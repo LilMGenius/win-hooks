@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.100.3",
+      "tag": "v0.100.3",
+      "at": "2026-12-06T04:54:38+09:00",
+      "through": "02fd17b49aac87af560b5913963f6ecbf03a1ecd",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "run patch from a dependency-free plugin cache",
+          "breaking": false,
+          "sha": "02fd17b49aac87af560b5913963f6ecbf03a1ecd"
+        }
+      ]
+    },
+    {
       "version": "0.100.2",
       "tag": "v0.100.2",
       "at": "2026-12-06T03:59:42+09:00",
