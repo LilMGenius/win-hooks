@@ -1,6 +1,28 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.100.0": {
+      "commits": [
+        {
+          "type": "feat",
+          "scope": "runner",
+          "subject": "a unit that needs codex may run codex exec",
+          "breaking": false,
+          "bullets": [
+            "A runner unit that compared a skill with and without it (PF-QF5-260, 2026-12-06 01:3x) stopped at its first codex exec: the write allow list had no codex rule, so the call waited for an approval nobody gives in a runner session",
+            "Codex joins the opt-in needs beside uv, python and docker; a write unit whose queue row needs codex gets Bash(codex:*), and a read unit still gets no Bash",
+            "Each runner's ~/.codex/config.toml routes codex through the fleet relay to OpenCodex with no sign-in, so the call reaches gpt-6.2-sol from the session"
+          ]
+        },
+        {
+          "type": "docs",
+          "scope": "agents",
+          "subject": "state the agenv ownership boundary",
+          "breaking": false,
+          "bullets": []
+        }
+      ]
+    },
     "0.99.2": {
       "commits": [
         {
