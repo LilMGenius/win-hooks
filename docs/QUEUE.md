@@ -28,7 +28,7 @@ Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--s
 
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `runners` | `[{ id, host, machine, gpu, cap, minFreeGB, priority, avoidVisual }]`: `id` names the runner in the state and the log, `host` is its ssh host, `machine` is its machine name (a unit's start note may give it, and its register row has it as `host`), `gpu: true` takes the GPU units; the last four are the runner's own limits, above | required |
+| `runners` | `[{ id, host, machine, gpu, cap, minFreeGB, priority, avoidVisual, drain }]`: `id` names the runner in the state and the log, `host` is its ssh host, `machine` is its machine name (a unit's start note may give it, and its register row has it as `host`), `gpu: true` takes the GPU units; `cap`, `minFreeGB`, `priority` and `avoidVisual` are the runner's own limits. Set `drain: true` or a maintenance record such as `{ by, since, reason }` to stop new queue starts there; remove it or set it to `false` to restore capacity at the next pass | required; `drain` is off by default |
 | `register` | Your register of machines (`agenv machine register`); a runner's row there sets its limits over its entry here: `sessionCap`, `reserveFreeGB`, `sessionPriority`, `avoidVisual` | none |
 | `runnerRoot` | The folder on each runner that holds `sessions/`, `bin/`, `shared/` and the bare repositories | required |
 | `workspace` | The folder here that holds your repository checkouts by name | required |
@@ -75,6 +75,7 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | --- | --- | --- |
 | Free slots | A runner has its cap minus its running sessions, none under its free memory floor or unread; each pick takes one, in queue order; `--cap` replaces every cap | slots, runner limits |
 | Leader | A runner whose register row or settings entry has a `role` saying leader, whose machine or ssh host a register leader row names (host `local` naming this machine), or that is this machine while the register names it the leader, has no slot whatever `--cap` says and is never a candidate; a unit `--place`, its class or its start note puts on the leader is refused with one log line while the reason stands and is never moved to another runner; `startSession` refuses the leader before anything is sent, and refuses a runner whose start check answers with a leader's `COMPUTERNAME` | leader (three), leader (`test/machines-session.test.mjs`, two) |
+| Drain | A draining runner has zero free slots even with `--cap`, takes no new units even with `--place`, and is named as draining in the pass log. Existing sessions keep running and are tracked as usual. Other eligible runners can still take work | drain |
 | Who waits | Launched, skipped and held units, units outside `--only`, and units for your own machine (class `leader`, or a start note saying leader lane) are passed over | selection, runner units |
 | Collisions | Two units of one repository collide when one's files are a prefix of the other's, `out/` aside; both `parallelSafe` never collide; two batch units collide only on one ledger file or when either names none; a unit colliding with a running or picked unit waits | overlap (three), selection |
 | Surface | A files word that is no path (no slash, no file name, no glob) names no surface and collides with nothing | surface |
