@@ -108,7 +108,7 @@ export function readFleet(file, { queueFile, home = os.homedir(), hostname = os.
   const runners = raw.runners.map((r) => {
     const leader = leaderOf(r, rowOf(r.machine ?? r.id), { leaders, hostname });
     // A leader runner has no session slot, so no pass and no --runner auto picks it.
-    return { id: r.id, host: r.host, machine: r.machine ?? r.id, gpu: r.gpu === true, ...runnerLimits(r, rowOf(r.machine ?? r.id), defaults), ...(leader ? { cap: 0, leader } : { leader: null }) };
+    return { id: r.id, host: r.host, machine: r.machine ?? r.id, gpu: r.gpu === true, drain: Boolean(r.drain), ...runnerLimits(r, rowOf(r.machine ?? r.id), defaults), ...(leader ? { cap: 0, leader } : { leader: null }) };
   });
   return {
     runners,
@@ -230,15 +230,17 @@ export function namedSkills(text, roster) {
   return [...out];
 }
 
+const acceptsQueueUnits = (r) => !r.leader && !r.drain;
+
 // The runners a unit may start on, best first: the one --place names; the GPU runners for a unit whose class asks for a GPU or names a GPU
 // runner; the runner its start note names while that one has a free slot; else every runner, most free slots first. A runner that avoids
 // visual work (a person plays or draws on it) takes no visual and no GPU unit, unless --place names it.
 export function candidatesFor(u, runners, free, place = {}) {
-  if (place[u.id]) return runners.find((r) => r.id === place[u.id])?.leader ? [] : [place[u.id]];
+  const eligible = runners.filter(acceptsQueueUnits);
+  if (place[u.id]) return eligible.some((r) => r.id === place[u.id]) ? [place[u.id]] : [];
   const cls = u.machineClass ?? '';
   const gpuUnit = /GPU/.test(cls) || runners.some((r) => r.gpu && cls.includes(r.id));
-  // The leader is never a candidate (leaderOf).
-  const open = runners.filter((r) => !r.leader && !(r.avoidVisual && (gpuUnit || isVisual(u))));
+  const open = eligible.filter((r) => !(r.avoidVisual && (gpuUnit || isVisual(u))));
   if (gpuUnit) return open.filter((r) => r.gpu).map((r) => r.id);
   const named = open.find((r) => (u.startNow ?? '').includes(r.machine));
   if (named && free[named.id] > 0) return [named.id];
@@ -257,8 +259,8 @@ export function candidatesFor(u, runners, free, place = {}) {
 // compare, so it is passed over with a log line and the batch rule of overlaps decides what runs beside it (leader, 2026-12-02).
 export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB, capOverride = null, only = null, place = {}, running = [], hasCheckout, commitOf, wantsOf, preflightOf = null, leaders = [] }) {
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
-  // A leader runner has no free slot, whatever --cap says.
-  const free = Object.fromEntries(runners.map((r) => [r.id, !r.leader && loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
+  // A leader or draining runner has no free slot, whatever --cap says.
+  const free = Object.fromEntries(runners.map((r) => [r.id, acceptsQueueUnits(r) && loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
   const picks = [], notes = [];
   const skillHeld = { ...(state.skillHeld ?? {}) }, preflightHeld = { ...(state.preflightHeld ?? {}) }, noCheckout = [...(state.noCheckout ?? [])], leaderRefused = { ...(state.leaderRefused ?? {}) };
   const entryOf = ledgerKey;
@@ -536,7 +538,11 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     save();
   }
   const names = Object.fromEntries(q.units.map((u) => [u.id, runNameOf(u, st)]));
-  say('pass: running ' + (running.join(',') || 'none') + ' | ' + fleet.runners.map((r) => { const l = loads[r.id]; return r.id + ' ' + (r.leader ? 'leader, takes no unit (' + r.leader + ')' + (l ? ', ' + l.running + ' sessions (' + (l.names.join(',') || '-') + ')' : '') : l ? l.running + '/' + (capOverride ?? r.cap) + ' sessions (' + (l.names.join(',') || '-') + '), ' + l.freeGB + ' GB free' : 'unread'); }).join(' | '));
+  say('pass: running ' + (running.join(',') || 'none') + ' | ' + fleet.runners.map((r) => {
+    const l = loads[r.id];
+    const drain = r.drain ? 'drain, takes no new unit; ' : '';
+    return r.id + ' ' + drain + (r.leader ? 'leader, takes no unit (' + r.leader + ')' + (l ? ', ' + l.running + ' sessions (' + (l.names.join(',') || '-') + ')' : '') : l ? l.running + '/' + (capOverride ?? r.cap) + ' sessions (' + (l.names.join(',') || '-') + '), ' + l.freeGB + ' GB free' : 'unread');
+  }).join(' | '));
   // The commit a unit's base names in its checkout here, after this pass's fetch: origin/main when it names main, else the ref or commit it
   // pins. A pinned full commit id the checkout lacks (a cut session's work sits on a rescue ref) is fetched once by its id; still none is null.
   const commitOf = async (repo, ref) => {
