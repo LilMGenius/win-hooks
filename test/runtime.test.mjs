@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import childProcess, { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import fs, { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { RuntimeError, createRuntime, expandTokens, run, selectDataRoot, uniqueRoots } from '../src/runtime.mjs';
@@ -173,6 +175,63 @@ test('the deadline ends a tree that is still growing on a loaded machine before 
   const survivors = seen.filter(alive);
   t.after(() => { for (const p of survivors) try { process.kill(p, 'SIGKILL'); } catch {} });
   assert.deepEqual(survivors, [], 'processes of the tree still running when the run reported: ' + survivors.join(', ') + ' of ' + seen.join(', '));
+});
+
+test('a Linux deadline waits for a fork on a thread other than the stopped leader', async (t) => {
+  // Model the kernel schedule without depending on the host's OS or CPU load. Each child is
+  // detached; signalling the root's group cannot reach either one.
+  const root = 10000;
+  const pids = new Map([[root, { state: 'S', parent: process.pid }]]);
+  let worker = 'D';
+  const finishFork = () => {
+    if (worker === 'T') return;
+    pids.set(root + 2, { state: 'S', parent: root });
+    pids.set(root + 3, { state: 'S', parent: root + 2 });
+    worker = 'T';
+  };
+  const stat = (pid, state, parent) => [state, parent, pid, pid, ...Array(18).fill(0)].join(' ');
+  const descriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { value: 'linux' });
+  try {
+    const child = Object.assign(new EventEmitter(), { pid: root, stdout: new EventEmitter(), stderr: new EventEmitter() });
+    t.mock.method(childProcess, 'spawn', () => child);
+    t.mock.method(fs, 'existsSync', () => true);
+    t.mock.method(fs, 'readdirSync', (file) => {
+      if (file === '/proc') {
+        const snapshot = [...pids.keys()].map(String);
+        finishFork();
+        return snapshot;
+      }
+      const pid = Number(file.split('/')[2]);
+      return pid === root ? [String(root), String(root + 1)] : [String(pid)];
+    });
+    t.mock.method(fs, 'readFileSync', (file) => {
+      const [, , id, , tid] = file.split('/');
+      const pid = Number(id);
+      const entry = pids.get(pid);
+      if (Number(tid) === root + 1) {
+        const state = entry.state === 'Z' ? 'Z' : worker;
+        finishFork();
+        return tid + ' (worker) ' + stat(root, state, entry.parent);
+      }
+      return id + ' (fixture) ' + stat(pid, entry.state, entry.parent);
+    });
+    t.mock.method(process, 'kill', (pid, signal) => {
+      const entry = pids.get(Math.abs(pid));
+      if (!entry) return false;
+      entry.state = signal === 'SIGSTOP' ? 'T' : 'Z';
+      if (pid === root && signal === 'SIGKILL') queueMicrotask(() => child.emit('close', null, signal));
+      return true;
+    });
+    syncBuiltinESMExports();
+    const r = await run({ executable: node, timeoutMs: 1 });
+    assert.equal(r.timedOut, true);
+    assert.deepEqual([...pids].filter(([, { state }]) => state !== 'Z').map(([pid]) => pid), []);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    Object.defineProperty(process, 'platform', descriptor);
+  }
 });
 
 test('output that should be JSON and is not fails as invalid output', async () => {

@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export class RuntimeError extends Error {
   constructor(code, message) {
@@ -109,8 +110,8 @@ export function expandTokens(text, { home, cliProxyApiHome, windows = process.pl
 // re-reads and ends until a pass finds nothing alive. Each member is known by id and creation time,
 // and an ended parent can only have started children before it ended, so an id reused by an
 // unrelated process is never taken for a member or for a member's parent.
-// POSIX stops each member first (a stopped process cannot start another), re-reads until the tree
-// stops growing, then kills every member and each one's process group.
+// POSIX stops each member first and re-reads until the tree stops growing. Linux checks every
+// thread before walking again; other POSIX systems also signal the discovered process groups.
 const KILL_TREE_PS = [
   'param([int]$Root, [long]$SinceFileTime, [long]$RootEndFileTime)',
   '$after = [DateTime]::FromFileTimeUtc($SinceFileTime).Ticks',
@@ -164,8 +165,8 @@ async function killTreeWindows(child, startedAt) {
 
 function killTreePosix(child) {
   const kill = (pid, sig) => { try { process.kill(pid, sig); return true; } catch { return false; } };
+  if (existsSync('/proc/self/task')) return killTreeProc(child, kill);
   const pause = new Int32Array(new SharedArrayBuffer(4));
-  if (existsSync('/proc/self/task')) return killTreeProc(child, kill, pause);
   const table = () => {
     try { return execFileSync('/bin/ps', ['-A', '-o', 'pid=,ppid=,pgid='], { windowsHide: true, encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number)); } catch { return []; }
   };
@@ -184,42 +185,75 @@ function killTreePosix(child) {
   return Promise.resolve();
 }
 
-// Linux: each member is stopped and read only once the kernel reports it stopped (state T), which
-// it reaches only after any fork it was in has finished, so its children list is then complete.
-function killTreeProc(child, kill, pause) {
-  const state = (pid) => { try { return readFileSync('/proc/' + pid + '/stat', 'utf8').replace(/^.*\) /s, '')[0]; } catch { return null; } };
-  // The parent of every process, read from /proc/<pid>/stat (the children files need a kernel option
-  // not every kernel, WSL's included, has).
-  const children = (pid) => {
-    const out = [];
+function procStat(dir) {
+  try {
+    const f = readFileSync(dir + '/stat', 'utf8').replace(/^.*\) /s, '').split(' ');
+    return { state: f[0], parent: Number(f[1]), session: Number(f[3]), threads: Number(f[17]), start: f[19] };
+  } catch { return null; }
+}
+
+async function killTreeProc(child, kill) {
+  const stat = (pid) => procStat('/proc/' + pid);
+  const dead = (s) => !s || (s.threads <= 1 && /^[ZX]$/.test(s.state));
+  const stopped = (pid) => {
+    const taskDir = '/proc/' + pid + '/task';
+    // The leader can show T while another thread is still finishing a fork. Recheck the task
+    // list too: a thread still stopping could have created a thread during the first read.
+    try {
+      const settled = new Set();
+      for (const tid of readdirSync(taskDir)) {
+        const s = procStat(taskDir + '/' + tid);
+        if (!s) continue;
+        if (!/^[TtZX]$/.test(s.state)) return false;
+        settled.add(tid);
+      }
+      return readdirSync(taskDir).every((tid) => settled.has(tid));
+    } catch { return false; }
+  };
+  const root = stat(child.pid);
+  let next = dead(root) ? [] : [[child.pid, root]];
+  const seen = new Map();
+  const tree = new Map();
+  const current = (pid, start) => {
+    const s = stat(pid);
+    return !dead(s) && s.start === start ? s : null;
+  };
+  let live;
+  for (;;) {
+    for (const [pid, s] of next) {
+      seen.set(pid, s.start);
+      if (current(pid, s.start) && kill(pid, 'SIGSTOP')) tree.set(pid, s.start);
+    }
+    while ([...tree].some(([pid, start]) => current(pid, start) && !stopped(pid))) await sleep(5);
+    // Keep the stopped parents alive while the next generation is found. A reparented process
+    // that stayed in a known session is still ours even if its original parent has already exited.
+    live = new Map();
+    const sessions = new Set([child.pid]);
+    for (const [pid, start] of tree) {
+      const s = current(pid, start);
+      if (s) { live.set(pid, s); sessions.add(s.session); }
+    }
+    next = [];
     for (const name of readdirSync('/proc')) {
       if (!/^\d+$/.test(name)) continue;
-      try { if (Number(readFileSync('/proc/' + name + '/stat', 'utf8').replace(/^.*\) /s, '').split(' ')[1]) === pid) out.push(Number(name)); } catch {}
+      const pid = Number(name);
+      const s = stat(pid);
+      if (!dead(s) && seen.get(pid) !== s.start && (live.has(s.parent) || sessions.has(s.session))) next.push([pid, s]);
     }
-    return out;
-  };
-  const pgid = (pid) => { try { return Number(readFileSync('/proc/' + pid + '/stat', 'utf8').replace(/^.*\) /s, '').split(' ')[2]); } catch { return 0; } };
-  const tree = [];
-  const queue = [child.pid];
-  const seen = new Set();
-  while (queue.length) {
-    const pid = queue.shift();
-    if (seen.has(pid)) continue;
-    seen.add(pid);
-    if (!kill(pid, 'SIGSTOP')) continue;
-    for (let i = 0; i < 400; i++) { const s = state(pid); if (s === null || s === 'T' || s === 't' || s === 'Z') break; Atomics.wait(pause, 0, 0, 5); }
-    tree.push([pid, pgid(pid)]);
-    queue.push(...children(pid));
+    if (!next.length) break;
   }
-  for (const [pid, g] of tree) { kill(pid, 'SIGKILL'); if (g > 1) kill(-g, 'SIGKILL'); }
-  kill(-child.pid, 'SIGKILL');
-  // A killed process on a loaded machine may not have run yet to die; the tree counts as ended once
-  // each member is gone or a zombie, which runs nothing.
-  for (let i = 0; i < 1000; i++) {
-    if (tree.every(([pid]) => { const s = state(pid); return s === null || s === 'Z' || s === 'X'; })) break;
-    Atomics.wait(pause, 0, 0, 10);
+  // Kill from the leaves up: killing a parent can make Linux send SIGHUP/SIGCONT to an orphaned
+  // job group in its session. Those children must already have received SIGKILL.
+  const ordered = new Set();
+  for (let pid of live.keys()) {
+    const branch = [];
+    while (live.has(pid) && !ordered.has(pid)) { branch.push(pid); pid = live.get(pid).parent; }
+    for (const member of branch.reverse()) ordered.add(member);
   }
-  return Promise.resolve();
+  for (const pid of [...ordered].reverse()) if (current(pid, tree.get(pid))) kill(pid, 'SIGKILL');
+  // SIGKILL is not proof of exit. A loaded machine can leave a killed process runnable for a
+  // while, so wait until every tracked identity is gone or has no live threads left.
+  while ([...tree].some(([pid, start]) => current(pid, start))) await sleep(10);
 }
 
 function killTree(child, startedAt) {
