@@ -44,7 +44,8 @@ test('the command reads a repository, fails on a new finding or a needle hit, an
   const own = path.join(dir, 'scripts', 'openness-check.mjs');
   const baselineBefore = readFileSync(path.join(path.dirname(CHECK), 'openness-baseline.json'), 'utf8');
   t.after(() => assert.equal(readFileSync(path.join(path.dirname(CHECK), 'openness-baseline.json'), 'utf8'), baselineBefore, 'the repository baseline is not rewritten by a test'));
-  const check = (...args) => run({ executable: process.execPath, args: [own, ...args], cwd: dir, timeoutMs: 60_000 });
+  const checkFrom = (cwd, ...args) => run({ executable: process.execPath, args: [own, ...args], cwd, timeoutMs: 60_000 });
+  const check = (...args) => checkFrom(dir, ...args);
   await git('init', '--quiet');
   mkdirSync(path.join(dir, 'scripts'));
   copyFileSync(CHECK, own);
@@ -54,8 +55,14 @@ test('the command reads a repository, fails on a new finding or a needle hit, an
   const first = await check();
   assert.equal(first.exit, 1);
   assert.match(first.stdout.text, /net\.md private-address 1 > baseline 0/);
+  const caller = path.join(dir, 'caller');
+  mkdirSync(caller);
+  await git('-C', caller, 'init', '--quiet');
+  const fromCaller = await checkFrom(caller);
+  assert.equal(fromCaller.exit, 1, 'a clean caller checkout must not hide a finding in the product');
+  assert.match(fromCaller.stdout.text, /net\.md private-address 1 > baseline 0/);
   assert.equal((await check('--write-baseline')).exit, 0);
-  await git('add', '-A');
+  await git('add', 'scripts/openness-baseline.json');
   assert.equal((await check()).exit, 0);
   writeFileSync(path.join(dir, 'net.md'), 'a box at 192.168.9.9 and 10.4.4.4\n');
   assert.equal((await check()).exit, 1);
