@@ -12,7 +12,7 @@ import { statusScript } from '../src/machines/session.mjs';
 // Every value is invented. A bare folder stands in for the repository's GitHub remote and a folder of clones for the runner, so no test
 // reaches a network.
 const RUNNER = { id: 'RUNNER-A', host: 'runner-a.example', machine: 'MACHINE-A', cap: 1 };
-const g = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Test Person', '-c', 'user.email=person@example.com', '-c', 'init.defaultBranch=main', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const g = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Test Person', '-c', 'user.email=person@example.com', '-c', 'init.defaultBranch=main', '-c', 'commit.gpgSign=false', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const commit = (dir, file, text) => { writeFileSync(path.join(dir, file), text); g(dir, 'add', file); g(dir, 'commit', '-q', '-m', 'change ' + file); return g(dir, 'rev-parse', 'HEAD'); };
 const unit = (id, more = {}) => ({ id, name: id.toLowerCase(), repository: 'project', base: 'project@origin/main', machineClass: 'any runner', startNow: 'queued', files: ['src/' + id + '.mjs'], prompt: 'prompts/' + id + '.md', minutes: 30, ledgerEntry: 'project TODO.local.md entry ' + id, ...more });
 
@@ -32,10 +32,10 @@ async function world(t, units) {
   g(workspace, 'clone', '-q', remote, 'project');
   const runnerDir = path.join(base, 'runner');
   // A session's work checkout on the runner: a clone of the base on fleet/<name> with commits of its own that no remote holds.
-  const plant = (name, commits = 1) => {
-    const work = path.join(runnerDir, 'sessions', name, 'work');
+  const plant = (name, commits = 1, { folder = 'work', origin = remote } = {}) => {
+    const work = path.join(runnerDir, 'sessions', name, folder);
     mkdirSync(path.dirname(work), { recursive: true });
-    g(base, 'clone', '-q', remote, work);
+    g(base, 'clone', '-q', origin, work);
     g(work, 'checkout', '-q', '-b', 'fleet/' + name);
     let head = g(work, 'rev-parse', 'HEAD');
     for (let i = 0; i < commits; i += 1) head = commit(work, name + '-' + i + '.txt', name + ' ' + i + '\n');
@@ -88,6 +88,41 @@ test('carry: a live session\'s commits that no origin ref holds go to refs/rescu
   assert.equal(w.state().carried.u1.sha, rewritten);
   assert.equal(w.log().match(/ carry U1 /g).length, 2);
   assert.equal(w.queue().units[0].ledgerEntry, 'project TODO.local.md entry U1', 'a live session gets no cut note');
+});
+
+test('carry: a second clone in the session goes to its own origin rescue ref even when work has not moved', async (t) => {
+  const w = await world(t, [unit('U1')]);
+  const primary = w.plant('u1');
+  w.launched(['U1']);
+  w.live.push('u1');
+  await w.pass();
+  assert.equal(g(w.remote, 'rev-parse', 'refs/rescue/u1'), primary.head);
+
+  const secondRemote = path.join(w.base, 'remote', 'second.git');
+  g(w.base, 'clone', '-q', '--bare', w.remote, secondRemote);
+  g(w.fleet.workspace, 'clone', '-q', secondRemote, 'second');
+  const second = w.plant('u1', 1, { folder: 'scratch/second clone', origin: secondRemote });
+  const secondRef = () => g(secondRemote, 'for-each-ref', '--format=%(objectname)', 'refs/rescue/u1');
+  assert.equal(secondRef(), '', 'the second head exists only on the runner');
+  await w.pass();
+  assert.equal(secondRef(), second.head, 'carry the second head to the second repository');
+  assert.equal(g(w.remote, 'rev-parse', 'refs/rescue/u1'), primary.head, 'do not replace work’s rescue ref');
+  assert.equal(w.state().carried.u1.sha, primary.head, 'queue state still describes work');
+  assert.equal(g(secondRemote, 'for-each-ref', '--format=%(refname)', 'refs/heads'), 'refs/heads/main');
+
+  const next = commit(second.work, 'next.txt', 'only the second clone moved\n');
+  await w.pass();
+  assert.equal(secondRef(), next);
+
+  const unrelated = path.join(w.base, 'unrelated', 'second.git');
+  mkdirSync(path.dirname(unrelated));
+  g(w.base, 'clone', '-q', '--bare', secondRemote, unrelated);
+  g(second.work, 'remote', 'set-url', 'origin', unrelated);
+  commit(second.work, 'unrelated.txt', 'same repository name, different origin\n');
+  await w.pass();
+  assert.equal(secondRef(), next, 'a matching basename alone cannot select a push destination');
+  assert.equal(g(unrelated, 'for-each-ref', '--format=%(refname)', 'refs/rescue/u1'), '', 'carry does not push to a runner-selected URL');
+  assert.match(w.log(), /carry FAILED U1 .*workspace origin does not match/);
 });
 
 test('cut mark: a session cut by its time limit or ended on a non-zero exit is carried, gets the cut note and stays in the queue', async (t) => {
