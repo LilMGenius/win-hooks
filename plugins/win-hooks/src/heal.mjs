@@ -8,14 +8,14 @@
 // --announce (CASE-32). And an environmental failure degrades to a no-op
 // rather than breaking the session it exists to protect.
 
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newestMtime, readJson, writeJson, writeText } from './env.mjs';
 import { HOSTS } from './hosts.mjs';
 import { findIncompatible, patchAll } from './patch.mjs';
 import { fixSettings, fixUserHooks } from './settings.mjs';
-import { recordRoot, restoreStaleRoots, staleRoots } from './stale.mjs';
+import { installedWinHooks, recordRoot, restoreStaleRoots, staleRoots } from './stale.mjs';
 import { recordSkills, restoreSkills, staleSkills } from './skills.mjs';
 import { verify } from './verify.mjs';
 
@@ -28,18 +28,44 @@ const stateFile = (host, name) => join(host.stateDir, name);
 // install in any of them (CASE-37).
 const SKILL_SOURCES = [...new Set(Object.values(HOSTS).flatMap((h) => h.skillRoots || []))];
 
+function pointAtInstall(host, root) {
+  if (!root || !existsSync(join(root, 'bin/win-hooks.mjs'))) return;
+  const file = stateFile(host, 'root');
+  const value = root.replace(/\\/g, '/') + '\n';
+  try {
+    try { if (readFileSync(file, 'utf8') === value) return; } catch { /* first write */ }
+    mkdirSync(host.stateDir, { recursive: true });
+    const tmp = file + '.' + process.pid;
+    writeText(tmp, value);
+    renameSync(tmp, file);
+  } catch { /* a pointer is best effort; the npm CLI is also available */ }
+}
+
+// Filesystem-only: an observer outside the plugin cache can put back hooks
+// that cannot dispatch their own repair. No host CLI, settings, or hook trust.
+function maintainPluginRoots(host, from = null) {
+  recordRoot(host, from);
+  const fixes = restoreStaleRoots(host);
+  pointAtInstall(host, installedWinHooks(host) ?? from);
+  return fixes;
+}
+
+export function observePluginRoots(except = []) {
+  return Object.values(HOSTS).filter((host) => !except.includes(host.id)).flatMap((host) => {
+    try {
+      return installedWinHooks(host) ? maintainPluginRoots(host) : [];
+    } catch (e) {
+      return [host.label + ' root repair failed - ' + e.message];
+    }
+  });
+}
+
 // Proof-of-run on disk. The happy path is silent, so without this a healthy
 // run, a run killed by the session-start timeout, and a hook that never
 // dispatched at all are indistinguishable. Kept to the last 50 lines.
-//
-// The same directory also holds a `root` marker naming this install, which is how
-// the slash commands and skill locate win-hooks without re-deriving it from
-// installed_plugins.json.
 function record(host, fields) {
   try {
     mkdirSync(host.stateDir, { recursive: true });
-    writeText(stateFile(host, 'root'), ROOT.replace(/\\/g, '/') + '\n');
-
     const log = stateFile(host, 'last-run.log');
     const stamp = new Date().toISOString().replace(/\.\d+Z$/, '');
     const line = [stamp, ...Object.entries(fields).map(([k, v]) => k + '=' + v)].join('\t');
@@ -93,8 +119,7 @@ export function heal(hostId, { changedOnly = false } = {}) {
   // guard watches, and the sessions it broke are waiting on this prompt. The
   // root this heal runs from is noted first, so the heal that runs after the
   // next upgrade knows to put it back (CASE-36).
-  recordRoot(host, ROOT);
-  const restored = [...restoreStaleRoots(host), ...restoreSkills(host, SKILL_SOURCES)];
+  const restored = [...maintainPluginRoots(host, ROOT), ...restoreSkills(host, SKILL_SOURCES)];
   recordSkills(host);
   if (changedOnly && unchanged(host)) {
     if (!restored.length) return null;

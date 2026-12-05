@@ -13,6 +13,7 @@ import { fetchSession, readLoads, runnerIo, runnerTools, sessionStatus, startSes
 import { gitIn } from '../git.mjs';
 import { acquire } from '../locks.mjs';
 import { installStepsOf, UsageError } from './context.mjs';
+import { observePluginRoots } from '../../plugins/win-hooks/src/heal.mjs';
 
 const USAGE = 'usage: agenv run --host <ssh host | local> --runner-root <folder on that machine> [--lanes <n>] [--install "<command>"]... [--no-install] [--commit <sha>] [--holder <name>] [--timeout <minutes>] [--wait <minutes>] [--receipt <file>] <worktree> -- <command and arguments>\n       agenv run --show --host <ssh host | local> --runner-root <folder> [--lanes <n>]';
 const FLEET_USAGE = [
@@ -98,6 +99,12 @@ async function routesCommand(values, m) {
   return { status: 'cancelled', exitCode: 130, lines };
 }
 
+// The watcher is outside either host's versioned cache. In particular it can
+// observe a standalone `codex plugin add` that never dispatches SessionStart.
+function maintainLocalPluginRoots(note) {
+  for (const fix of observePluginRoots()) note('win-hooks: ' + fix);
+}
+
 async function fleetCommand(values, m) {
   const lines = [];
   const onLine = (line) => (m.live && !values.json ? m.live(line + '\n') : lines.push(line));
@@ -111,7 +118,8 @@ async function fleetCommand(values, m) {
     if (values.watch) {
       const release = await once(m, 'run --queue --watch ' + queueFile.toLowerCase());
       if (!release) return held('--queue --watch', queueFile);
-      try { await watchQueue(ctx, { signal: m.signal }); } finally { await release(); }
+      const beforePass = m.platform === 'win32' ? maintainLocalPluginRoots : undefined;
+      try { await watchQueue(ctx, { signal: m.signal, beforePass }); } finally { await release(); }
       return { status: 'cancelled', exitCode: 130, lines };
     }
     try {

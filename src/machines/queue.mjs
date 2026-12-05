@@ -723,7 +723,7 @@ export async function sweepResults({ fleet, st, loads, io, say, save, shadow = f
 // one runs on time, since one bad input once aborted a whole pass. The settings and the register are read again before each pass, so a
 // cap or priority changed there holds from the next pass; settings that no longer read leave the last ones in force. --skip, --hold,
 // --release and --retry change the kept state once, at the first pass; --only, --place, --cap and --effort hold for every pass.
-export async function watchQueue(ctx, { gapMs = WATCH_GAP_MS, signal, checkEvery = WATCH_CHECK_EVERY } = {}) {
+export async function watchQueue(ctx, { gapMs = WATCH_GAP_MS, signal, checkEvery = WATCH_CHECK_EVERY, beforePass } = {}) {
   const { skip, hold, release, retry, ...each } = ctx.options ?? {};
   let fleet = ctx.fleet, pass = 0;
   const readSettings = () => ctx.fleetFile ? readFleet(ctx.fleetFile, { queueFile: ctx.queueFile, home: ctx.home }) : ctx.fleet;
@@ -744,6 +744,7 @@ export async function watchQueue(ctx, { gapMs = WATCH_GAP_MS, signal, checkEvery
   while (!signal?.aborted) {
     pass += 1;
     try { fleet = readSettings(); } catch (e) { note('settings not read again, the last ones hold: ' + e.message); }
+    if (!ctx.shadow) beforePass?.(note);
     try {
       // Do not check the first pass, where state options can be applied only once.
       const result = await fillPass({ ...ctx, fleet, options: pass === 1 ? ctx.options : each, staleCheck: pass > 1 && pass % checkEvery === 0 ? staleCheck : null });

@@ -27,8 +27,8 @@
 // holding any real file or directory and no mark is either a whole older
 // version or an install in progress.
 
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { toPosix } from './env.mjs';
 
 // A record outlives the last heal from its root by 7 days. Every prompt of a
@@ -47,8 +47,11 @@ const COPY_MARK = '.win-hooks-restored';
 // the plugin that carries it now and the folder of that plugin its files moved to.
 // A root of the earlier name is restored from there once the host has removed
 // the earlier plugin (CASE-38).
+const MARKETPLACE = 'show-me-the-env';
+const PLUGIN = 'agenv';
+const WIN_HOOKS_DIR = 'plugins/win-hooks';
 const RENAMED = {
-  'show-me-the-env/show-me-the-env': { plugin: 'agenv', dir: 'plugins/win-hooks' },
+  [MARKETPLACE + '/' + MARKETPLACE]: { plugin: PLUGIN, dir: WIN_HOOKS_DIR },
 };
 
 const lstatOf = (path) => {
@@ -95,8 +98,15 @@ const isEmptied = (root, manifest) => isRealDir(root) && !isInstalled(root, mani
 function newestInstalled(base, manifest) {
   return childNames(base).filter((name) => !name.startsWith('.')).map((name) => join(base, name))
     .filter((root) => isInstalled(root, manifest))
-    .map((root) => ({ root, born: statSync(root).birthtimeMs }))
-    .sort((a, b) => b.born - a.born)[0]?.root;
+    .map((root) => ({ root, born: lstatOf(root)?.birthtimeMs ?? 0 }))
+    .sort((a, b) => b.born - a.born || compareVersions(basename(b.root), basename(a.root)))[0]?.root;
+}
+
+// Resolve the real agenv install for this host, never a copy that happens to
+// be running an older session's hook (or an install from the other host).
+export function installedWinHooks(host) {
+  const root = newestInstalled(join(host.cacheDir, MARKETPLACE, PLUGIN), host.manifestDir);
+  return root && join(root, WIN_HOOKS_DIR);
 }
 
 // What a root of this place runs once restored: the newest installed version
@@ -202,7 +212,7 @@ export function recordRoot(host, root, now = Date.now()) {
   const roots = [...installedRoots(host)];
   // A copy we restored is never recorded, so it lapses with the sessions it
   // was restored for even while the host keeps loading it.
-  const place = placeOf(host, root);
+  const place = root && placeOf(host, root);
   if (place && copiedVersion(place.root) === null) roots.push(place.root);
   writeRecords(host, roots, now);
 }
@@ -308,19 +318,30 @@ function clear(root) {
 // name and renamed into place, so a host never reads half of one; a directory
 // still on disk may be held open by a process, so it is emptied and filled in
 // place. The mark is written last.
-function copyInto(root, current, version) {
+function copyInto({ root, current, currentVersion }, manifest) {
   const st = lstatOf(root);
   if (st && !st.isSymbolicLink()) {
+    // An install may have finished since the scan. Don't clear its files.
+    const copied = copiedVersion(root);
+    if (copied === currentVersion || (copied === null && !isEmptied(root, manifest))) return false;
     for (const name of childNames(root)) clear(join(root, name));
     cpSync(current, root, { recursive: true, dereference: true });
+    writeFileSync(join(root, COPY_MARK), currentVersion + '\n');
   } else {
-    const tmp = root + '.win-hooks-' + process.pid;
-    rmSync(tmp, { recursive: true, force: true });
-    cpSync(current, tmp, { recursive: true, dereference: true });
-    clear(root);
-    renameSync(tmp, root);
+    mkdirSync(dirname(root), { recursive: true });
+    const tmp = mkdtempSync(join(dirname(root), '.win-hooks-'));
+    try {
+      const staged = join(tmp, 'copy');
+      cpSync(current, staged, { recursive: true, dereference: true });
+      writeFileSync(join(staged, COPY_MARK), currentVersion + '\n');
+      if (st?.isSymbolicLink() && lstatOf(root)?.isSymbolicLink()) unlinkSync(root);
+      if (lstatOf(root)) return false;
+      renameSync(staged, root);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   }
-  writeFileSync(join(root, COPY_MARK), version + '\n');
+  return true;
 }
 
 // Restore every root staleRoots finds broken, and take away every one that
@@ -342,7 +363,7 @@ export function restoreStaleRoots(host, now = Date.now()) {
       continue;
     }
     try {
-      copyInto(s.root, s.current, s.currentVersion);
+      if (!copyInto(s, host.manifestDir)) continue;
     } catch (e) {
       lines.push('could not restore ' + s.plugin + '/' + s.version + ' - ' + e.message);
       continue;
