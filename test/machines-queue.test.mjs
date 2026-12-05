@@ -515,6 +515,27 @@ test('wait alerts: consecutive holds survive restarts, show in the pass line, an
   assert.equal(alerts(), resultAlert);
 });
 
+test('wait alerts: the next pass clears skipped units but keeps held units', async (t) => {
+  const w = world(t);
+  w.units([unit('U1'), unit('U2')]);
+  const fleet = { ...w.fleet(), preflight: { command: ['node'] } };
+  const io = w.io({ preflight: async () => ({ ok: false, exit: 2, why: 'exit 2, missing entry' }) });
+  const pass = () => fillPass({ fleet, queueFile: w.queueFile, io });
+  const disk = () => JSON.parse(readFileSync(fleet.state, 'utf8'));
+  const lastLine = () => readFileSync(fleet.log, 'utf8').trimEnd().split('\n').at(-1);
+  await pass();
+  assert.match(lastLine(), /queue wait alerts: U1,U2$/);
+  const state = disk();
+  writeFileSync(fleet.state, JSON.stringify({ ...state, skip: ['U1'], hold: ['U2'] }));
+
+  await pass();
+  const alerts = readFileSync(fleet.alertFile, 'utf8');
+  assert.doesNotMatch(alerts, /^- Queue wait U1\b/m);
+  assert.match(alerts, /^- Queue wait U2 .*missing entry$/m);
+  assert.match(lastLine(), /queue wait alerts: U2$/);
+  assert.deepEqual(disk().waits, { U2: { ...state.waits.U2, passes: 0 } });
+});
+
 test('wait alerts: exit 2 from a further dispatch check immediately names the queue row fault', async (t) => {
   const w = world(t);
   const row = unit('U1');
