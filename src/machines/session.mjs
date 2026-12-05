@@ -172,12 +172,14 @@ export async function startSession(fleet, tools, runner, { name, promptFile, rep
   const fail = (message) => ({ ok: false, message });
   if (runner.leader) return fail(runner.id + ' is the leader (' + runner.leader + '); no session starts there');
   if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(name)) return fail('a session name is lowercase letters, digits and dashes, at most 48');
-  if (!/^[A-Za-z0-9._:-]+$/.test(model ?? '') || !(minutes > 0 && minutes <= 240)) return fail('a session takes a model name and 1 to 240 minutes');
+  if (!/^(?:[A-Za-z0-9._:-]+|xai\/grok-[A-Za-z0-9._-]+)$/.test(model ?? '') || !(minutes > 0 && minutes <= 240)) return fail('a session takes a model name and 1 to 240 minutes');
   if (branch && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,79}$/.test(branch)) return fail('a branch name was expected, got ' + branch);
   if (!fs.existsSync(promptFile)) return fail('no prompt file ' + promptFile);
   const D = fleet.root + '/sessions/' + name;
   // GPT and Grok both answer through the opencodex route (routes.gpt); every other model through the Claude route.
-  const route = (/^(gpt|grok)-/i.test(model) && fleet.routes.gpt ? fleet.routes.gpt : fleet.routes.claude).replace(/\/$/, '');
+  const base = /^(?:gpt-|(?:xai\/)?grok-)/i.test(model) ? fleet.routes.gpt : fleet.routes.claude;
+  if (!base) return fail('no model route configured for ' + model);
+  const route = base.replace(/\/$/, '');
   const cliName = path.basename(fleet.agentCli);
   // The runner can take it: the name is free, the CLI is installed, the runner is under its cap and the model route answers.
   const lead = leaderCheck(fleet.leaders);

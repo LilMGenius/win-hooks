@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isVisual, modelSettings, pick as pickModel, shareLeft } from './model-pick.mjs';
+import { isVisual, modelSettings, pick as pickModel } from './model-pick.mjs';
+import { claudeAdmission } from './claude-budget.mjs';
 import { run } from '../runtime.mjs';
 
 // One minute between the end of a pass and the next: a pass reads the runners over SSH in a few seconds, and a free slot is filled within
@@ -267,7 +268,7 @@ export function candidatesFor(u, runners, free, place = {}) {
 // preflightOf, when the settings name a dispatch check, runs for a unit that has a runner, before it takes the slot: a unit it holds
 // keeps the slot free for the next unit, and its reason is logged once. A batch whose files name no path gives the check no surface to
 // compare, so it is passed over with a log line and the batch rule of overlaps decides what runs beside it (leader, 2026-12-02).
-export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB, capOverride = null, only = null, place = {}, running = [], hasCheckout, commitOf, wantsOf, preflightOf = null, leaders = [] }) {
+export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB, capOverride = null, only = null, place = {}, running = [], hasCheckout, commitOf, wantsOf, preflightOf = null, modelOf = null, leaders = [] }) {
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
   // A leader or draining runner has no free slot, whatever --cap says.
   const free = Object.fromEntries(runners.map((r) => [r.id, acceptsQueueUnits(r) && loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
@@ -332,7 +333,9 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
     }
     const sha = await commitOf(repo, ref);
     if (!sha) { notes.push('launch REFUSED ' + u.id + ': its base ' + u.base + ' resolves to no commit in ' + repo + ', even after fetching origin and the commit by its id; fix the base or retry the unit'); continue; }
-    picks.push({ unit: u, runner, repo, sha, block });
+    const chosen = modelOf?.(u);
+    if (chosen?.held) { notes.push('launch HELD ' + u.id + ': ' + chosen.basis + '; ' + chosen.why); continue; }
+    picks.push({ unit: u, runner, repo, sha, block, ...(chosen ? { chosen } : {}) });
     free[runner] -= 1;
   }
   return { picks, free, skillHeld, preflightHeld, noCheckout, leaderRefused, notes, waits };
@@ -611,7 +614,23 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
   };
   const preflightOf = fleet.preflight ? (u) => (io.preflight ?? runPreflight)(fleet, u) : null;
-  const choice = await chooseUnits({ units: units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf, preflightOf, leaders: fleet.leaders ?? [] });
+  const { shareFile, claudeLaunchPoints: launchPoints } = fleet.models;
+  const budget = (u, model, reserve) => claudeAdmission({ shareFile, ledgerFile: shareFile && shareFile + '.dispatch.json', launchPoints, model, minutes: u.minutes ?? 60, reserve });
+  const modelHeld = new Set();
+  let planned = 0;
+  const modelOf = u => {
+    let needsReservation = false;
+    const admission = model => {
+      needsReservation = true;
+      const quote = budget(u, model, false);
+      return quote.ok && quote.available - planned < launchPoints ? { ok: false, why: 'daily allowance already allocated to earlier picks in this pass' } : quote;
+    };
+    const chosen = pickModel(u, fleet.models, { admission, hasGptRoute: !!fleet.routes.gpt, effortPin: pins[u.id] ?? u.effort, throttled: st.throttled });
+    if (chosen.held) modelHeld.add(u.id);
+    else if (needsReservation) planned += launchPoints;
+    return { ...chosen, needsReservation };
+  };
+  const choice = await chooseUnits({ units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf, preflightOf, modelOf, leaders: fleet.leaders ?? [] });
   const picks = choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner }));
   // Compare before any launch can change the state a fresh shadow sees.
   if (!shadow && staleCheck && await staleCheck(picks, say)) return { stale: true };
@@ -621,7 +640,10 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   st.preflightHeld = choice.preflightHeld;
   st.noCheckout = choice.noCheckout;
   if (shadow) {
-    for (const p of choice.picks) say('would launch ' + p.unit.id + ' ' + names[p.unit.id] + ' on ' + p.runner);
+    for (const p of choice.picks) {
+      say('pick ' + p.unit.id + ' -> ' + p.chosen.model + ' ' + p.chosen.effort + ': ' + p.chosen.basis);
+      say('would launch ' + p.unit.id + ' ' + names[p.unit.id] + ' on ' + p.runner);
+    }
     await sweepResults({ fleet, st, loads, io, say, save, shadow: true });
     say('pass done: would launch ' + (choice.picks.map((p) => p.unit.id).join(',') || 'none') + ', ' + waitingUnits(units, st).length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
     return { picks, running, free: choice.free };
@@ -649,9 +671,12 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     if (p.inputs.shared.some((rel) => !sharedAt[runner + ' ' + rel])) { say('launch HELD ' + u.id + ': its shared input could not be placed on ' + runner); return; }
     const onDisk = listsOf(loadState(fleet.state));
     if (onDisk.hold.has(u.id) || onDisk.skip.has(u.id)) { say('launch HELD ' + u.id + ': ' + (onDisk.hold.has(u.id) ? 'held' : 'skipped') + ' in the state file while this pass ran'); return; }
-    const chosen = pickModel(u, fleet.models, { claudeShareLeft: shareLeft(fleet.models.shareFile), effortPin: pins[u.id] ?? u.effort ?? null, throttled: st.throttled ?? {} });
+    const { chosen } = p;
     say('pick ' + u.id + ' -> ' + chosen.model + ' ' + chosen.effort + ': ' + chosen.basis);
-    if (chosen.held) { say('launch HELD ' + u.id + ': ' + chosen.why); return; }
+    if (chosen.needsReservation) {
+      const reserved = budget(u, chosen.model, true);
+      if (!reserved.ok) { modelHeld.add(u.id); say('launch HELD ' + u.id + ': ' + reserved.why); return; }
+    }
     // launchFile spreads sessionPrompts into launch.json. Use a per-launch copy so needs never carries over to another unit.
     const launchFleet = { ...fleet, sessionPrompts: { ...fleet.sessionPrompts, needs: u.needs } };
     const started = await io.startSession(launchFleet, runnerOf(runner), {
@@ -676,14 +701,14 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     }
     say((started.ok ? 'launched ' : 'launch FAILED ') + u.id + ' ' + name + ' on ' + runner + ' (' + chosen.model + ', ' + minutes + ' min, inputs ' + Math.round(p.inputs.bytes / 1048576) + ' MB' + (p.inputs.shared.length ? ' + shared ' + p.inputs.shared.join(',') : '') + ', ' + p.inputs.skipped + ' left out)' + (started.ok ? '' : ': ' + started.message.slice(-300)));
     if (!started.ok) return;
-    st.launched[u.id] = { name, host: runner, at: stamp(), model: chosen.model, minutes, effort: chosen.effort };
+    st.launched[u.id] = { name, host: runner, at: stamp(), kind: chosen.kind, model: chosen.model, minutes, effort: chosen.effort };
     launchedNow.push(u.id);
     save();
   })));
   const waiting = waitingUnits(units, st);
   await sweepResults({ fleet, st, loads, io, say, save });
   const stillRunning = [...running, ...launchedNow];
-  const waitingFor = runnableBy(waiting.filter((u) => !Object.hasOwn(st.preflightHeld, u.id)), {
+  const waitingFor = runnableBy(waiting.filter((u) => !Object.hasOwn(st.preflightHeld, u.id) && !modelHeld.has(u.id)), {
     runners: fleet.runners, loads, running: stillRunning, units, place, wantsOf,
   });
   delete st.stall;
