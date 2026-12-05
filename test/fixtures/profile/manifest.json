@@ -1,5 +1,10 @@
 {
   "$comment": "Synthetic profile for CI dry runs. Every value is invented; no person's data lives here.",
+  "autostart": {
+    "ima2": "logon",
+    "bsk": "native",
+    "tailscale": "native"
+  },
   "npmGlobals": [
     "example-cli@1.0.0"
   ],

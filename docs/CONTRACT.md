@@ -36,6 +36,24 @@ The launchers are under `launchers/`. Windows invokes the scheduled task; macOS/
 
 The hidden `agenv-quota-guard` task (`tasks.quotaGuard`) runs `scripts/quota-guard.mjs` from an installed copy every 15 minutes on the quarter hours, with `launchers/cli-proxy-api-quota.cmd` copied beside it. Each pass reads every Claude account the proxy serves (weekly share, Fable share, reset tickets, and an account hold, read by counting the tokens of one word, which generates nothing), appends one line to `quota-guard.log` and keeps `state.json` in `tasks.quotaGuard.dir`, the readings `agenv run` reads as `models.shareFile`. It raises one alert line and a notification each time an account falls under 10%, every account together under 20%, the accounts with share left fall short of their last 30 minutes of use (naming the account to reset: the one with a reset ticket and the least share), a Fable share falls under 20% on an account serving Fable, or a share jumps back to 90% or more after a reset. When the model API answers an account with a hold (error code `organization_on_hold`), it raises one HOLD alert and takes that account out of the proxy's rotation by giving its auth file a priority under every other account's, so new sessions go to the others (a session the proxy already keeps on that account stays there), and it puts the old priority back the first pass the account reads a share without the hold; an account the profile's `cliProxyApi.keepInRotation` names gets the alert only. It never turns an account off, signs it out, removes its auth file or stops any work. `scripts/repair-quota-guard-task.ps1` registers it with the auth folder the profile's `cliProxyApi.authDir` names and one `--keep` for each `keepInRotation` account, and `verify.ps1 -Mode Live` fails while it is missing or differs.
 
+## Windows profile autostart
+
+Add this optional top-level key to the **data root's** `manifest.json` (not the product manifest):
+
+```json
+"autostart": {
+  "ima2": "logon",
+  "bsk": "native",
+  "tailscale": "native"
+}
+```
+
+An approved `agenv load --data-root <checkout>` plan registers `agenv-ima2` only if the task is missing or its definition drifted. The task runs `ima2 start` from the signed-in user's PATH one minute after logon, without opening a console. It uses the same `999/PT1M` failure-restart policy as CPA; this retries a failed launch, not a daemon that has detached after a successful launch. Load does not run the task immediately, stop an existing process, or replace a registration that does not belong to this user and agenv. Install ima2 and make it available on the persistent PATH before the next logon.
+
+`native` leaves startup with the tool's own installer or service. Load never registers a bsk or Tailscale task. Windows `verify.ps1 -Mode Live` checks the declared logon task and independently runs `ima2 ping`, `bsk status --json` (daemon version present), and `tailscale status --json` (backend `Running`), as declared. A missing command, timeout or unhealthy answer fails verification. Run `node scripts/verify-autostart.mjs --data-root <checkout>` from the application root for just these checks. Profiles without the key and non-Windows hosts keep their prior behavior.
+
+For a migration from an existing temporary ima2 logon task, first preview and approve load, then inspect the new `agenv-ima2` definition. Export and disable the old task before signing out (or rebooting) so that only the new one starts ima2. After signing back in, allow for the one-minute delay, record the task's last run time and result, and run the three health checks. Keep the old task disabled until the smoke test passes; if it fails, disable the new task and restore the old registration. Once the Windows `ima2 service` is available and verified, retire `agenv-ima2` and change the profile entry to `"ima2": "native"`; changing or omitting an entry does not delete a task automatically.
+
 ## Scheduled operation verification
 
 The operator who registers a task records its expected result, due time, durable launcher path and the person who will check its receipt. At handoff the receiving operator takes that check. For a Windows one-shot, inspect the exact task with `Get-ScheduledTaskInfo -TaskName <name>` after its due time and compare the application receipt with the promised result. An exit code of 1 identifies a failure but does not contain its cause. Capture stderr to a durable file when registering the action. Before retiring a spent registration, export its XML, preserve its result and verify the task name is absent afterward. Recover a failed destructive action with a read-only preview and the original authorization condition.

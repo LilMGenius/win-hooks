@@ -58,18 +58,21 @@ export function shimText(platform, l, name) {
 
 const xmlEscape = (s) => String(s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c])
 
-export function definition(platform, { name, shim, user }) {
+export function definition(platform, { name, shim, user, headlessArgs, logonDelay, restart }) {
   assertOwned(name)
   if (platform === "win32") {
     const who = user ? "<UserId>" + xmlEscape(user) + "</UserId>" : ""
+    const delay = logonDelay ? "<Delay>" + xmlEscape(logonDelay) + "</Delay>" : ""
+    const retry = restart ? "<RestartOnFailure><Interval>" + xmlEscape(restart.restartInterval) + "</Interval><Count>" + xmlEscape(restart.restartCount) + "</Count></RestartOnFailure>" : ""
+    const args = headlessArgs ?? '%SystemRoot%\\System32\\cmd.exe /d /c "' + shim + '"'
     const text = [
       '<?xml version="1.0" encoding="UTF-16"?>',
       '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
       "  <RegistrationInfo><Description>" + xmlEscape(name) + ", registered by agenv</Description></RegistrationInfo>",
-      "  <Triggers><LogonTrigger><Enabled>true</Enabled>" + who + "</LogonTrigger></Triggers>",
+      "  <Triggers><LogonTrigger><Enabled>true</Enabled>" + delay + who + "</LogonTrigger></Triggers>",
       '  <Principals><Principal id="Author">' + who + "<LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>",
-      "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Hidden>true</Hidden><Enabled>true</Enabled></Settings>",
-      '  <Actions Context="Author"><Exec><Command>%SystemRoot%\\System32\\conhost.exe</Command><Arguments>--headless %SystemRoot%\\System32\\cmd.exe /d /c "' + xmlEscape(shim) + '"</Arguments></Exec></Actions>',
+      "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Hidden>true</Hidden><Enabled>true</Enabled>" + retry + "</Settings>",
+      '  <Actions Context="Author"><Exec><Command>%SystemRoot%\\System32\\conhost.exe</Command><Arguments>--headless ' + xmlEscape(args) + '</Arguments></Exec></Actions>',
       "</Task>",
       "",
     ].join("\r\n")

@@ -30,6 +30,7 @@ const excluded = (reason) => ({ excluded: reason });
 export const COVERAGE = Object.freeze({
   $comment: { save: excluded('a JSON comment, not machine state'), load: excluded('a JSON comment, not machine state') },
   files: { save: handled('src/save.mjs capture'), load: handled('src/load.mjs file actions') },
+  autostart: { save: excluded('startup ownership is declared by the profile, not inferred from installed tasks'), load: handled('src/autostart.mjs Windows logon task actions') },
   dirs: { save: handled('src/save.mjs capture'), load: handled('src/load.mjs file actions') },
   tools: { save: handled('agenv save --select pins (withTools in src/commands/init.mjs)'), load: handled('planTools in src/lifecycle.mjs') },
   held: { save: handled('withHeldAndKeys in src/commands/save.mjs'), load: excluded('a held record lives only in the data root; no program on the machine reads it from a live path') },

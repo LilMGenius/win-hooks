@@ -24,6 +24,15 @@
         "$ref": "#/$defs/tool"
       }
     },
+    "autostart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ima2": { "enum": ["logon", "native"] },
+        "bsk": { "const": "native" },
+        "tailscale": { "const": "native" }
+      }
+    },
     "env": {
       "type": "object",
       "propertyNames": {

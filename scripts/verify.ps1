@@ -91,7 +91,7 @@ $tracked = @(git -C $app -c core.quotepath=false ls-files)
 $profilePaths = @($tracked | Where-Object { $_ -match '(^|/)(configs|secrets)/' })
 Test-Check ($profilePaths.Count -eq 0) 'no configs/ or secrets/ path is tracked'
 $profilePaths | ForEach-Object { Write-Info $_ }
-$profileKeys = @('npmGlobals', 'env', 'pathEntries', 'git', 'files', 'dirs', 'claudePlugins', 'codexPlugins', 'skillPackages', 'skillLinks', 'vscodeExtensions', 'packageLists', 'cliProxyApi', 'opencodex') | Where-Object { $product.PSObject.Properties[$_] }
+$profileKeys = @('npmGlobals', 'env', 'pathEntries', 'git', 'files', 'dirs', 'claudePlugins', 'codexPlugins', 'skillPackages', 'skillLinks', 'vscodeExtensions', 'packageLists', 'cliProxyApi', 'opencodex', 'autostart') | Where-Object { $product.PSObject.Properties[$_] }
 Test-Check (@($profileKeys).Count -eq 0) ('the product manifest holds no profile key: ' + ($profileKeys -join ', '))
 & node --version
 & node (Join-Path $PSScriptRoot 'package-check.mjs') | ForEach-Object { Write-Info $_ }
@@ -565,6 +565,10 @@ if ($Mode -eq 'Live') {
         $liveCapViolations | ForEach-Object { Write-Info $_ }
     } else { Test-Check $false ('live cli-proxy-api config present: ' + $liveCpaConfig) }
     if ($IsWindows) {
+    if ($manifest.PSObject.Properties['autostart']) {
+        & node (Join-Path $PSScriptRoot 'verify-autostart.mjs') --data-root $root | ForEach-Object { Write-Info $_ }
+        Test-Check ($LASTEXITCODE -eq 0) 'profile autostart task and declared tool health'
+    }
     $userCpaHome = [Environment]::GetEnvironmentVariable('CLI_PROXY_API_HOME', 'User')
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     Test-Check ($userCpaHome -eq $expectedCpaHome) 'user CLI_PROXY_API_HOME matches manifest'

@@ -30,6 +30,8 @@ for (const [what, manifest, field] of [
   ["a repo path that climbs out of the data root", { ...good, files: [{ repo: "configs/../../escaped.json", live: "{HOME}/.tool/settings.json" }] }, "/files/0/repo"],
   ["a tool id that is not an adapter id", { ...good, tools: [{ id: "../evil", version: "1.0.0" }] }, "/tools/0/id"],
   ["a file entry that is not an object", { ...good, files: ["configs/tool/settings.json"] }, "/files/0"],
+  ["an autostart override for a native service", { ...good, autostart: { bsk: "logon" } }, "/autostart/bsk"],
+  ["an arbitrary autostart command", { ...good, autostart: { ima2: { command: "other" } } }, "/autostart/ima2"],
 ]) {
   test("load and save refuse " + what + ", naming the manifest and the field", (t) => {
     const w = world(t, manifest)
