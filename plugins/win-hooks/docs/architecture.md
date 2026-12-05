@@ -6,10 +6,11 @@
 
 ## State directory
 
-`~/.claude/win-hooks/` (`~/.codex/win-hooks/` for Codex) holds six files:
+`~/.claude/win-hooks/` (`~/.codex/win-hooks/` for Codex) holds these files:
 
 - `root`: the win-hooks directory of this host's newest real agenv install, or the engine that ran the heal if there is no such install (CASE-11). A heal from a restored root cannot replace a real install in the pointer.
 - `stamp` and `seen.json`: the mtime baseline for `--changed-only` and the paths it covers (CASE-26).
 - `last-run.log`: the heartbeat.
-- `roots.json`: installed version roots win-hooks has seen in this host's plugin cache, kept 7 days so a root an upgrade removes can be restored (CASE-36).
+- `roots.json`: version roots win-hooks has seen in this host's plugin cache and when each was seen installed.
+- `retired-roots.json`: first observed removals, kept separately so old sessions pruning `roots.json` do not lose them. A full pass can forget a retired root a week after it was last seen installed and only when no host process could still have loaded it (CASE-36).
 - `skills.json`: skill folders the host listed, kept 7 days so a missing folder can be linked to the same skill installed in another skills root (CASE-37).

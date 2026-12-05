@@ -30,15 +30,12 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { toPosix } from './env.mjs';
+import { oldestHostProcess } from './processes.mjs';
 
-// A record outlives the last heal from its root by 7 days. Every prompt of a
-// session running from a root re-records it, so a record only lapses once its
-// session has gone a week without a prompt from the real root (idle, or
-// already running restored, since a heal from a restored copy records nothing)
-// - longer than a session left open over a long weekend, the longest idle gap
-// seen for an open session (CASE-35's ran overnight).
+// Keep a week's grace, and never expire a root a running host could still use.
 export const RECORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RECORDS = 'roots.json';
+const RETIRED = 'retired-roots.json';
 
 // The file that marks a restored copy and names the installed version it copies.
 const COPY_MARK = '.win-hooks-restored';
@@ -183,52 +180,45 @@ function placeOf(host, root) {
 
 // -- Records -----------------------------------------------------------
 
-const recordsFile = (host) => join(host.stateDir, RECORDS);
-
-// Unexpired records: root path -> ISO time of the last heal from it.
-function readRecords(host, now) {
-  let data;
+function recordEntries(host, name) {
   try {
-    data = JSON.parse(readFileSync(recordsFile(host), 'utf8'));
+    return Object.entries(JSON.parse(readFileSync(join(host.stateDir, name), 'utf8')));
   } catch {
-    return {};
+    return [];
   }
-  return Object.fromEntries(Object.entries(data || {}).filter(([, at]) => {
-    const age = now - Date.parse(at);
-    return age >= 0 && age < RECORD_TTL_MS;
+}
+
+function readRecords(host) {
+  // Older sessions still write/prune roots.json. Keep its ISO-string format
+  // and remember retirements separately, independent of those old writers.
+  const roots = recordEntries(host, RECORDS).map(([root, seenAt]) => [root, { seenAt }]);
+  return new Map([...roots, ...recordEntries(host, RETIRED)].flatMap(([root, value]) => {
+    const seen = Date.parse(value?.seenAt);
+    if (!Number.isFinite(seen) || !placeOf(host, root)) return [];
+    const path = toPosix(resolve(root));
+    return [[rootKey(path), { path, seen, retired: Date.parse(value?.retiredAt), shadowed: value?.shadowed === true }]];
   }));
 }
 
-// Note the root a heal of this host runs from, when it is a version in that
-// host's cache - a checkout run by hand is nobody's session root. Written
-// through a rename, so a concurrent heal never reads half a file; two heals
-// racing can drop one entry, which that session's next prompt writes back.
-//
-// Every version of every plugin installed in the cache is noted as well, so a
-// plugin other than win-hooks that an upgrade removes whole is also restored
-// by the heal that runs next (CASE-36). The expiry sheds the names of versions
-// nobody runs any more.
-export function recordRoot(host, root, now = Date.now()) {
-  const roots = [...installedRoots(host)];
-  // A copy we restored is never recorded, so it lapses with the sessions it
-  // was restored for even while the host keeps loading it.
-  const place = root && placeOf(host, root);
-  if (place && copiedVersion(place.root) === null) roots.push(place.root);
-  writeRecords(host, roots, now);
-}
-
-// Note each root as run from now. Written through a rename, so a concurrent
-// heal never reads half a file.
-function writeRecords(host, roots, now) {
-  if (!roots.length) return;
+function writeRecords(host, records) {
+  const roots = {}, retiredRoots = {};
+  for (const { path, seen, retired, shadowed } of records.values()) {
+    const seenAt = new Date(seen).toISOString();
+    roots[path] = seenAt;
+    if (Number.isFinite(retired)) retiredRoots[path] = { seenAt, retiredAt: new Date(retired).toISOString(), shadowed };
+  }
   try {
-    const records = readRecords(host, now);
-    for (const r of roots) records[toPosix(resolve(r))] = new Date(now).toISOString();
     mkdirSync(host.stateDir, { recursive: true });
-    const tmp = recordsFile(host) + '.' + process.pid;
-    writeFileSync(tmp, JSON.stringify(records, null, 2) + '\n');
-    renameSync(tmp, recordsFile(host));
-  } catch { /* a missing record costs a restart, never a session */ }
+    for (const [name, data] of [[RETIRED, retiredRoots], [RECORDS, roots]]) {
+      const file = join(host.stateDir, name);
+      if (!Object.keys(data).length && !existsSync(file)) continue;
+      const text = JSON.stringify(data, null, 2) + '\n';
+      try { if (readFileSync(file, 'utf8') === text) continue; } catch { /* first write */ }
+      const tmp = file + '.' + process.pid;
+      writeFileSync(tmp, text);
+      renameSync(tmp, file);
+    }
+  } catch { /* a state write must not fail the session */ }
 }
 
 // Every version directory in the host's cache that is installed right now.
@@ -257,17 +247,52 @@ function installedRoots(host) {
 // copy whose record expired) or `shadowing` (empty or links only, ranked above
 // the installed version, and named by no record, so the host loads it in place
 // of the install). Reads only: `status` reports from this.
-export function staleRoots(host, now = Date.now()) {
+const rootKey = (path) => toPosix(resolve(path)).toLowerCase();
+
+export function staleRoots(host) {
+  return rootPlan(host).findings;
+}
+
+function rootPlan(host, { now = Date.now(), refresh = false, processStart = oldestHostProcess } = {}) {
   const manifest = host.manifestDir;
-  if (!host.cacheDir || !manifest) return [];
-  const records = readRecords(host, now);
-  const recorded = new Set(Object.keys(records).map((r) => toPosix(resolve(r)).toLowerCase()));
+  const records = readRecords(host);
   const found = new Map();
+  let changed = false;
+  const remember = (root, current) => {
+    const path = toPosix(resolve(root));
+    records.set(rootKey(path), { path, seen: now, retired: current ? now : NaN,
+      shadowed: current?.same && outranks(host, basename(path), current.version) });
+    changed = true;
+  };
+  if (refresh) for (const root of installedRoots(host)) remember(root);
+
+  const installed = new Map();
+  const currentFor = (place) => {
+    if (!installed.has(place.base)) installed.set(place.base, installedFor(host, place));
+    return installed.get(place.base);
+  };
+  const expired = new Set();
+  let oldest;
+  const hasProcess = (cutoff) => (oldest ??= processStart(host)) <= cutoff && oldest !== Infinity;
+  for (const [key, record] of records) {
+    if (isInstalled(record.path, manifest)) continue;
+    if (!Number.isFinite(record.retired)) {
+      record.retired = now;
+      changed = true;
+    }
+    const place = placeOf(host, record.path);
+    const current = currentFor(place);
+    if (!record.shadowed && current?.same && outranks(host, place.version, current.version)) {
+      record.shadowed = true;
+      changed = true;
+    }
+    if (now - record.seen >= RECORD_TTL_MS && !hasProcess(record.shadowed ? Infinity : record.retired)) expired.add(key);
+  }
   const add = (root, current, state) => {
     const place = placeOf(host, root);
-    const key = toPosix(resolve(root)).toLowerCase();
+    const key = rootKey(root);
     if (!place || found.has(key)) return;
-    found.set(key, { ...place, root, current: current.dir, currentVersion: current.version, state });
+    found.set(key, { ...place, root, current: current.dir, currentVersion: current.version, samePlugin: current.same, state });
   };
 
   for (const marketplace of childNames(host.cacheDir)) {
@@ -275,34 +300,39 @@ export function staleRoots(host, now = Date.now()) {
       const base = join(host.cacheDir, marketplace, plugin);
       for (const name of childNames(base).filter((n) => !n.startsWith('.'))) {
         const root = join(base, name);
-        const current = installedFor(host, placeOf(host, root));
+        const current = currentFor(placeOf(host, root));
         if (!current) continue;
-        const isRecorded = recorded.has(toPosix(resolve(root)).toLowerCase());
+        const key = rootKey(root);
+        const isRecorded = records.has(key) && !expired.has(key);
         const copied = copiedVersion(root);
         if (copied !== null && isRealDir(root)) {
-          add(root, current, !isRecorded ? 'lapsed' : copied === current.version ? 'restored' : 'outdated');
+          // Missing state is not evidence that the copy has no users.
+          const lapsed = expired.has(key) || (!isRecorded && !hasProcess(Infinity));
+          if (!lapsed && !isRecorded) remember(root, current);
+          add(root, current, lapsed ? 'lapsed' : copied === current.version ? 'restored' : 'outdated');
           continue;
         }
-        if (lstatOf(root)?.isSymbolicLink()) {
-          if (isRecorded) add(root, current, 'missing');
-          continue;
-        }
-        if (!isEmptied(root, manifest)) continue;
-        const shadows = current.same && outranks(host, name, current.version) && !isRecorded;
-        add(root, current, shadows ? 'shadowing' : 'emptied');
+        if (isEmptied(root, manifest)) {
+          const shadows = current.same && outranks(host, name, current.version) && !isRecorded;
+          add(root, current, shadows ? 'shadowing' : expired.has(key) ? 'lapsed' : 'emptied');
+        } else if (isRecorded && lstatOf(root)?.isSymbolicLink()) add(root, current, 'missing');
       }
     }
   }
 
   // Only a version of a plugin still installed, or renamed to one, is
   // restored: an uninstall leaves nothing newer to run.
-  for (const root of Object.keys(records)) {
-    const place = placeOf(host, root);
-    if (!place || lstatOf(root)) continue;
-    const current = installedFor(host, place);
+  for (const [key, { path: root }] of records) {
+    if (lstatOf(root)) continue;
+    if (expired.has(key)) {
+      records.delete(key);
+      changed = true;
+      continue;
+    }
+    const current = currentFor(placeOf(host, root));
     if (current) add(resolve(root), current, 'missing');
   }
-  return [...found.values()];
+  return { findings: [...found.values()], records, remember, changed };
 }
 
 // Take away a root whatever is in it, without following a link out of it.
@@ -346,19 +376,23 @@ function copyInto({ root, current, currentVersion }, manifest) {
 
 // Restore every root staleRoots finds broken, and take away every one that
 // shadows the installed version or outlived its record; returns one line per root.
-export function restoreStaleRoots(host, now = Date.now()) {
+export function restoreStaleRoots(host, { reap = true, now, processStart } = {}) {
+  const plan = rootPlan(host, { now, refresh: true, processStart: reap ? processStart : () => -Infinity });
   const lines = [];
-  for (const s of staleRoots(host, now)) {
+  for (const s of plan.findings) {
     if (s.state === 'restored') continue;
     if (s.state === 'shadowing' || s.state === 'lapsed') {
       try {
+        const placeholder = isEmptied(s.root, host.manifestDir);
+        if (!placeholder && !(s.state === 'lapsed' && copiedVersion(s.root) !== null && isRealDir(s.root))) continue;
         clear(s.root);
       } catch (e) {
         lines.push('could not remove ' + s.plugin + '/' + s.version + ' - ' + e.message);
         continue;
       }
+      plan.records.delete(rootKey(s.root));
       lines.push('removed ' + s.plugin + '/' + s.version + (s.state === 'lapsed'
-        ? ', a restored copy no session has run from for a week ('
+        ? ', a retired root past its grace period with no potential session holders ('
         : ', which ranked above the installed ' + s.currentVersion + ' so the host loaded it instead (') + s.marketplace + ')');
       continue;
     }
@@ -368,11 +402,12 @@ export function restoreStaleRoots(host, now = Date.now()) {
       lines.push('could not restore ' + s.plugin + '/' + s.version + ' - ' + e.message);
       continue;
     }
-    // The restore starts the record's week, so a root found emptied and named
-    // by no record is not taken away as lapsed by the next heal.
-    writeRecords(host, [s.root], now);
+    // Only discovery starts the grace period; a subsequent copy must not
+    // move the retirement cutoff or make the root live another week.
+    if (!plan.records.has(rootKey(s.root))) plan.remember(s.root, { version: s.currentVersion, same: s.samePlugin });
     lines.push((s.state === 'missing' ? 'restored removed root ' : 'recopied ') + s.plugin + '/' + s.version
       + ' as a copy of ' + s.currentVersion + ' for the sessions still running from it (' + s.marketplace + ')');
   }
+  if (plan.changed || lines.length) writeRecords(host, plan.records);
   return lines;
 }

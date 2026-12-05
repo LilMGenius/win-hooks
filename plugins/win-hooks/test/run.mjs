@@ -15,7 +15,7 @@ import {
 } from './harness.mjs';
 import { DISPATCHER_FILES, isDispatchable, isIncompatible, MAP_FILE, orphanHookFiles, trailingArgs, hookName } from '../src/rules.mjs';
 import { eachHook, HOSTS } from '../src/hosts.mjs';
-import { compareVersions } from '../src/stale.mjs';
+import { compareVersions, restoreStaleRoots } from '../src/stale.mjs';
 
 const healthy = (sb, host) => {
   const { out } = sb.run('status', host);
@@ -737,6 +737,7 @@ test('CASE-35: a version directory a live session still runs from is restored fr
 // installs it: one directory per version, the manifest directory marking it
 // as installed. Its own sessions' hooks name the root it was loaded from.
 const CACHE_OF = { codex: ['.codex/plugins/cache', '.codex-plugin'], claude: ['.claude/plugins/cache', '.claude-plugin'] };
+const sandboxCodex = (sb) => ({ ...HOSTS.codex, cacheDir: join(sb.home, CACHE_OF.codex[0]), stateDir: join(sb.home, '.codex/win-hooks') });
 
 function stageWinHooks(sb, host, version, { plugin = 'win-hooks/win-hooks', dir = '' } = {}) {
   const [cache, manifest] = CACHE_OF[host];
@@ -834,15 +835,42 @@ test('CASE-36: another plugin\'s version directory removed whole is restored', (
   assertNoReparsePoint(old);
 });
 
-test('CASE-36: an expired root record restores nothing', (sb) => {
+test('CASE-36: an aged legacy record with no host process restores nothing', (sb) => {
   const installed = stageWinHooks(sb, 'codex', '1.1.0');
-  const gone = join(sb.home, '.codex/plugins/cache/win-hooks/win-hooks/1.0.0').replace(/\\/g, '/');
+  const gone = join(dirname(installed), '1.0.0').replace(/\\/g, '/');
   mkdirSync(join(sb.home, '.codex/win-hooks'), { recursive: true });
   writeFileSync(join(sb.home, '.codex/win-hooks/roots.json'),
     JSON.stringify({ [gone]: new Date(Date.now() - 8 * 86400000).toISOString() }));
-  assert(sb.runAt(installed, 'status', 'codex').out.includes('healthy'), 'an expired record is no longer a session');
-  sb.runAt(installed, 'heal', 'codex');
-  assert(!existsSync(gone), 'an expired record must not be restored');
+  restoreStaleRoots(sandboxCodex(sb), { processStart: () => Infinity });
+  assert(!existsSync(gone), 'an aged record with no possible holder must not be restored');
+});
+
+test('CASE-36: a long-idle session keeps its root across another install and newer sessions do not pin it', (sb) => {
+  const host = sandboxCodex(sb);
+  const now = Date.now();
+  const day = 86400000;
+  const sessionStart = now - 10 * day;
+  const beforeUpgrade = now - 9 * day;
+  const firstUpgrade = now - 8 * day;
+  const original = stageCodexCache(sb, '1.0.0');
+  restoreStaleRoots(host, { now: beforeUpgrade, processStart: () => sessionStart });
+  let installed = stageCodexCache(sb, '1.1.0');
+  rmSync(original, { recursive: true, force: true });
+  restoreStaleRoots(host, { now: firstUpgrade, processStart: () => sessionStart });
+  assert(runFrom(original).stdout.includes('ran 1.1.0'), 'the first pass must restore the loaded root');
+
+  for (const dir of [original, installed]) rmSync(dir, { recursive: true, force: true });
+  installed = stageCodexCache(sb, '1.2.0');
+  // A still-running older win-hooks can prune its timestamp file. It does
+  // not own the retirement record written by a newer observer.
+  writeFileSync(join(host.stateDir, 'roots.json'), '{}');
+  restoreStaleRoots(host, { now, processStart: () => sessionStart });
+  assert(runFrom(original).stdout.includes('ran 1.2.0'), 'the record must survive past a week while a session can still use it');
+  restoreStaleRoots(host, { now, processStart: () => -Infinity });
+  assert(existsSync(original), 'an unavailable process table must not delete a root');
+  restoreStaleRoots(host, { now, processStart: () => firstUpgrade + day });
+  assert(!existsSync(original), 'a session that started after retirement cannot pin the original root');
+  assert(existsSync(installed), 'retiring the copy must leave the real install whole');
 });
 
 // A skill folder a live session listed at its start, removed or emptied by
@@ -941,11 +969,12 @@ test('CASE-36: a recorded root above the installed version is restored as a real
   sb.run('heal', 'codex', '--changed-only');
   assert(runFrom(newer).stdout.includes('ran 1.0.90'), 'the copy should follow the newly installed version');
 
-  // Once no session has run from it for a week the copy is deleted.
-  writeFileSync(join(sb.home, '.codex/win-hooks/roots.json'), JSON.stringify({
-    [newer.replace(/\\/g, '/')]: new Date(Date.now() - 8 * 86400000).toISOString(),
-  }));
-  sb.run('heal', 'codex', '--changed-only');
+  // A restored root that Codex can still select might be loaded by even a
+  // newer process. It only lapses once there are no possible users at all.
+  const now = Date.now() + 8 * 86400000;
+  restoreStaleRoots(sandboxCodex(sb), { now, processStart: () => now - 60_000 });
+  assert(existsSync(newer), 'a newer Codex process might have loaded the alias');
+  restoreStaleRoots(sandboxCodex(sb), { now, processStart: () => Infinity });
   assert(!existsSync(newer), 'a copy whose record lapsed must be removed');
   assert(existsSync(join(next, 'components/check/dist/cli.js')), 'removing it must leave the install whole');
 });
