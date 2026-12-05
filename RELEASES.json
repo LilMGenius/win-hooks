@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.98.1",
+      "tag": "v0.98.1",
+      "at": "2026-12-05T18:58:15+09:00",
+      "through": "26f454e8837478acff3c0e1eeae5fc605156a228",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "grant runner commands only when a unit names them",
+          "breaking": false,
+          "sha": "26f454e8837478acff3c0e1eeae5fc605156a228"
+        }
+      ]
+    },
+    {
       "version": "0.98.0",
       "tag": "v0.98.0",
       "at": "2026-12-05T18:38:33+09:00",

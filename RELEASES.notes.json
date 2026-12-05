@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.98.1": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "grant runner commands only when a unit names them",
+          "breaking": false,
+          "bullets": [
+            "Pass each unit's needs through to launch.json without changing other sessions",
+            "Keep uv, python and docker out of the default write list",
+            "Check the default, exact opt-ins and the queue-to-wrapper path"
+          ]
+        }
+      ]
+    },
     "0.98.0": {
       "commits": [
         {
