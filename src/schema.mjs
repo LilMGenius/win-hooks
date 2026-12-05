@@ -7,14 +7,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
+import { EXIT } from './exit-codes.mjs';
+
+export { EXIT };
 
 const SCHEMA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 export const KINDS = ['action', 'result', 'profile', 'private-save', 'plan'];
 // The data root's manifest.json is not a versioned document: its top level stays open for keys a
 // bootstrap owns, so it is validated by name, outside the closed-document kinds above.
 const OPEN_KINDS = ['profile-manifest'];
-
-export const EXIT = Object.freeze({ ok: 0, invalidInput: 2, userAction: 3, conflict: 4, failure: 5, cancelled: 130 });
 
 // One exit per result status. Satisfied and changed both mean the requested postcondition holds;
 // unsupported means it cannot be reached, which is a failure rather than a user action.

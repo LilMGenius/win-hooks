@@ -7,20 +7,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CLI as WIN_HOOKS_CLI, nodeFor } from '../adapters/win-hooks/adapter.mjs';
-import { adopt, follow } from '../src/commands/adopt.mjs';
-import { catalog } from '../src/commands/catalog.mjs';
-import { contribute } from '../src/commands/contribute.mjs';
-import { doctor } from '../src/commands/doctor.mjs';
-import { init } from '../src/commands/init.mjs';
-import { load } from '../src/commands/load.mjs';
-import { machine, UsageError } from '../src/commands/context.mjs';
-import { save } from '../src/commands/save.mjs';
-import { ui } from '../src/ui/command.mjs';
-import { desktop } from '../src/commands/desktop.mjs';
-import { runCommand } from '../src/commands/run.mjs';
-import { machineCommand } from '../src/commands/machine.mjs';
-import { ignoredCommand } from '../src/commands/ignored.mjs';
-import { EXIT } from '../src/schema.mjs';
+import { EXIT } from '../src/exit-codes.mjs';
 
 const HELP = [
   "agenv - save and restore your agent and coding environment as one .agenv repository",
@@ -85,7 +72,23 @@ const HELP = [
 ].join('\n');
 
 
-const COMMANDS = { init, save, load, doctor, catalog, adopt, follow, contribute, ui, desktop, run: runCommand, machine: machineCommand, ignored: ignoredCommand };
+// Marketplace caches do not install npm dependencies. Load a profile command
+// only after selecting it so win-hooks can run directly from that cache.
+const COMMANDS = new Map(Object.entries({
+  init: () => import('../src/commands/init.mjs').then((m) => m.init),
+  save: () => import('../src/commands/save.mjs').then((m) => m.save),
+  load: () => import('../src/commands/load.mjs').then((m) => m.load),
+  doctor: () => import('../src/commands/doctor.mjs').then((m) => m.doctor),
+  catalog: () => import('../src/commands/catalog.mjs').then((m) => m.catalog),
+  adopt: () => import('../src/commands/adopt.mjs').then((m) => m.adopt),
+  follow: () => import('../src/commands/adopt.mjs').then((m) => m.follow),
+  contribute: () => import('../src/commands/contribute.mjs').then((m) => m.contribute),
+  ui: () => import('../src/ui/command.mjs').then((m) => m.ui),
+  desktop: () => import('../src/commands/desktop.mjs').then((m) => m.desktop),
+  run: () => import('../src/commands/run.mjs').then((m) => m.runCommand),
+  machine: () => import('../src/commands/machine.mjs').then((m) => m.machineCommand),
+  ignored: () => import('../src/commands/ignored.mjs').then((m) => m.ignoredCommand),
+}));
 // Commands whose words after the command name are their own arguments (agenv run <worktree> -- <command>).
 const TAKES_ARGUMENTS = new Set(['run', 'machine']);
 const RUN_OPTIONS = { host: { type: 'string' }, 'runner-root': { type: 'string' }, lanes: { type: 'string' }, repo: { type: 'string' }, commit: { type: 'string' }, holder: { type: 'string' }, install: { type: 'string', multiple: true }, 'no-install': { type: 'boolean' }, timeout: { type: 'string' }, wait: { type: 'string' }, 'system-temp': { type: 'boolean' }, show: { type: 'boolean' }, queue: { type: 'string' }, fleet: { type: 'string' }, watch: { type: 'boolean' }, shadow: { type: 'boolean' }, skip: { type: 'string' }, hold: { type: 'string' }, release: { type: 'string' }, retry: { type: 'string' }, only: { type: 'string' }, cap: { type: 'string' }, effort: { type: 'string' }, session: { type: 'string' }, runner: { type: 'string' }, prompt: { type: 'string' }, write: { type: 'boolean' }, model: { type: 'string' }, inputs: { type: 'string' }, sessions: { type: 'boolean' }, fetch: { type: 'string' }, also: { type: 'string', multiple: true }, routes: { type: 'boolean' } };
@@ -131,8 +134,9 @@ export async function main(argv, env = process.env, { interrupts = false } = {})
   if (values.version) return { exitCode: EXIT.ok, text: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version };
   if (values.help || positionals.length === 0) return { exitCode: values.help ? EXIT.ok : EXIT.invalidInput, text: HELP };
   const [name, ...rest] = positionals;
-  const command = COMMANDS[name];
-  if (!command || (rest.length && !TAKES_ARGUMENTS.has(name))) return { exitCode: EXIT.invalidInput, text: (command ? 'unexpected argument: ' + rest[0] : 'unknown command: ' + name) + '\n\n' + HELP };
+  const resolveCommand = COMMANDS.get(name);
+  if (!resolveCommand || (rest.length && !TAKES_ARGUMENTS.has(name))) return { exitCode: EXIT.invalidInput, text: (resolveCommand ? 'unexpected argument: ' + rest[0] : 'unknown command: ' + name) + '\n\n' + HELP };
+  const [command, { machine, UsageError }] = await Promise.all([resolveCommand(), import('../src/commands/context.mjs')]);
   const controller = new AbortController();
   const release = interrupts && !STOPS_ITSELF.has(name) ? cancelOnInterrupt(controller) : () => {};
   let out;

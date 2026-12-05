@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +65,19 @@ test('win-hooks hands its own words, flags and exit code to the win-hooks CLI th
   const shipped = ['bin', 'src', 'hooks'].flatMap((dir) => readdirSync(path.join(root, 'plugins', 'win-hooks', dir)).map((f) => 'plugins/win-hooks/' + dir + '/' + f));
   assert.ok(shipped.includes('plugins/win-hooks/bin/win-hooks.mjs'));
   for (const f of shipped) assert.ok(matchesAllowlist(f, include), f + ' is not in the npm package');
+});
+
+test('win-hooks patch runs from a marketplace cache without npm dependencies', async (t) => {
+  const cache = tmp(t, 'plugin');
+  const home = tmp(t, 'patch-home');
+  const root = path.dirname(path.dirname(bin));
+  for (const entry of ['bin', 'adapters', 'manifest.json', 'package.json', 'plugins/win-hooks', 'src']) {
+    cpSync(path.join(root, entry), path.join(cache, entry), { recursive: true });
+  }
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const result = await run({ executable: process.execPath, args: [path.join(cache, 'bin/agenv.mjs'), 'win-hooks', 'patch', 'claude'], env, timeoutMs: 30_000 });
+  assert.equal(result.exit, 0, result.stderr.text);
+  assert.match(result.stdout.text + result.stderr.text, process.platform === 'win32' ? /healthy/ : /not Windows/);
 });
 
 test('a command that needs a profile without one exits 2 and names the fix', async (t) => {

@@ -49,14 +49,18 @@ interpreter in settings.json (CASE-23).
 Confirm the platform is `win32` first; on macOS and Linux there is nothing to
 repair and this skill does not apply.
 
+Use the plugin that supplied this skill. Set `skill_file` to the absolute path
+of the `SKILL.md` you just read, then run:
+
 ```bash
-node "$(cat ~/.claude/win-hooks/root)/bin/win-hooks.mjs" patch $ARGUMENTS
+node "$(dirname -- "$skill_file")/../../bin/agenv.mjs" win-hooks patch $ARGUMENTS
 ```
 
-`$ARGUMENTS` is optionally `claude` or `codex`; with neither, both are done. If
-the `root` file is missing or names a removed directory, use
-`npx show-me-the-env win-hooks patch` instead, the npm package
-`../../references/install.md` (relative to this file) names as the one install route.
+`$ARGUMENTS` is optionally `claude` or `codex`; with neither, both are done. This
+works in a marketplace cache with no `node_modules`. If the selected cache
+version has already disappeared or this skill was linked by itself, run
+`npx show-me-the-env win-hooks patch` via the package in
+[the install reference](../../references/install.md).
 
 The command reports what it found, repairs whatever is not healthy, and
 re-reports to prove the result. Running it again on a healthy host changes
