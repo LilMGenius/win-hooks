@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.100.1",
+      "tag": "v0.100.1",
+      "at": "2026-12-06T03:51:35+09:00",
+      "through": "da2a536ed983eb1565d5b1481c75abbac2a58c8a",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "document routing for runs that need a named model",
+          "breaking": false,
+          "sha": "da2a536ed983eb1565d5b1481c75abbac2a58c8a"
+        },
+        {
+          "type": "fix",
+          "scope": "runtime",
+          "subject": "Linux deadlines missed late detached descendants",
+          "breaking": false,
+          "sha": "f55d210efec208ed0bf58a3b6423fbae7a80fa40"
+        }
+      ]
+    },
+    {
       "version": "0.100.0",
       "tag": "v0.100.0",
       "at": "2026-12-06T02:06:56+09:00",

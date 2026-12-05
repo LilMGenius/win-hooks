@@ -1,6 +1,30 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.100.1": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "document routing for runs that need a named model",
+          "breaking": false,
+          "bullets": [
+            "Use a named queue route or headless Claude instead of a role-bound spawn",
+            "Record the model from the run's init event, not the requested model"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "runtime",
+          "subject": "Linux deadlines missed late detached descendants",
+          "breaking": false,
+          "bullets": [
+            "Wait for every thread to stop, rescan to close the tree, and wait for each tracked process to exit after killing from the leaves up",
+            "Exercise a fork that finishes after the leader stops without changing the loaded-tree assertions"
+          ]
+        }
+      ]
+    },
     "0.100.0": {
       "commits": [
         {
