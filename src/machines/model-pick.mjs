@@ -26,6 +26,15 @@ export function modelSettings(models = {}, home = os.homedir()) {
 // Machine placement, not permission to spend Fable: a frontend fix can need a visual runner but not a creative model.
 export const isVisual = u => u.visual === true || u.model === 'fable' || u.skills?.some(s => /uiux|frontend|video|brand|design/i.test(s)) || workKinds.find(r => r.kind === classify(u).kind)?.routes.includes('fable');
 
+// Aggregate share for readers of the guard's history; daily admission uses reset-window data instead.
+export function shareLeft(file) {
+  if (!file) return Infinity;
+  try {
+    const { hist, held = {} } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Object.entries(hist.at(-1).w).filter(([id]) => !held[id]).reduce((sum, [, weekly]) => sum + weekly, 0);
+  } catch { return 0; }
+}
+
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
 const bare = id => String(id).split('/').at(-1);
 const isClaude = route => ['opus', 'sonnet', 'fable'].includes(route);
@@ -70,7 +79,7 @@ function measuredRoutes(settings, row) {
 }
 
 // Receive a read-only pacing quote here. The dispatcher makes an atomic reservation just before a real start.
-export function pick(u, settings, { admission, effortPin = null, throttled = {}, now = Date.now(), hasGptRoute = true } = {}) {
+export function pick(u, settings, { admission, depleted = false, effortPin = null, throttled = {}, now = Date.now(), hasGptRoute = true } = {}) {
   const { kind, source } = classify(u), row = workKinds.find(r => r.kind === kind);
   let basis = `kind ${kind} (${source})`, model = null, effort = effortPin ?? row?.effort;
   const hold = why => ({ kind, model, effort, basis, held: true, why });
@@ -84,6 +93,7 @@ export function pick(u, settings, { admission, effortPin = null, throttled = {},
   const pin = named && (u.modelPinned === true || !['opus', 'sonnet'].includes(named)) ? named : null;
   const legacyPin = pin && source !== 'explicit' && row.routes.some(isRelay) && (isRelay(pin) || ['opus', 'sonnet'].includes(pin));
   if (pin && !row.routes.includes(pin) && !legacyPin) return hold('row model ' + u.model + ' conflicts with kind ' + kind);
+  if (depleted && !row.easy && !isRelay(pin)) return hold('weekly Claude pool empty: only easy work or an explicit eligible non-Claude assignment continues');
   const { routes, basis: decision } = pin ? { routes: [pin], basis: 'model named on the queue row' } : measuredRoutes(settings, row);
   basis += '; ' + decision;
   let ids;

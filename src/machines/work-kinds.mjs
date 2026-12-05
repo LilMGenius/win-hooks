@@ -22,7 +22,7 @@ export const workKinds = [
   ['source-tidy', simple, 'low', 'Normalize existing links, citations and source lists.', /source.tid|tidy.*source|citation cleanup|출처 정리/i],
   ['read-summary', simple, 'low', 'Read or summarize supplied material without new findings.', /simple read|read.only summary|summari[sz]e|요약/i],
   ['engineering', standard, 'medium', 'Unclassified or mixed work: ordinary engineering, not a premium or bulk dispatch.'],
-].map(([kind, routes, effort, rule, title, file]) => ({ kind, routes, effort, rule, title, file }));
+].map(([kind, routes, effort, rule, title, file]) => ({ kind, routes, effort, rule, title, file, easy: routes === simple || kind === 'research' }));
 
 export function classify(u) {
   if (u.kind != null) return { kind: u.kind, source: 'explicit' };

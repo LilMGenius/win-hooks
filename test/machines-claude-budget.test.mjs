@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { parseTable, pass } from '../scripts/quota-guard.mjs';
-import { claudeAdmission } from '../src/machines/claude-budget.mjs';
+import { claudeAdmission, poolDepleted } from '../src/machines/claude-budget.mjs';
 
 const day = 86_400_000, minute = 60_000;
 const start = Date.parse('2030-12-31T15:00:00Z');
@@ -25,6 +25,17 @@ function fixture(t) {
 }
 const row = (account, weekly, reset, { cpa = 'on', fable = 100, blocked = '' } = {}) =>
   `${account}@example.com ${cpa} ${weekly}% Fable ${fable}% ${blocked} ${iso(reset)} 0/2`;
+
+test('a confirmed empty pool differs from a spent daily allowance, incomplete reading, or an expired reset', t => {
+  const f = fixture(t), reset = start + minute;
+  f.read(start, row('a', 0, reset));
+  assert.equal(poolDepleted(f.shareFile, start), true);
+  assert.equal(poolDepleted(f.shareFile, reset), false);
+  f.read(start, row('a', 0, reset) + '\nb@example.com on HTTP 429');
+  assert.equal(poolDepleted(f.shareFile, start), false);
+  f.read(start, row('a', 1, reset));
+  assert.equal(poolDepleted(f.shareFile, start), false);
+});
 
 test('individual reset days split remaining share; held, off and inaccessible Fable shares buy no launch', (t) => {
   const f = fixture(t);
