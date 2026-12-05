@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.102.1": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "preserve edited bundles and verify watcher startup",
+          "breaking": false,
+          "bullets": [
+            "Refresh retained bundles after in-place edits and leave unavailable originals missing",
+            "Verify the scheduler account and action, then wait for the watcher receipt and restore the prior revision on failure",
+            "Exercise both retained bytes and missing originals through the running watcher"
+          ]
+        }
+      ]
+    },
     "0.102.0": {
       "commits": [
         {

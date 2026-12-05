@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.102.1",
+      "tag": "v0.102.1",
+      "at": "2026-12-06T05:30:31+09:00",
+      "through": "fef7b3b0b73d7843a2e2f2dbe8f7be07bc9e8c4c",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "preserve edited bundles and verify watcher startup",
+          "breaking": false,
+          "sha": "fef7b3b0b73d7843a2e2f2dbe8f7be07bc9e8c4c"
+        }
+      ]
+    },
+    {
       "version": "0.102.0",
       "tag": "v0.102.0",
       "at": "2026-12-06T05:27:05+09:00",
