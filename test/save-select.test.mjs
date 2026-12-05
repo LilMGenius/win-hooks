@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { layoutFor } from '../adapters/cli-proxy-api/adapter.mjs';
 import { withTools, writeProfile } from '../src/commands/init.mjs';
+import { save } from '../src/commands/save.mjs';
+import { EXIT } from '../src/schema.mjs';
+import { fakeCommand } from './fixtures/fake-manager.mjs';
 
 // Found by p_qa_lab on the clean Ubuntu guest: init --select codex on a machine without codex wrote
 // {"id":"codex"}, and a later load could not install it (unpinned, exit 5).
@@ -28,4 +32,81 @@ test('selecting tools into an existing profile adds them and their settings file
   assert.deepEqual([out.env, out.npmGlobals], [{ X: '1' }, ['a@1.0.0']]);
   const absent = withTools(manifest, ['gemini'], { tools: [{ id: 'gemini', installed: false }] }, () => true);
   assert.deepEqual([absent.tools.map((t) => t.id), absent.files.some((f) => f.repo === 'configs/gemini/settings.json')], [['codex'], true], 'a tool not installed here brings only its settings files');
+});
+
+function saveFixture(t) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'agenv-save-pins-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, 'home');
+  const dataRoot = path.join(root, 'profile');
+  const bin = path.join(root, 'bin');
+  for (const dir of [home, dataRoot, bin]) mkdirSync(dir);
+  const stateRoot = path.join(root, 'state');
+  const env = { PATH: bin + path.delimiter + path.dirname(process.execPath), PATHEXT: '.CMD;.EXE' };
+  const manifest = path.join(dataRoot, 'manifest.json');
+  return { bin, dataRoot, manifest, values: { 'data-root': dataRoot }, m: { home, stateRoot, platform: process.platform, arch: process.arch, env } };
+}
+
+const codex = { id: 'codex', version: '0.166.0' };
+const cpa = { id: 'cli-proxy-api', version: '8.1.3' };
+
+test('save refuses duplicate manifest pins before preview and with a real approval digest', async (t) => {
+  const { dataRoot, manifest, values, m } = saveFixture(t);
+  const valid = { files: [{ repo: 'configs/fixture.json', live: '{HOME}/fixture.json' }], tools: [codex, cpa] };
+  writeFileSync(path.join(m.home, 'fixture.json'), '{}\n');
+  writeFileSync(manifest, JSON.stringify(valid));
+  const first = await save(values, m);
+  assert.equal(first.status, 'needs-consent');
+  assert.deepEqual(first.preview.changes.map((c) => c.path), ['configs/fixture.json']);
+
+  const cases = [
+    ['equal tool-owned npm pin', { npmGlobals: ['@openai/codex@0.166.0'] }, /npmGlobals\[0\].*@openai\/codex.*tools\[0\]/],
+    ['conflicting tool-owned npm pin', { npmGlobals: ['@openai/codex@0.171.0'] }, /npmGlobals\[0\].*@openai\/codex.*tools\[0\]/],
+    ['equal tool entries', { tools: [codex, codex, cpa] }, /tools\[1\].*codex.*tools\[0\]/],
+    ['conflicting tool entries', { tools: [codex, { ...codex, version: '0.171.0' }, cpa] }, /tools\[1\].*codex.*tools\[0\]/],
+    ['equal npm entries', { npmGlobals: ['@example/tool@1.0.0', '@example/tool@1.0.0'] }, /npmGlobals\[1\].*@example\/tool.*npmGlobals\[0\]/],
+    ['conflicting npm entries', { npmGlobals: ['fixture@1.0.0', 'fixture@2.0.0'] }, /npmGlobals\[1\].*fixture.*npmGlobals\[0\]/],
+    ['legacy CPA release', { cliProxyApi: { release: cpa.version } }, /cliProxyApi\.release.*tools.*cli-proxy-api/],
+  ];
+  for (const [label, fields, message] of cases) await t.test(label, async () => {
+    const bytes = JSON.stringify({ ...valid, ...fields });
+    writeFileSync(manifest, bytes);
+    for (const flags of [values, { ...values, approve: first.preview.digest }]) {
+      await assert.rejects(save(flags, m), { exitCode: EXIT.invalidInput, message });
+      assert.equal(readFileSync(manifest, 'utf8'), bytes);
+      assert.deepEqual(readdirSync(dataRoot), ['manifest.json']);
+      assert.equal(existsSync(m.stateRoot), false);
+    }
+  });
+});
+
+test('save --select refuses a second pin that selection would introduce', async (t) => {
+  const { bin, manifest, values, m } = saveFixture(t);
+  fakeCommand(bin, 'codex', 'console.log("codex-cli 0.166.0")');
+  const bytes = JSON.stringify({ npmGlobals: ['@openai/codex@0.166.0'] });
+  writeFileSync(manifest, bytes);
+  await assert.rejects(save({ ...values, select: 'codex' }, m), { exitCode: EXIT.invalidInput, message: /npmGlobals\[0\].*@openai\/codex.*tools\[0\]/ });
+  assert.equal(readFileSync(manifest, 'utf8'), bytes);
+});
+
+test('a single CPA pin allows a no-write save regardless of local activation state', async (t) => {
+  const { dataRoot, manifest, values, m } = saveFixture(t);
+  const bytes = JSON.stringify({ tools: [cpa], cliProxyApi: { listenPort: 8317 }, env: { CLI_PROXY_API_HOME: '{HOME}/cpa-8.0.29' } });
+  writeFileSync(manifest, bytes);
+  const { pointer, shim } = layoutFor(m);
+  for (const file of [pointer, shim]) mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(pointer, '8.0.29\n');
+  writeFileSync(shim, 'fixture shim\n');
+
+  const first = await save(values, m);
+  for (const result of [first, await save({ ...values, approve: first.preview.digest }, m)]) {
+    assert.equal(result.status, 'satisfied');
+    assert.deepEqual(result.preview.pinChanges, []);
+    assert.deepEqual(result.preview.changes, []);
+  }
+  assert.equal(readFileSync(manifest, 'utf8'), bytes);
+  assert.deepEqual(readdirSync(dataRoot), ['manifest.json']);
+  assert.equal(readFileSync(pointer, 'utf8'), '8.0.29\n');
+  assert.equal(readFileSync(shim, 'utf8'), 'fixture shim\n');
+  assert.equal(existsSync(m.stateRoot), false);
 });

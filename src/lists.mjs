@@ -237,7 +237,10 @@ async function onUserPath(ctx, dir) {
 // holds; apply(ctx, entry) adds one entry; save(ctx, view) is what the manifest should hold after a
 // save, or absent when save leaves the list to a person.
 const item = (list, id, extra = {}) => ({ list, item: id, ...extra });
-const npmName = (spec) => spec.slice(0, spec.lastIndexOf('@'));
+const npmName = (spec) => {
+  const at = spec.indexOf('@', 1); // Skip the leading @ in a scoped package name.
+  return at === -1 ? spec : spec.slice(0, at);
+};
 const npmVersion = (spec) => spec.slice(spec.lastIndexOf('@') + 1);
 // okExits: exit codes the program uses to say the entry is already there. gapExits: exit codes that
 // name a defect outside this machine, reported as that gap with its cause.
@@ -273,10 +276,32 @@ export function toolOwnedPackages(profile, registry, ctx) {
       let steps = [];
       // A route whose plan needs more of the machine than ctx gives names no package here.
       try { steps = d.supported && d.kind === 'route' ? d.plan(ctx, { version: t.version ?? '0.0.0' }) : []; } catch { steps = []; }
-      for (const s of steps) if (s.run?.[0] === 'npm' && s.run[1] === 'install') for (const spec of s.run.slice(3)) owned.set(npmName(spec) || spec, t.id);
+      for (const s of steps) if (s.run?.[0] === 'npm' && s.run[1] === 'install') for (const spec of s.run.slice(3)) owned.set(npmName(spec), t.id);
     }
   }
   return owned;
+}
+
+// Check declarations, not installed versions, paths or activation pointers. Equal versions still
+// have two owners, so report both manifest locations rather than picking a winner.
+export function pinConflicts(profile, ownedPackages) {
+  const conflicts = [];
+  const tools = new Map();
+  for (const [i, { id }] of (profile.tools ?? []).entries()) {
+    if (tools.has(id)) conflicts.push(`tools[${i}] repeats ${id} from tools[${tools.get(id)}]; keep one entry`);
+    else tools.set(id, i);
+  }
+  const packages = new Map();
+  if (Array.isArray(profile.npmGlobals)) for (const [i, spec] of profile.npmGlobals.entries()) {
+    if (typeof spec !== 'string') continue;
+    const name = npmName(spec);
+    if (packages.has(name)) conflicts.push(`npmGlobals[${i}] repeats ${name} from npmGlobals[${packages.get(name)}]; keep one entry`);
+    else packages.set(name, i);
+    const id = ownedPackages.get(name);
+    if (id) conflicts.push(`npmGlobals[${i}] declares ${name}, owned by tools[${tools.get(id)}] (${id}); keep its version only in tools`);
+  }
+  if (Object.hasOwn(profile.cliProxyApi ?? {}, 'release')) conflicts.push('cliProxyApi.release is obsolete; keep the release only in tools under cli-proxy-api');
+  return conflicts;
 }
 
 const PACKAGE_LISTS = {
