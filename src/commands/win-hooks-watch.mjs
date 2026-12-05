@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { CLI } from '../../adapters/win-hooks/adapter.mjs';
 import { EXIT } from '../exit-codes.mjs';
@@ -68,17 +68,39 @@ function readText(file) {
   return '';
 }
 
+function readWindowsState(script) {
+  const exe = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const prefix = "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); ";
+  const result = requireSuccess([exe, '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(prefix + script, 'utf16le').toString('base64')]);
+  return result ? JSON.parse(result) : null;
+}
+
 function readTask(name) {
   // Query the task folder so a missing task and a scheduler error are distinct.
-  const script = "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
-    + "$task = Get-ScheduledTask -TaskPath '\\' | Where-Object TaskName -eq '" + name + "'; "
+  return readWindowsState("$task = Get-ScheduledTask -TaskPath '\\' | Where-Object TaskName -eq '" + name + "'; "
     + "if ($null -eq $task) { exit 0 }; $p = $task.Principal; $sid = $p.UserId; "
     + "if ($sid -notmatch '^S-1-') { $sid = ([Security.Principal.NTAccount] $sid).Translate([Security.Principal.SecurityIdentifier]).Value }; "
     + "[pscustomobject]@{sid=$sid; logon=$p.LogonType.ToString(); runLevel=[int]$p.RunLevel; running=$task.State -eq 'Running'; "
-    + "actions=@($task.Actions | ForEach-Object { @{execute=$_.Execute; arguments=$_.Arguments} })} | ConvertTo-Json -Depth 4 -Compress";
-  const exe = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const result = requireSuccess([exe, '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]);
-  return result ? JSON.parse(result) : null;
+    + "actions=@($task.Actions | ForEach-Object { @{execute=$_.Execute; arguments=$_.Arguments} })} | ConvertTo-Json -Depth 4 -Compress");
+}
+
+function watcherProcesses(paths) {
+  const rows = readWindowsState("$watchers = @(Get-CimInstance Win32_Process -Filter \"Name = 'node.exe'\" "
+    + "| Where-Object { $_.CommandLine -like '*\\bin\\win-hooks.mjs* watch*' } "
+    + "| Select-Object ProcessId, CommandLine); ConvertTo-Json -InputObject $watchers -Compress");
+  return rows.flatMap(({ ProcessId, CommandLine }) => {
+    const script = CommandLine.match(/\s+"([^"]+\\bin\\win-hooks\.mjs)"\s+watch\s*$/i)?.[1];
+    const revision = script && relative(paths.versionsDir, script).match(/^([0-9a-f]{64})\\bin\\win-hooks\.mjs$/i)?.[1];
+    return revision ? [{ pid: ProcessId, revision }] : [];
+  });
+}
+
+function stopWatchers(watchers) {
+  // schtasks /End may leave the Node child of the headless console alive.
+  // Only terminate a watcher whose command names our installed version tree.
+  for (const { pid } of watchers) {
+    try { process.kill(pid); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+  }
 }
 
 function point(paths, revision) {
@@ -92,20 +114,19 @@ function readiness(home) {
   return readText(statusLog(home)).split('\n').findLast((line) => /\tpid=\d+\tstate=watching\b/.test(line));
 }
 
-function ready(receipt) {
-  const pid = receipt?.match(/\tpid=(\d+)\t/)?.[1];
-  if (!pid) return false;
-  try { process.kill(Number(pid), 0); return true; } catch { return false; }
-}
+const receiptPid = (receipt) => Number(receipt?.match(/\tpid=(\d+)\t/)?.[1]);
 
-async function startWatcher(scheduler, home, oldReceipt) {
+async function startWatcher(scheduler, paths, home, revision, oldReceipt) {
   requireSuccess(scheduler.start);
   // A real repair scan can include the Windows process table and copying the
   // installed bundles. Wait for the watcher, not just schtasks accepting /Run.
   const deadline = Date.now() + 20_000;
   do {
     const receipt = readiness(home);
-    if (receipt !== oldReceipt && ready(receipt)) return;
+    if (receipt && receipt !== oldReceipt) {
+      const watchers = watcherProcesses(paths);
+      if (watchers.length === 1 && watchers[0].pid === receiptPid(receipt) && watchers[0].revision === revision) return;
+    }
     await delay(100);
   } while (Date.now() < deadline);
   throw new Error('the watcher did not record a successful first scan');
@@ -141,22 +162,26 @@ export async function installWatch(node) {
       requireSuccess(scheduler.register);
     }
     const last = readiness(home);
-    if (previous === revision && existing?.running && ready(last)) {
+    const watchers = watcherProcesses(paths);
+    const current = watchers.find((w) => w.revision === revision && w.pid === receiptPid(last));
+    if (previous === revision && existing?.running && current) {
+      stopWatchers(watchers.filter((w) => w.pid !== current.pid));
       return { exitCode: EXIT.ok, text: 'win-hooks: ' + name + ' is already watching\nCodex observer log: ' + statusLog(home) };
     }
     let stopped = false;
     try {
       if (previous !== revision) point(paths, revision);
       if (existing?.running) { requireSuccess(scheduler.stop); stopped = true; }
-      await startWatcher(scheduler, home, last);
+      stopWatchers(watcherProcesses(paths));
+      await startWatcher(scheduler, paths, home, revision, last);
     } catch (error) {
       try {
+        if (readTask(name)?.running) requireSuccess(scheduler.stop);
+        stopWatchers(watcherProcesses(paths));
         if (!existing) requireSuccess(scheduler.unregister);
         if (previous !== revision) point(paths, previous);
         if (stopped && previous) {
-          const current = readTask(name);
-          if (current?.running) requireSuccess(scheduler.stop);
-          await startWatcher(scheduler, home, readiness(home));
+          await startWatcher(scheduler, paths, home, previous, readiness(home));
         }
       } catch (rollback) { throw new Error(error.message + '; restoring the old watcher failed: ' + rollback.message); }
       throw error;

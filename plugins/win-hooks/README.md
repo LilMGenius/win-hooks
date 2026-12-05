@@ -48,7 +48,7 @@ You need Windows 10/11. Node.js already comes with Claude Code and Codex, and [G
 
 ### Keep loaded plugin paths available across updates
 
-On Windows, run `npx show-me-the-env win-hooks install-watch` once in the Windows account that runs the agents. The hidden `agenv-win-hooks-watch` task starts immediately and at sign-in. It runs outside the plugin cache, preserves observed Codex hook bundles, and restores retired paths when the cache removes them. Its repair log is `~/.codex/win-hooks/root-watch.log`. Run the installer again after updating agenv to update the watcher itself. To stop and remove the task, use `schtasks /End /TN agenv-win-hooks-watch` and `schtasks /Delete /TN agenv-win-hooks-watch`.
+On Windows, run `npx show-me-the-env win-hooks install-watch` once in the Windows account that runs the agents. The hidden `agenv-win-hooks-watch` task starts immediately and at sign-in. It runs outside the plugin cache, preserves observed Codex hook bundles, and restores retired paths when the cache removes them. Its repair log is `~/.codex/win-hooks/root-watch.log`. Run the installer again after updating agenv to update the watcher or reconcile leftover watcher processes.
 
 ## What it fixes
 
