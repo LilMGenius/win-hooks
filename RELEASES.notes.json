@@ -1,6 +1,22 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.99.1": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "an empty model list in the config held every GPT unit",
+          "breaking": false,
+          "bullets": [
+            "The model pick resolved each route only against the modelDiscovery rows of ~/.opencodex/config.json; on 2026-12-05 the openai row had held no id since 12-02 while opencodex's /v1/models served gpt-6.2-sol, so from 22:08 the watcher held every GPT unit as \"gpt-6.2-sol unavailable\" with 46 seats free",
+            "The pick now adds the models opencodex's /v1/models serves, read once per five minutes (about one watcher pass), and a model the config disables stays held",
+            "When that list cannot be read, a GPT or Grok route runs as the row or kind names it and the pass logs one alert line, since a missing list is no evidence the model is gone",
+            "Two tests in today's config shape (an empty openai row) fail on 153e58c and pass here"
+          ]
+        }
+      ]
+    },
     "0.99.0": {
       "commits": [
         {
