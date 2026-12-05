@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.97.7",
+      "tag": "v0.97.7",
+      "at": "2026-12-05T16:53:42+09:00",
+      "through": "b458e836a3528c42253177a285c0eb1a2f51ad8c",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "let output-only units share a ledger entry",
+          "breaking": false,
+          "sha": "b458e836a3528c42253177a285c0eb1a2f51ad8c"
+        }
+      ]
+    },
+    {
       "version": "0.97.6",
       "tag": "v0.97.6",
       "at": "2026-12-05T14:52:18+09:00",

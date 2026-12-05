@@ -1,6 +1,19 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.7": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "let output-only units share a ledger entry",
+          "breaking": false,
+          "bullets": [
+            "Keep repository edits exclusive while parallel-safe judgment units use free slots"
+          ]
+        }
+      ]
+    },
     "0.97.6": {
       "commits": [
         {
