@@ -48,6 +48,42 @@ test('ledger entry: one entry has one live dispatch, so a unit whose entry a run
   assert.deepEqual(running.picks, []);
 });
 
+test('ledger entry: parallel-safe units without repository edits fill free slots beside picked and running peers', async () => {
+  const audit = (id, files, ledgerEntry = 'project TODO.a.local.md P1-01') => unit(id, { files, ledgerEntry, parallelSafe: true });
+  const units = [audit('U1', ['out/report.md']), audit('U2', ['out/report.md'], 'project TODO.a.local.md P1-01; cut: interrupted'), audit('U3', ['../out/report.md']), audit('U4', [])];
+  const samePass = await choose(units, { cap: 1 });
+  assert.deepEqual(samePass.picks.map((p) => [p.unit.id, p.runner]), [['U1', 'RUNNER-A'], ['U2', 'RUNNER-B']]);
+  assert.deepEqual([...samePass.waits], [], 'a full runner does not count as a ledger wait');
+  const nextPass = await choose(units, { running: ['U1'], state: { launched: { U1: { name: 'u1' } } }, loads: { 'RUNNER-A': load(1), 'RUNNER-B': load(0) } });
+  assert.deepEqual(nextPass.picks.map((p) => p.unit.id), ['U2', 'U3', 'U4']);
+  assert.deepEqual([...nextPass.waits], []);
+});
+
+test('ledger entry: either peer can require exclusive dispatch, even if the other only writes out/', async () => {
+  const ledgerEntry = 'project TODO.a.local.md P1-01';
+  const audit = (id) => unit(id, { ledgerEntry, files: ['out/report.md'], parallelSafe: true });
+  for (const declaration of [
+    { files: ['out/report.md', 'src/change.mjs'] },
+    { files: ['out/../src/change.mjs'] },
+    { files: ['Makefile'] },
+    { files: ['*'] },
+    { files: ['project (batch; files named before the first edit)'] },
+    { files: ['out/report.md'], parallelSafe: false },
+  ]) {
+    const exclusive = unit('U2', { ledgerEntry, parallelSafe: true, ...declaration });
+    for (const [first, next] of [[audit('U1'), exclusive], [exclusive, audit('U1')]]) {
+      const result = await choose([first, next]);
+      assert.deepEqual(result.picks.map((p) => p.unit.id), [first.id], JSON.stringify(declaration));
+      assert.equal(result.waits.get(next.id)?.reason, 'ledger entry already served by ' + first.id);
+    }
+  }
+  const running = await choose([audit('U1'), unit('U2', { ledgerEntry, parallelSafe: true }), audit('U3')], {
+    running: ['U1', 'U2'], state: { launched: { U1: { name: 'u1' }, U2: { name: 'u2' } } },
+  });
+  assert.deepEqual(running.picks, []);
+  assert.equal(running.waits.get('U3')?.reason, 'ledger entry already served by U2');
+});
+
 test('dispatch check: a unit it lets go carries the check\'s block, and a unit it holds is logged once and leaves its slot to the next unit', async () => {
   const units = [unit('U1'), unit('U2'), unit('U3')];
   const preflightOf = async (u) => (u.id === 'U2' ? { ok: false, why: 'exit 1, P6-01 shares cloud/src/publish.ts unlinked' } : { ok: true, block: 'brief for ' + u.id });
