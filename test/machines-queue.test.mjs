@@ -364,6 +364,36 @@ function world(t) {
   return { base, home, workspace, queueFile, fleetFile, units, io, calls, fleet: () => readFleet(fleetFile, { queueFile, home }) };
 }
 
+test('drain: a pass reports zero seats, leaves the live session alone, and resumes placement when the fleet flag clears', async (t) => {
+  const w = world(t);
+  w.units([unit('U0'), unit('U1'), unit('U2', { startNow: 'start on MACHINE-A' }), unit('U3', { machineClass: 'GPU' })]);
+  const settings = JSON.parse(readFileSync(w.fleetFile, 'utf8'));
+  settings.runners[0].drain = { by: 'maintenance', since: '2026-01-01T00:00:00Z', reason: 'update window' };
+  writeFileSync(w.fleetFile, JSON.stringify(settings));
+  const fleet = w.fleet();
+  const live = { name: 'u0', host: 'RUNNER-A', model: 'opus', minutes: 30 };
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U0: live } }));
+  const loads = { 'RUNNER-A': load(1, { names: ['u0'] }), 'RUNNER-B': load(3) };
+  const pass = (fleet, only) => fillPass({ fleet, queueFile: w.queueFile, options: { cap: '4', place: 'U1=RUNNER-A', only }, io: w.io({ readLoads: async () => loads }) });
+
+  const drained = await pass(fleet);
+  assert.deepEqual(w.calls.started.map((s) => [s.name, s.runner]), [['u2', 'RUNNER-B']]);
+  assert.deepEqual(drained.free, { 'RUNNER-A': 0, 'RUNNER-B': 0 });
+  assert.deepEqual(drained.running, ['U0']);
+  assert.deepEqual(w.calls.fetched, []);
+  const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.deepEqual(state.launched.U0, live);
+  assert.deepEqual(state.lastPass.waitingFor, { 'RUNNER-A': 0, 'RUNNER-B': 0 });
+  assert.match(readFileSync(fleet.log, 'utf8'), /pass: .*RUNNER-A drain\b[^\n]*u0/);
+
+  delete settings.runners[0].drain;
+  writeFileSync(w.fleetFile, JSON.stringify(settings));
+  loads['RUNNER-B'] = load(4, { names: ['u2'] });
+  const resumed = await pass(w.fleet(), 'U1');
+  assert.deepEqual(resumed.free, { 'RUNNER-A': 2, 'RUNNER-B': 0 });
+  assert.deepEqual(w.calls.started.map((s) => [s.name, s.runner]), [['u2', 'RUNNER-B'], ['u1', 'RUNNER-A']]);
+});
+
 test('dispatch check: the command gets the unit\'s values, drops a flag whose placeholder is empty, and its exit decides', async (t) => {
   const w = world(t);
   const check = path.join(w.base, 'check.mjs');
@@ -641,6 +671,26 @@ test('watch: the settings are read again before each pass, so a cap changed ther
   const io = w.io({ readLoads: async (fleet) => { caps.push(fleet.runners.map((r) => r.cap).join('/')); if (caps.length === 1) writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS.map((r) => ({ ...r, cap: 2 })), runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'x' } })); if (caps.length === 2) stop.abort(); return { 'RUNNER-A': load(6), 'RUNNER-B': load(6) }; } });
   await watchQueue({ fleet: w.fleet(), fleetFile: w.fleetFile, home: w.home, queueFile: w.queueFile, io }, { gapMs: 10, signal: stop.signal });
   assert.deepEqual(caps, ['6/6', '2/2']);
+});
+
+test('watch: a drain change takes effect on the next pass without restarting the watcher', async (t) => {
+  const w = world(t);
+  w.units([unit('U1')]);
+  const settings = JSON.parse(readFileSync(w.fleetFile, 'utf8'));
+  settings.runners[0].drain = true;
+  writeFileSync(w.fleetFile, JSON.stringify(settings));
+  const stop = new AbortController(), before = [];
+  const io = w.io({ readLoads: async () => {
+    before.push(w.calls.started.length);
+    if (before.length === 1) {
+      settings.runners[0].drain = false;
+      writeFileSync(w.fleetFile, JSON.stringify(settings));
+    } else stop.abort();
+    return { 'RUNNER-A': load(5), 'RUNNER-B': load(6) };
+  } });
+  await watchQueue({ fleet: w.fleet(), fleetFile: w.fleetFile, home: w.home, queueFile: w.queueFile, options: { place: 'U1=RUNNER-A' }, io }, { gapMs: 1, signal: AbortSignal.any([stop.signal, AbortSignal.timeout(5000)]) });
+  assert.deepEqual(before, [0, 0]);
+  assert.deepEqual(w.calls.started.map((s) => [s.name, s.runner]), [['u1', 'RUNNER-A']]);
 });
 
 test('watch: a queue edit during the second load probe is visible to that pass like a fresh shadow', async (t) => {
