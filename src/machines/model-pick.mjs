@@ -109,7 +109,7 @@ export function pick(u, settings, { admission, depleted = false, effortPin = nul
   // Old opus/sonnet defaults are not pins. Inference cannot override a legacy row's explicit assignment,
   // but a Claude-only quality floor or an explicitly named kind still sets the permitted routes.
   const pin = named && (u.modelPinned === true || !['opus', 'sonnet'].includes(named)) ? named : null;
-  const legacyPin = pin && source !== 'explicit' && row.routes.some(isRelay) && (isRelay(pin) || ['opus', 'sonnet'].includes(pin));
+  const legacyPin = pin && source !== 'explicit' && (row.routes.includes(pin) || ['opus', 'sonnet'].includes(pin));
   if (pin && !row.routes.includes(pin) && !legacyPin) return hold('row model ' + u.model + ' conflicts with kind ' + kind);
   if (depleted && !row.easy && !isRelay(pin)) return hold('weekly Claude pool empty: only easy work or an explicit eligible non-Claude assignment continues');
   const { routes, basis: decision } = pin ? { routes: [pin], basis: 'model named on the queue row' } : measuredRoutes(settings, row);
@@ -142,7 +142,7 @@ export function pick(u, settings, { admission, depleted = false, effortPin = nul
       alert = 'opencodex model list unreadable; ' + route + ' runs as named';
     }
     if (!model) { tried.push(route + ' unavailable'); continue; }
-    const hot = [model, route, bare(route)].some(id => Number.isFinite(throttled[id]) && now - throttled[id] < THROTTLE_MS);
+    const hot = [model, route, bare(route), family(route)].some(id => Number.isFinite(throttled[id]) && now - throttled[id] < THROTTLE_MS);
     if (hot) {
       tried.push(model + ' ended a session on 429 within 30 min');
       const fallback = family(settings.whenThrottled[model] ?? settings.whenThrottled[route] ?? settings.whenThrottled[bare(route)] ?? '');
@@ -163,6 +163,12 @@ export function pick(u, settings, { admission, depleted = false, effortPin = nul
     effort = effortPin ?? (ceilings.length ? efforts[Math.min(efforts.indexOf(requested), Math.max(...ceilings))] : requested);
     if (!efforts.includes(effort)) return hold('invalid effort ' + effort);
     if (route === 'fable' && efforts.indexOf(effort) < efforts.indexOf('high')) effort = 'high';
+    // grok-4.7 never runs below high, and runs at xhigh unless the route's ceiling or an explicit pin is only high (founder 2026-12-05 07:42).
+    if (route === 'xai/grok-4.7' || bare(route) === 'grok-4.7') {
+      const cap = ceilings.length ? Math.max(...ceilings) : efforts.indexOf('xhigh');
+      const want = effortPin ? efforts.indexOf(effortPin) : efforts.indexOf('xhigh');
+      effort = efforts[Math.max(efforts.indexOf('high'), Math.min(want, cap))];
+    }
     if (tried.length) basis += '; skipped ' + tried.join('; ');
     if (alert) basis += '; ' + alert;
     return { kind, model, effort, basis, held: false, why: '', alert };

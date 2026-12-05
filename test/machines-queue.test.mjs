@@ -338,7 +338,7 @@ function world(t) {
   writeFileSync(path.join(skills, 'model-ladder', 'scripts', 'ladder.mjs'), 'process.exit(0);\n');
   writeFileSync(path.join(skills, 'modelchk', 'SKILL.md'), '# modelchk\n');
   writeFileSync(path.join(home, '.omo', 'omo.jsonc'), '// invented\n' + JSON.stringify({ '[codex]': { agents: { 'lazycodex-worker-low': { model: 'claude-sonnet-9-9', reasoning: 'low' }, 'lazycodex-worker-medium': { model: 'claude-opus-9-9', reasoning: 'medium' }, 'lazycodex-worker-high': { model: 'claude-opus-9-9', reasoning: 'high' } } } }));
-  writeFileSync(path.join(home, '.opencodex', 'config.json'), JSON.stringify({ modelDiscovery: { knownModels: { route: { ids: ['claude-fable-9-1', 'claude-fable-9-2', 'gpt-6.2-astra', 'xai/grok-4.7'] } } } }));
+  writeFileSync(path.join(home, '.opencodex', 'config.json'), JSON.stringify({ modelDiscovery: { knownModels: { route: { ids: ['claude-fable-9-1', 'claude-fable-9-2', 'gpt-6.2-sol', 'gpt-6.2-astra', 'xai/grok-4.7'] } } } }));
   const workspace = path.join(base, 'work');
   mkdirSync(path.join(workspace, 'project', '.git'), { recursive: true });
   mkdirSync(path.join(workspace, 'prompts'), { recursive: true });
@@ -677,7 +677,7 @@ test('a second creative unit waits without taking the slot a source tidy can use
 
 test('shadow dispatch restricts automatic picks on a fresh empty-week observation but keeps the eligible row pin', async t => {
   const w = world(t), fleet = w.fleet(), now = Date.now();
-  w.units([unit('U1', { kind: 'bug-fix' }), unit('U2', { kind: 'bug-fix', model: 'gpt-6.2-astra' }), unit('U3', { kind: 'source-tidy' })]);
+  w.units([unit('U1', { kind: 'bug-fix' }), unit('U2', { kind: 'bug-fix', model: 'gpt-6.2-sol' }), unit('U3', { kind: 'source-tidy' })]);
   const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(3), 'RUNNER-B': load(6) }) });
   const ctx = { fleet, queueFile: w.queueFile, io, shadow: true };
   const observation = at => writeFileSync(fleet.models.shareFile, JSON.stringify({ hist: [{ at: new Date(at).toISOString(), drainedUntil: now + 3_600_000 }] }));
@@ -699,17 +699,17 @@ test('pass: an ended unit is fetched and recorded, a 429 marks its model throttl
   assert.match(state.launched.U0.ended, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
   assert.ok(state.throttled.opus > 0);
   assert.deepEqual(r.launched, ['U1', 'U2']);
-  assert.deepEqual(w.calls.started.map((c) => [c.runner, c.name, c.model, c.mode, c.branch, c.sha]), [['RUNNER-A', 'u1', 'gpt-6.2-astra', 'write', 'fleet/u1', 'd'.repeat(40)], ['RUNNER-A', 'u2', 'claude-fable-9-2', 'write', 'fleet/u2', 'd'.repeat(40)]]);
+  assert.deepEqual(w.calls.started.map((c) => [c.runner, c.name, c.model, c.mode, c.branch, c.sha]), [['RUNNER-A', 'u1', 'gpt-6.2-sol', 'write', 'fleet/u1', 'd'.repeat(40)], ['RUNNER-A', 'u2', 'claude-fable-9-2', 'write', 'fleet/u2', 'd'.repeat(40)]]);
   assert.equal(w.calls.started[1].effort, 'high');
   assert.equal(readFileSync(w.calls.started[0].promptFile, 'utf8'), 'Do U1.\n\nLauncher note.\n');
-  assert.deepEqual(state.launched.U1, { ...state.launched.U1, name: 'u1', host: 'RUNNER-A', kind: 'engineering', model: 'gpt-6.2-astra', minutes: 30 });
+  assert.deepEqual(state.launched.U1, { ...state.launched.U1, name: 'u1', host: 'RUNNER-A', kind: 'engineering', model: 'gpt-6.2-sol', minutes: 30 });
   assert.deepEqual(state.lastPass.launched, ['U1', 'U2']);
   assert.deepEqual([state.lastPass.waiting, state.lastPass.free], [0, { 'RUNNER-A': 0, 'RUNNER-B': 0 }]);
   const log = readFileSync(fleet.log, 'utf8');
   assert.match(log, /throttled opus: U0 ended on a 429/);
   assert.match(log, /ended U0 u0 on RUNNER-A: DONE u0 \| git fetch x refs\/heads\/fleet\/u0 \(tip c{40}\)/);
   assert.match(log, /pick U2 -> claude-fable-9-2 high: .*kind creative-design \(explicit\).*Claude daily allowance/);
-  assert.match(log, /launched U1 u1 on RUNNER-A \(gpt-6.2-astra, 30 min, inputs 0 MB, 0 left out\)/);
+  assert.match(log, /launched U1 u1 on RUNNER-A \(gpt-6.2-sol, 30 min, inputs 0 MB, 0 left out\)/);
   assert.match(log, /pass done: launched U1,U2, 3 started so far, 0 waiting, free RUNNER-A 0 RUNNER-B 0/);
 });
 
