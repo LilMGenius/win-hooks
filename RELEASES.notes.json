@@ -1,6 +1,27 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.98.2": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "duplicate tool pins were not refused",
+          "breaking": false,
+          "bullets": [
+            "Reject duplicate manifest pins before preview or approval, including duplicates introduced by selection",
+            "Reuse adapter-owned npm package identities and leave runtime activation state untouched"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "dispatch holds inflated per-runner waiting counts",
+          "breaking": false,
+          "bullets": []
+        }
+      ]
+    },
     "0.98.1": {
       "commits": [
         {

@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.98.2",
+      "tag": "v0.98.2",
+      "at": "2026-12-05T19:53:26+09:00",
+      "through": "7f2f6abbb039a771d08f29ea1fd6919f6a31182f",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "save",
+          "subject": "duplicate tool pins were not refused",
+          "breaking": false,
+          "sha": "7f2f6abbb039a771d08f29ea1fd6919f6a31182f"
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "dispatch holds inflated per-runner waiting counts",
+          "breaking": false,
+          "sha": "e1b4078b1e2693128ea03a1809f21e814a8ebf4d"
+        }
+      ]
+    },
+    {
       "version": "0.98.1",
       "tag": "v0.98.1",
       "at": "2026-12-05T18:58:15+09:00",
