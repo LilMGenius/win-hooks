@@ -57,7 +57,7 @@ test('win-hooks hands its own words, flags and exit code to the win-hooks CLI th
   // An unknown host is the CLI's own usage error on every platform, before it reads any host.
   const r = await cli('win-hooks', 'status', 'nosuchhost', '--changed-only');
   assert.equal(r.exit, 2);
-  assert.match(r.err, /usage: win-hooks \[heal\|status\|patch\]/);
+  assert.match(r.err, /usage: win-hooks \[heal\|status\|patch\|watch\]/);
   // npx show-me-the-env win-hooks runs from the published package, so the CLI and every file it
   // starts must be in the npm payload.
   const root = path.join(path.dirname(bin), '..');

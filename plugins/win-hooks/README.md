@@ -46,6 +46,10 @@ win-hooks ships inside agenv's plugin, so one install carries its hooks and ever
 
 You need Windows 10/11. Node.js already comes with Claude Code and Codex, and [Git for Windows](https://git-scm.com/download/win) is needed only for plugins whose hooks are shell scripts.
 
+### Keep loaded plugin paths available across updates
+
+On Windows, run `npx show-me-the-env win-hooks install-watch` once in the Windows account that runs the agents. The hidden `agenv-win-hooks-watch` task starts immediately and at sign-in. It runs outside the plugin cache, preserves observed Codex hook bundles, and restores retired paths when the cache removes them. Its repair log is `~/.codex/win-hooks/root-watch.log`. Run the installer again after updating agenv to update the watcher itself. To stop and remove the task, use `schtasks /End /TN agenv-win-hooks-watch` and `schtasks /Delete /TN agenv-win-hooks-watch`.
+
 ## What it fixes
 
 You installed a plugin. It works fine for everyone on a Mac. On your machine it greets you with red text every time you open a session.
@@ -82,7 +86,7 @@ At the start of a session it says so in one line, so you can tell a clean run fr
 
 ## Privacy
 
-win-hooks runs entirely on your machine and sends nothing anywhere. No telemetry, no network calls, no account. Outside a plugin's own folder it writes only the hook commands it repairs in your own hook settings (after a one-time backup beside the file) and a short local log of its own runs, so you can confirm it ran.
+win-hooks runs entirely on your machine and sends nothing anywhere. No telemetry, no network calls, no account. Outside the plugin cache it may back up and repair your hook settings and writes a short local run log. The optional scheduled watcher keeps its own launcher and local copies of observed hook bundles outside the cache.
 
 ## License
 

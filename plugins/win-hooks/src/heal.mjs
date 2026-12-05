@@ -43,8 +43,8 @@ function pointAtInstall(host, root) {
 
 // Filesystem-only: an observer outside the plugin cache can put back hooks
 // that cannot dispatch their own repair. No host CLI, settings, or hook trust.
-function maintainPluginRoots(host, from = null, reap = true) {
-  const fixes = restoreStaleRoots(host, { reap });
+function maintainPluginRoots(host, { from = null, reap = true, capture = false } = {}) {
+  const fixes = restoreStaleRoots(host, { reap, capture });
   pointAtInstall(host, installedWinHooks(host) ?? from);
   return fixes;
 }
@@ -62,10 +62,10 @@ export function observePluginRoots(except = []) {
 // Proof-of-run on disk. The happy path is silent, so without this a healthy
 // run, a run killed by the session-start timeout, and a hook that never
 // dispatched at all are indistinguishable. Kept to the last 50 lines.
-function record(host, fields) {
+function record(host, fields, name = 'last-run.log') {
   try {
     mkdirSync(host.stateDir, { recursive: true });
-    const log = stateFile(host, 'last-run.log');
+    const log = stateFile(host, name);
     const stamp = new Date().toISOString().replace(/\.\d+Z$/, '');
     const line = [stamp, ...Object.entries(fields).map(([k, v]) => k + '=' + v)].join('\t');
     appendFileSync(log, line + '\n');
@@ -73,6 +73,14 @@ function record(host, fields) {
     const lines = readFileSync(log, 'utf8').split('\n').filter(Boolean);
     if (lines.length > 50) writeFileSync(log, lines.slice(-50).join('\n') + '\n');
   } catch { /* never fail a session over telemetry */ }
+}
+
+export function watchPass(host, { starting, reap }) {
+  const lines = maintainPluginRoots(host, { capture: true, reap });
+  const file = 'root-watch.log';
+  if (starting) record(host, { pid: process.pid, state: 'watching' }, file);
+  for (const line of lines) record(host, { pid: process.pid, event: line }, file);
+  return lines;
 }
 
 // Can this run be skipped? A plugin update reinstalls hooks.json in its
@@ -117,7 +125,7 @@ export function heal(hostId, { changedOnly = false } = {}) {
   // Before the guard: an upgrade run by another process moves nothing the
   // guard watches. A prompt can restore roots, but only full passes consult
   // the process table to retire them (CASE-36).
-  const restored = [...maintainPluginRoots(host, ROOT, !changedOnly), ...restoreSkills(host, SKILL_SOURCES)];
+  const restored = [...maintainPluginRoots(host, { from: ROOT, reap: !changedOnly }), ...restoreSkills(host, SKILL_SOURCES)];
   recordSkills(host);
   if (changedOnly && unchanged(host)) {
     if (!restored.length) return null;

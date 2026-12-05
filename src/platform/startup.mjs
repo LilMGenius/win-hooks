@@ -58,17 +58,18 @@ export function shimText(platform, l, name) {
 
 const xmlEscape = (s) => String(s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c])
 
-export function definition(platform, { name, shim, user }) {
+export function definition(platform, { name, shim, user, restart = false }) {
   assertOwned(name)
   if (platform === "win32") {
     const who = user ? "<UserId>" + xmlEscape(user) + "</UserId>" : ""
+    const recovery = restart ? "<RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>" : ""
     const text = [
       '<?xml version="1.0" encoding="UTF-16"?>',
       '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
       "  <RegistrationInfo><Description>" + xmlEscape(name) + ", registered by agenv</Description></RegistrationInfo>",
       "  <Triggers><LogonTrigger><Enabled>true</Enabled>" + who + "</LogonTrigger></Triggers>",
       '  <Principals><Principal id="Author">' + who + "<LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>",
-      "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Hidden>true</Hidden><Enabled>true</Enabled></Settings>",
+      "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Hidden>true</Hidden><Enabled>true</Enabled>" + recovery + "</Settings>",
       '  <Actions Context="Author"><Exec><Command>%SystemRoot%\\System32\\conhost.exe</Command><Arguments>--headless %SystemRoot%\\System32\\cmd.exe /d /c "' + xmlEscape(shim) + '"</Arguments></Exec></Actions>',
       "</Task>",
       "",

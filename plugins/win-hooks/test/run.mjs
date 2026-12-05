@@ -818,6 +818,13 @@ test('CASE-36: a SessionStart restores both hosts after successive agenv upgrade
   }
 });
 
+test('CASE-40: a resident repair restores the exact approved bundle after an upgrade', (sb) => {
+  const result = spawnSync(process.execPath, [join(REPO, 'test/watch-probe.mjs'), sb.home], {
+    encoding: 'utf8', windowsHide: true, timeout: 20_000,
+  });
+  assert(result.status === 0, result.error?.message ?? result.stdout + result.stderr);
+});
+
 test('CASE-36: another plugin\'s version directory removed whole is restored', (sb) => {
   sb.install('shScript', 'case36b', 'codex');
   const old = stageCodexCache(sb, '1.0.0');

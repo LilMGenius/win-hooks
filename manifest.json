@@ -14,6 +14,11 @@
     }
   },
   "tasks": {
+    "winHooksWatch": {
+      "taskName": "agenv-win-hooks-watch",
+      "trigger": "logon",
+      "hidden": true
+    },
     "cliProxyApi": {
       "taskName": "agenv-cli-proxy-api",
       "taskPath": "\\",

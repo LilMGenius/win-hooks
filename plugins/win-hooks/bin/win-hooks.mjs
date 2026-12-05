@@ -17,13 +17,14 @@
 import { isWindows } from '../src/env.mjs';
 import { HOSTS } from '../src/hosts.mjs';
 import { heal, inspect, observePluginRoots } from '../src/heal.mjs';
+import { watchRoots } from '../src/watch.mjs';
 
-const USAGE = 'usage: win-hooks [heal|status|patch] [claude|codex] [--changed-only] [--announce]';
+const USAGE = 'usage: win-hooks [heal|status|patch|watch] [claude|codex] [--changed-only] [--announce]';
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const words = args.filter((a) => !a.startsWith('--'));
-const command = ['heal', 'status', 'patch'].includes(words[0]) ? words.shift() : 'heal';
+const command = ['heal', 'status', 'patch', 'watch'].includes(words[0]) ? words.shift() : 'heal';
 const hostIds = words.length ? words : Object.keys(HOSTS);
 
 if (hostIds.some((id) => !HOSTS[id])) {
@@ -37,27 +38,29 @@ if (!isWindows()) {
   process.exit(0);
 }
 
-if (command !== 'heal') {
+if (command === 'watch') {
+  for (const id of hostIds) watchRoots(HOSTS[id]);
+} else if (command === 'heal') runHeal(flags.has('--announce'));
+else {
   console.log(hostIds.map(command === 'patch' ? patchHost : statusOf).join('\n\n'));
   process.exit(0);
 }
 
-const announce = flags.has('--announce');
-
-// A surviving SessionStart can restore the other host even when its own
-// win-hooks command no longer exists or the host has not dispatched it yet.
-if (announce) for (const fix of observePluginRoots(hostIds)) console.log('win-hooks: ' + fix);
-
-for (const id of hostIds) {
-  try {
-    const result = heal(id, { changedOnly: flags.has('--changed-only') });
-    if (!result) continue;
-    const lines = summarize(result);
-    if (announce) lines.unshift(announcement(result));
-    for (const line of lines) (announce ? console.log : console.error)(line);
-  } catch (e) {
-    // One broken host must not take the session down with it.
-    console.error('win-hooks: ' + HOSTS[id].label + ' repair failed - ' + e.message);
+function runHeal(announce) {
+  // A surviving SessionStart can restore the other host even when its own
+  // win-hooks command no longer exists or the host has not dispatched it yet.
+  if (announce) for (const fix of observePluginRoots(hostIds)) console.log('win-hooks: ' + fix);
+  for (const id of hostIds) {
+    try {
+      const result = heal(id, { changedOnly: flags.has('--changed-only') });
+      if (!result) continue;
+      const lines = summarize(result);
+      if (announce) lines.unshift(announcement(result));
+      for (const line of lines) (announce ? console.log : console.error)(line);
+    } catch (e) {
+      // One broken host must not take the session down with it.
+      console.error('win-hooks: ' + HOSTS[id].label + ' repair failed - ' + e.message);
+    }
   }
 }
 
@@ -162,7 +165,8 @@ function report({ host, plugins, incompatible, issues, settings, roots = [], ski
     ...skills.map((s) => [s.state + ' skill', s.name, 'listed by open sessions; installed at ' + s.source.replace(/\\/g, '/')]),
   ];
   const info = roots.filter((r) => r.state === 'restored')
-    .map((r) => ['restored root', rootName(r), 'a copy of ' + r.currentVersion + ' for the sessions still running from it']);
+    .map((r) => ['restored root', rootName(r), r.original ? 'original bundle for sessions still running from it'
+      : 'a copy of ' + r.currentVersion + ' for the sessions still running from it']);
   const width = Math.max(0, ...[...rows, ...info].map(([type]) => type.length));
   const line = ([type, subject, detail]) => '  ' + type.padEnd(width) + '  ' + subject + '  ' + detail;
   lines.push(...rows.map(line));

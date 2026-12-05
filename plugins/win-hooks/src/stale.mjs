@@ -31,6 +31,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { toPosix } from './env.mjs';
 import { oldestHostProcess } from './processes.mjs';
+import { forgetBundle, isRetainedRoot, restoreBundle, retainBundle, retainedBundle } from './retention.mjs';
 
 // Keep a week's grace, and never expire a root a running host could still use.
 export const RECORD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -82,19 +83,19 @@ const copiedVersion = (root) => {
 
 // An installed version: a real directory whose manifest directory is real, and
 // which is not a copy we restored.
-const isInstalled = (root, manifest) => isRealDir(root) && isRealDir(join(root, manifest))
-  && existsSync(join(root, manifest, 'plugin.json')) && copiedVersion(root) === null;
+const isInstalled = (root, host) => isRealDir(root) && isRealDir(join(root, host.manifestDir))
+  && existsSync(join(root, host.manifestDir, 'plugin.json')) && copiedVersion(root) === null && !isRetainedRoot(host, root);
 
 // Empty, or holding nothing but links: what an upgrade, or an earlier release
 // of this repair, left of a version.
-const isEmptied = (root, manifest) => isRealDir(root) && !isInstalled(root, manifest)
+const isEmptied = (root, host) => isRealDir(root) && !isInstalled(root, host)
   && childNames(root).every((name) => lstatOf(join(root, name))?.isSymbolicLink());
 
 // The version a host installed last. Both hosts copy files with their source
 // times, so the directory's own creation time is the install time.
-function newestInstalled(base, manifest) {
+function newestInstalled(base, host) {
   return childNames(base).filter((name) => !name.startsWith('.')).map((name) => join(base, name))
-    .filter((root) => isInstalled(root, manifest))
+    .filter((root) => isInstalled(root, host))
     .map((root) => ({ root, born: lstatOf(root)?.birthtimeMs ?? 0 }))
     .sort((a, b) => b.born - a.born || compareVersions(basename(b.root), basename(a.root)))[0]?.root;
 }
@@ -102,7 +103,7 @@ function newestInstalled(base, manifest) {
 // Resolve the real agenv install for this host, never a copy that happens to
 // be running an older session's hook (or an install from the other host).
 export function installedWinHooks(host) {
-  const root = newestInstalled(join(host.cacheDir, MARKETPLACE, PLUGIN), host.manifestDir);
+  const root = newestInstalled(join(host.cacheDir, MARKETPLACE, PLUGIN), host);
   return root && join(root, WIN_HOOKS_DIR);
 }
 
@@ -110,10 +111,10 @@ export function installedWinHooks(host) {
 // of the same plugin, or of the plugin it was renamed to. `same` says which,
 // since only a version of the same plugin ranks against it.
 function installedFor(host, place) {
-  const current = newestInstalled(place.base, host.manifestDir);
+  const current = newestInstalled(place.base, host);
   if (current) return { dir: current, version: basename(current), same: true };
   const renamed = RENAMED[place.marketplace + '/' + place.plugin];
-  const now = renamed && newestInstalled(join(host.cacheDir, place.marketplace, renamed.plugin), host.manifestDir);
+  const now = renamed && newestInstalled(join(host.cacheDir, place.marketplace, renamed.plugin), host);
   if (!now || !isRealDir(join(now, renamed.dir))) return null;
   return { dir: join(now, renamed.dir), version: renamed.plugin + '/' + basename(now), same: false };
 }
@@ -230,7 +231,7 @@ function installedRoots(host) {
     for (const plugin of childNames(join(host.cacheDir, marketplace))) {
       const base = join(host.cacheDir, marketplace, plugin);
       for (const name of childNames(base).filter((n) => !n.startsWith('.'))) {
-        if (isInstalled(join(base, name), manifest)) roots.push(join(base, name));
+        if (isInstalled(join(base, name), host)) roots.push(join(base, name));
       }
     }
   }
@@ -254,7 +255,6 @@ export function staleRoots(host) {
 }
 
 function rootPlan(host, { now = Date.now(), refresh = false, processStart = oldestHostProcess } = {}) {
-  const manifest = host.manifestDir;
   const records = readRecords(host);
   const found = new Map();
   let changed = false;
@@ -264,7 +264,11 @@ function rootPlan(host, { now = Date.now(), refresh = false, processStart = olde
       shadowed: current?.same && outranks(host, basename(path), current.version) });
     changed = true;
   };
-  if (refresh) for (const root of installedRoots(host)) remember(root);
+  const installedRootsNow = refresh ? installedRoots(host) : [];
+  for (const root of installedRootsNow) {
+    const record = records.get(rootKey(root));
+    if (!record || Number.isFinite(record.retired) || now - record.seen >= RECORD_TTL_MS / 2) remember(root);
+  }
 
   const installed = new Map();
   const currentFor = (place) => {
@@ -275,7 +279,7 @@ function rootPlan(host, { now = Date.now(), refresh = false, processStart = olde
   let oldest;
   const hasProcess = (cutoff) => (oldest ??= processStart(host)) <= cutoff && oldest !== Infinity;
   for (const [key, record] of records) {
-    if (isInstalled(record.path, manifest)) continue;
+    if (isInstalled(record.path, host)) continue;
     if (!Number.isFinite(record.retired)) {
       record.retired = now;
       changed = true;
@@ -288,11 +292,11 @@ function rootPlan(host, { now = Date.now(), refresh = false, processStart = olde
     }
     if (now - record.seen >= RECORD_TTL_MS && !hasProcess(record.shadowed ? Infinity : record.retired)) expired.add(key);
   }
-  const add = (root, current, state) => {
+  const add = (root, current, state, original = false) => {
     const place = placeOf(host, root);
     const key = rootKey(root);
     if (!place || found.has(key)) return;
-    found.set(key, { ...place, root, current: current.dir, currentVersion: current.version, samePlugin: current.same, state });
+    found.set(key, { ...place, root, current: current.dir, currentVersion: current.version, samePlugin: current.same, state, original });
   };
 
   for (const marketplace of childNames(host.cacheDir)) {
@@ -304,15 +308,16 @@ function rootPlan(host, { now = Date.now(), refresh = false, processStart = olde
         if (!current) continue;
         const key = rootKey(root);
         const isRecorded = records.has(key) && !expired.has(key);
+        const exact = isRetainedRoot(host, root);
         const copied = copiedVersion(root);
-        if (copied !== null && isRealDir(root)) {
+        if (exact || (copied !== null && isRealDir(root))) {
           // Missing state is not evidence that the copy has no users.
           const lapsed = expired.has(key) || (!isRecorded && !hasProcess(Infinity));
           if (!lapsed && !isRecorded) remember(root, current);
-          add(root, current, lapsed ? 'lapsed' : copied === current.version ? 'restored' : 'outdated');
+          add(root, current, lapsed ? 'lapsed' : exact || copied === current.version ? 'restored' : 'outdated', exact);
           continue;
         }
-        if (isEmptied(root, manifest)) {
+        if (isEmptied(root, host)) {
           const shadows = current.same && outranks(host, name, current.version) && !isRecorded;
           add(root, current, shadows ? 'shadowing' : expired.has(key) ? 'lapsed' : 'emptied');
         } else if (isRecorded && lstatOf(root)?.isSymbolicLink()) add(root, current, 'missing');
@@ -322,17 +327,19 @@ function rootPlan(host, { now = Date.now(), refresh = false, processStart = olde
 
   // Only a version of a plugin still installed, or renamed to one, is
   // restored: an uninstall leaves nothing newer to run.
+  const expiredBundles = [];
   for (const [key, { path: root }] of records) {
     if (lstatOf(root)) continue;
     if (expired.has(key)) {
       records.delete(key);
+      expiredBundles.push(root);
       changed = true;
       continue;
     }
     const current = currentFor(placeOf(host, root));
     if (current) add(resolve(root), current, 'missing');
   }
-  return { findings: [...found.values()], records, remember, changed };
+  return { findings: [...found.values()], records, remember, changed, installedRootsNow, expiredBundles };
 }
 
 // Take away a root whatever is in it, without following a link out of it.
@@ -348,12 +355,12 @@ function clear(root) {
 // name and renamed into place, so a host never reads half of one; a directory
 // still on disk may be held open by a process, so it is emptied and filled in
 // place. The mark is written last.
-function copyInto({ root, current, currentVersion }, manifest) {
+function copyInto({ root, current, currentVersion }, host) {
   const st = lstatOf(root);
   if (st && !st.isSymbolicLink()) {
     // An install may have finished since the scan. Don't clear its files.
     const copied = copiedVersion(root);
-    if (copied === currentVersion || (copied === null && !isEmptied(root, manifest))) return false;
+    if (copied === currentVersion || (copied === null && !isEmptied(root, host))) return false;
     for (const name of childNames(root)) clear(join(root, name));
     cpSync(current, root, { recursive: true, dereference: true });
     writeFileSync(join(root, COPY_MARK), currentVersion + '\n');
@@ -376,16 +383,25 @@ function copyInto({ root, current, currentVersion }, manifest) {
 
 // Restore every root staleRoots finds broken, and take away every one that
 // shadows the installed version or outlived its record; returns one line per root.
-export function restoreStaleRoots(host, { reap = true, now, processStart } = {}) {
+export function restoreStaleRoots(host, { reap = true, now, processStart, capture = false } = {}) {
   const plan = rootPlan(host, { now, refresh: true, processStart: reap ? processStart : () => -Infinity });
   const lines = [];
+  if (capture && host.loadsHighestVersion) {
+    for (const root of plan.installedRootsNow) {
+      try { retainBundle(host, root); } catch (e) { lines.push('could not preserve ' + root + ' - ' + e.message); }
+    }
+  }
+  for (const root of plan.expiredBundles) {
+    try { forgetBundle(host, root); } catch (e) { lines.push('could not remove retained ' + root + ' - ' + e.message); }
+  }
   for (const s of plan.findings) {
     if (s.state === 'restored') continue;
     if (s.state === 'shadowing' || s.state === 'lapsed') {
       try {
-        const placeholder = isEmptied(s.root, host.manifestDir);
-        if (!placeholder && !(s.state === 'lapsed' && copiedVersion(s.root) !== null && isRealDir(s.root))) continue;
+        const placeholder = isEmptied(s.root, host) || (isRealDir(s.root) && copiedVersion(s.root) !== null) || isRetainedRoot(host, s.root);
+        if (!placeholder) continue;
         clear(s.root);
+        if (s.state === 'lapsed') forgetBundle(host, s.root);
       } catch (e) {
         lines.push('could not remove ' + s.plugin + '/' + s.version + ' - ' + e.message);
         continue;
@@ -397,7 +413,13 @@ export function restoreStaleRoots(host, { reap = true, now, processStart } = {})
       continue;
     }
     try {
-      if (!copyInto(s, host.manifestDir)) continue;
+      const archive = s.state === 'missing' && !lstatOf(s.root) && s.samePlugin
+        && !outranks(host, s.version, s.currentVersion) && retainedBundle(host, s.root);
+      if (archive) {
+        if (restoreBundle(host, s.root, archive)) lines.push('restored original plugin bundle ' + s.plugin + '/' + s.version + ' (' + s.marketplace + ')');
+        continue;
+      }
+      if (!copyInto(s, host)) continue;
     } catch (e) {
       lines.push('could not restore ' + s.plugin + '/' + s.version + ' - ' + e.message);
       continue;
