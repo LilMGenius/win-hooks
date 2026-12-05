@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.97.5",
+      "tag": "v0.97.5",
+      "at": "2026-12-05T14:30:07+09:00",
+      "through": "32b1c6cf7d033d9c3e4462ab8b3301541086f095",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "repeated dispatch holds went unreported",
+          "breaking": false,
+          "sha": "32b1c6cf7d033d9c3e4462ab8b3301541086f095"
+        }
+      ]
+    },
+    {
       "version": "0.97.4",
       "tag": "v0.97.4",
       "at": "2026-12-05T12:34:19+09:00",

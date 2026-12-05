@@ -1,6 +1,17 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.5": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "repeated dispatch holds went unreported",
+          "breaking": false,
+          "bullets": []
+        }
+      ]
+    },
     "0.97.4": {
       "commits": [
         {

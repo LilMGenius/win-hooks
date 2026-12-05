@@ -1,6 +1,6 @@
 {
   "name": "agenv",
-  "version": "0.97.4",
+  "version": "0.97.5",
   "description": "Save and restore your whole agent and coding environment as one versioned .agenv repository, and repair the plugin hooks Windows cannot run.",
   "skills": [
     "./skills/init",
