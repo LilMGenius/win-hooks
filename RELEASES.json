@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.100.2",
+      "tag": "v0.100.2",
+      "at": "2026-12-06T03:59:42+09:00",
+      "through": "42ad64dfd77da1db7e12a0a440147261bc533ce4",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "pre-approve ordinary Bash in write sessions",
+          "breaking": false,
+          "sha": "42ad64dfd77da1db7e12a0a440147261bc533ce4"
+        }
+      ]
+    },
+    {
       "version": "0.100.1",
       "tag": "v0.100.1",
       "at": "2026-12-06T03:51:35+09:00",
