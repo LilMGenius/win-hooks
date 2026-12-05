@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.98.4",
+      "tag": "v0.98.4",
+      "at": "2026-12-05T20:36:33+09:00",
+      "through": "3a2eabb4321a7bbb8473afb6d7ba340006efa8b3",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "skipped units kept stale wait alerts",
+          "breaking": false,
+          "sha": "3a2eabb4321a7bbb8473afb6d7ba340006efa8b3"
+        }
+      ]
+    },
+    {
       "version": "0.98.3",
       "tag": "v0.98.3",
       "at": "2026-12-05T19:54:28+09:00",

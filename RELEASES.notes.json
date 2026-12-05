@@ -1,6 +1,17 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.98.4": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "skipped units kept stale wait alerts",
+          "breaking": false,
+          "bullets": []
+        }
+      ]
+    },
     "0.98.3": {
       "commits": [
         {
