@@ -80,35 +80,50 @@ test('effort: an effort reaches the CLI and the records, and one the CLI lacks i
 });
 
 const readTools = ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'];
-const writeTools = [...readTools, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', ...[
-  'git', 'node', 'pnpm', 'npm', 'npx', 'curl', 'unzip', 'sha256sum', 'file', 'ls', 'cat', 'head', 'tail', 'wc', 'mkdir', 'cp', 'mv', 'rg', 'ffmpeg', 'ffprobe',
-].map((tool) => `Bash(${tool}:*)`)];
+const writeTools = [...readTools, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash'];
+const readDeny = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash'];
 
-function checkAllowed(d, expected, deny = []) {
+function checkAllowed(d, expected) {
   const r = run([d], 'blocked');
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(calls(d)[0].allowed.split(','), expected);
-  assert.deepEqual(json(d, 'config/settings.json').permissions, { allow: expected, deny });
+  const permissions = json(d, 'config/settings.json').permissions;
+  assert.deepEqual(permissions.allow, expected);
+  assert.equal(permissions.defaultMode, undefined, 'keep the normal permission mode');
+  return permissions.deny;
 }
 
-test('allowed tools: no needs leaves the baseline, and read sessions never get write tools', windowsOnly, () => {
-  checkAllowed(session(), writeTools);
-  checkAllowed(session({ mode: 'read', more: { needs: ['uv', 'python', 'docker'] } }), readTools, ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash']);
+function checkWrite(d, deniedTools) {
+  const deny = checkAllowed(d, writeTools);
+  assert.deepEqual(deny.filter((rule) => /^Bash\((uv|python|docker|codex)(\.exe)?:\*\)$/.test(rule)).sort(),
+    deniedTools.flatMap((tool) => [`Bash(${tool}:*)`, `Bash(${tool}.exe:*)`]).sort());
+  return deny;
+}
+
+test('permissions: write can run ordinary Bash commands while read still denies the entire tool', windowsOnly, () => {
+  checkWrite(session(), ['uv', 'python', 'docker', 'codex']);
+  assert.deepEqual(checkAllowed(session({ mode: 'read', more: { needs: ['uv', 'python', 'docker'] } }), readTools), readDeny);
 });
 
-test('allowed tools: write needs grant only known names, not duplicates, aliases or arbitrary patterns', windowsOnly, () => {
-  checkAllowed(session({ more: { needs: ['python', 'docker', 'python', 'python3', 'uvx', 'Bash(*)'] } }), [...writeTools, 'Bash(python:*)', 'Bash(docker:*)']);
-  checkAllowed(session({ more: { needs: 'uv' } }), writeTools);
+test('permissions: the broader Bash grant does not grant direct push, signing or GitHub account commands', windowsOnly, () => {
+  const deny = checkWrite(session({ more: { needs: ['git', 'gh', 'gpg'] } }), ['uv', 'python', 'docker', 'codex']);
+  for (const rule of ['Bash(git push:*)', 'Bash(git * push *)', 'Bash(git.exe push:*)', 'Bash(git commit -S*)',
+    'Bash(git * --gpg-sign*)', 'Bash(git tag -s*)', 'Bash(gpg:*)', 'Bash(gh:*)', 'Bash(gh.exe:*)']) {
+    assert.ok(deny.includes(rule), rule);
+  }
 });
 
-// Measured 2026-12-06 01:3x: a runner unit that compared a skill with and without it (PF-QF5-260) stopped at its first
-// codex exec, which the write list could not grant, so the call waited for an approval nobody gives in a runner session.
-test('allowed tools: a write unit that needs codex may run codex exec', windowsOnly, () => {
-  checkAllowed(session({ more: { needs: ['codex'] } }), [...writeTools, 'Bash(codex:*)']);
-  checkAllowed(session({ mode: 'read', more: { needs: ['codex'] } }), ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'], ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash']);
+test('permissions: write needs lift only the matching opt-in denies', windowsOnly, () => {
+  checkWrite(session({ more: { needs: ['python', 'docker', 'python', 'python3', 'uvx', 'Bash(*)'] } }), ['uv', 'codex']);
+  checkWrite(session({ more: { needs: 'uv' } }), ['uv', 'python', 'docker', 'codex']);
 });
 
-test('allowed tools: the queue sends only per-unit needs to launch.json and the CLI', windowsOnly, async (t) => {
+test('permissions: a write unit that needs codex may run codex exec', windowsOnly, () => {
+  checkWrite(session({ more: { needs: ['codex'] } }), ['uv', 'python', 'docker']);
+  assert.deepEqual(checkAllowed(session({ mode: 'read', more: { needs: ['codex'] } }), readTools), readDeny);
+});
+
+test('permissions: the queue sends only per-unit needs to launch.json and the CLI', windowsOnly, async (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agenv-queue-needs-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const at = (name) => path.join(base, name);
@@ -137,8 +152,8 @@ test('allowed tools: the queue sends only per-unit needs to launch.json and the 
   await fillPass({ fleet, queueFile: at('queue.json'), io });
   assert.deepEqual(launch['with-uv'].needs, ['uv']);
   assert.ok(!Object.hasOwn(launch['no-needs'], 'needs'));
-  checkAllowed(session({ more: launch['with-uv'] }), [...writeTools, 'Bash(uv:*)']);
-  checkAllowed(session({ more: launch['no-needs'] }), writeTools);
+  checkWrite(session({ more: launch['with-uv'] }), ['python', 'docker', 'codex']);
+  checkWrite(session({ more: launch['no-needs'] }), ['uv', 'python', 'docker', 'codex']);
 });
 
 test('blocked: a BLOCKED line ends the session without a continuation', windowsOnly, () => {
