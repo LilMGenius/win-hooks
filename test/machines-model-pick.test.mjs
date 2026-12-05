@@ -131,11 +131,21 @@ test('a GPT row model opencodex serves is picked though its discovery rows list 
   assert.equal(pick({ ...mixed, model: 'gpt-6.1-sol' }, s, { ...room, listModels: () => ['gpt-6.1-sol'] }).held, true);
 });
 
+test('a successfully read but empty model list does not recover an unlisted row pin', t => {
+  const p = pick(mixed, openaiUnlisted(t), { ...room, listModels: () => [] });
+  assert.equal(p.held, true);
+  assert.match(p.why, /gpt-6\.2-sol unavailable/);
+});
+
 test('an unreadable model list keeps the row model with an alert instead of holding the queue', t => {
   const s = openaiUnlisted(t);
-  const p = pick(mixed, s, { ...room, listModels: () => null });
-  assert.deepEqual([p.model, p.held], [sol, false]);
+  const options = { ...room, listModels: () => null, effortPin: 'medium' };
+  const p = pick(mixed, s, options);
+  assert.deepEqual([p.model, p.effort, p.held], [sol, 'medium', false]);
   assert.match(p.alert, /model list unreadable/);
+  const hot = pick(mixed, s, { ...options, throttled: { [sol]: now } });
+  assert.deepEqual([hot.model, hot.held], [sol, true]);
+  assert.match(hot.why, /429/);
   assert.equal(pick({ ...mixed, model: 'gpt-6.1-sol' }, s, { ...room, listModels: () => null }).held, true);
   fs.writeFileSync(s.routes, '{ not json');
   const q = pick(mixed, s, { ...room, listModels: () => null });
