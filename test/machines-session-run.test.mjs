@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fillPass } from '../src/machines/queue.mjs';
+import { launchFile } from '../src/machines/session.mjs';
 
 // The session wrapper that runs on a runner, against a test double of the agent CLI: a write session that ends its turn with no DONE or
 // BLOCKED line in STATUS.md runs again on the same conversation until it writes one, and the guards stop the chain. Windows only: the
@@ -77,13 +79,57 @@ test('effort: an effort reaches the CLI and the records, and one the CLI lacks i
   assert.match(read(e, 'out/runner.log'), /effort turbo is not one the CLI takes/);
 });
 
-// A runner unit that measured sound or ran a test database stopped BLOCKED on 2026-12-04 because the write list held no python, uv,
-// ffmpeg or docker: earshot-engine-pick-1204, server-leaderboards-1204 (docker run postgres:17) and imagegen-route-entry-1204 (uv run).
-test('allowed tools: a write session may run python, uv, ffmpeg and docker', windowsOnly, () => {
-  const d = session();
-  assert.equal(run([d], 'blocked').status, 0);
-  const allowed = calls(d)[0].allowed.split(',');
-  for (const tool of ['Bash(python:*)', 'Bash(python3:*)', 'Bash(uv:*)', 'Bash(uvx:*)', 'Bash(ffmpeg:*)', 'Bash(ffprobe:*)', 'Bash(docker:*)']) assert.ok(allowed.includes(tool), tool + ' is allowed');
+const readTools = ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'];
+const writeTools = [...readTools, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', ...[
+  'git', 'node', 'pnpm', 'npm', 'npx', 'curl', 'unzip', 'sha256sum', 'file', 'ls', 'cat', 'head', 'tail', 'wc', 'mkdir', 'cp', 'mv', 'rg', 'ffmpeg', 'ffprobe',
+].map((tool) => `Bash(${tool}:*)`)];
+
+function checkAllowed(d, expected, deny = []) {
+  const r = run([d], 'blocked');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(calls(d)[0].allowed.split(','), expected);
+  assert.deepEqual(json(d, 'config/settings.json').permissions, { allow: expected, deny });
+}
+
+test('allowed tools: no needs leaves the baseline, and read sessions never get write tools', windowsOnly, () => {
+  checkAllowed(session(), writeTools);
+  checkAllowed(session({ mode: 'read', more: { needs: ['uv', 'python', 'docker'] } }), readTools, ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash']);
+});
+
+test('allowed tools: write needs grant only known names, not duplicates, aliases or arbitrary patterns', windowsOnly, () => {
+  checkAllowed(session({ more: { needs: ['python', 'docker', 'python', 'python3', 'uvx', 'Bash(*)'] } }), [...writeTools, 'Bash(python:*)', 'Bash(docker:*)']);
+  checkAllowed(session({ more: { needs: 'uv' } }), writeTools);
+});
+
+test('allowed tools: the queue sends only per-unit needs to launch.json and the CLI', windowsOnly, async (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agenv-queue-needs-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const at = (name) => path.join(base, name);
+  const rows = [{ id: 'A', name: 'with-uv', needs: ['uv'] }, { id: 'B', name: 'no-needs' }].map((u) => ({ ...u, base: 'project@main', repository: 'project', prompt: 'prompt.md' }));
+  fs.mkdirSync(at('project/.git'), { recursive: true });
+  fs.writeFileSync(at('prompt.md'), 'Run the unit.');
+  fs.writeFileSync(at('queue.json'), JSON.stringify({ units: rows }));
+  fs.writeFileSync(at('omo.json'), JSON.stringify({ '[codex]': { agents: { worker: { model: 'fake', reasoning: 'low' } } } }));
+  const fleet = {
+    runners: [{ id: 'RUNNER-A', cap: 2 }], cap: 2, minFreeGB: 0, workspace: base, inputsRoot: base, promptsDir: at('prompts'), promptNotes: [],
+    state: at('state.json'), log: at('queue.log'), alertFile: at('alerts.md'), sweep: { hours: 24 }, agentCli: FAKE, routes: { claude: up.base },
+    sessionPrompts: { continuePrompt: 'Finish the unit.', needs: ['docker'] },
+    models: { omo: at('omo.json'), tiers: { standard: 'worker' }, modelchk: at('prompt.md'), ladder: at('prompt.md'), decisions: [], whenThrottled: {} },
+  };
+  const launch = {};
+  const io = {
+    readLoads: async () => ({ 'RUNNER-A': { running: 0, names: [], freeGB: 10 } }),
+    roster: () => ({ names: new Set(), spaces: new Set() }),
+    git: async () => 'a'.repeat(40),
+    gatherInputs: async () => ({ bytes: 0, skipped: 0, shared: [] }),
+    doneSessions: async () => [],
+    startSession: async (f, runner, opts) => { launch[opts.name] = JSON.parse(JSON.stringify(launchFile(f, opts))); return { ok: true }; },
+  };
+  await fillPass({ fleet, queueFile: at('queue.json'), io });
+  assert.deepEqual(launch['with-uv'].needs, ['uv']);
+  assert.ok(!Object.hasOwn(launch['no-needs'], 'needs'));
+  checkAllowed(session({ more: launch['with-uv'] }), [...writeTools, 'Bash(uv:*)']);
+  checkAllowed(session({ more: launch['no-needs'] }), writeTools);
 });
 
 test('blocked: a BLOCKED line ends the session without a continuation', windowsOnly, () => {

@@ -1,7 +1,7 @@
 // One headless agent session on a runner, the half that runs there. The queue (queue.mjs) copies this file to <runner root>/bin and
 // starts it detached, so it outlives the connection that started it; it imports nothing outside Node, since the runner holds no checkout
 // of this product. The session folder holds prompt.txt, launch.json (what to run: mode, model, minutes, effort, the agent CLI, the model
-// routes and the session's environment) and work\, the working folder. The CLI runs with its config in the session folder and holds no
+// routes, the session's environment and optional needs) and work\, the working folder. The CLI runs with its config in the session folder and holds no
 // sign-in or key: it reaches the model through a route on the runner that answers with a placeholder token.
 // Writes out\stream.jsonl (the events of every run), out\result.md (the last answer), out\continues.json (the runs, the continuations and
 // why they stopped), out\session.json, out\status.json and out\DONE; nothing on the console.
@@ -55,9 +55,8 @@ const isGpt = (model) => /^(gpt|grok)-/i.test(String(model ?? ''));
 
 const READ = ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-// python, uv, ffmpeg and docker joined on 2026-12-04, when three runner units stopped BLOCKED on a refused sound measurement, a
-// uv-run test suite and a postgres:17 test database.
-const WRITE = [...READ, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash(git:*)', 'Bash(node:*)', 'Bash(pnpm:*)', 'Bash(npm:*)', 'Bash(npx:*)', 'Bash(curl:*)', 'Bash(unzip:*)', 'Bash(sha256sum:*)', 'Bash(file:*)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(mkdir:*)', 'Bash(cp:*)', 'Bash(mv:*)', 'Bash(rg:*)', 'Bash(python:*)', 'Bash(python3:*)', 'Bash(uv:*)', 'Bash(uvx:*)', 'Bash(ffmpeg:*)', 'Bash(ffprobe:*)', 'Bash(docker:*)'];
+const WRITE = [...READ, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash(git:*)', 'Bash(node:*)', 'Bash(pnpm:*)', 'Bash(npm:*)', 'Bash(npx:*)', 'Bash(curl:*)', 'Bash(unzip:*)', 'Bash(sha256sum:*)', 'Bash(file:*)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(mkdir:*)', 'Bash(cp:*)', 'Bash(mv:*)', 'Bash(rg:*)', 'Bash(ffmpeg:*)', 'Bash(ffprobe:*)'];
+const OPT_IN_TOOLS = ['uv', 'python', 'docker'];
 const LEAD = /^[\s>*_`#-]+/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -139,8 +138,9 @@ async function main(op) {
   const keepsStatus = meta.mode === 'write' && /STATUS\.md/.test(prompt);
   const continuePrompt = launch.continuePrompt ?? CONTINUE_PROMPT, routePrompt = launch.routePrompt ?? ROUTE_PROMPT;
 
-  // Read mode reads files and the web; write mode may also edit inside work\, download with curl, and run git, node and the package managers.
-  const allow = meta.mode === 'write' ? WRITE : READ;
+  // Only exact tool names from the optional write-session needs array can add Bash rules.
+  const needs = Array.isArray(launch.needs) ? launch.needs : [];
+  const allow = meta.mode === 'write' ? [...WRITE, ...OPT_IN_TOOLS.filter((tool) => needs.includes(tool)).map((tool) => `Bash(${tool}:*)`)] : READ;
   fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ permissions: { allow, deny: meta.mode === 'write' ? [] : ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash'] } }, null, 1) + '\n');
   const base = isGpt(meta.model) && launch.routes.gpt ? launch.routes.gpt : launch.routes.claude;
   const routeUrl = base.replace(/\/$/, '') + '/v1/models';
