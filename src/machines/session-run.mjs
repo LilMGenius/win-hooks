@@ -54,11 +54,25 @@ const routeFailed = (e) => Boolean(e?.is_error) && /^API Error/.test(String(e?.r
 const isGpt = (model) => /^(?:gpt-|(?:xai\/)?grok-)/i.test(String(model ?? ''));
 
 const READ = ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'];
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const WRITE = [...READ, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash(git:*)', 'Bash(node:*)', 'Bash(pnpm:*)', 'Bash(npm:*)', 'Bash(npx:*)', 'Bash(curl:*)', 'Bash(unzip:*)', 'Bash(sha256sum:*)', 'Bash(file:*)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(mkdir:*)', 'Bash(cp:*)', 'Bash(mv:*)', 'Bash(rg:*)', 'Bash(ffmpeg:*)', 'Bash(ffprobe:*)'];
-// codex: a unit that runs nested model sessions (a blind comparison of a skill with and without it) starts codex exec, which
-// each runner's ~/.codex/config.toml routes through the fleet relay with no sign-in (2026-12-06, PF-QF5-260).
+const FILE_WRITES = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit'];
+const READ_DENY = [...FILE_WRITES, 'Bash'];
+// In the normal permission mode a bare Bash rule covers redirects, scripts and compound commands at every agent level.
+const WRITE = [...READ, ...FILE_WRITES, 'Bash'];
 const OPT_IN_TOOLS = ['uv', 'python', 'docker', 'codex'];
+const bashCommands = (tools) => tools.flatMap((tool) => [`Bash(${tool}:*)`, `Bash(${tool}.exe:*)`]);
+// Deny ordinary direct push, sign and account invocations even with Bash allowed. The runner must still have no
+// credentials or signing keys: a rule matches the tool call, not commands inside a script it launches.
+const WRITE_DENY = [
+  ...bashCommands(['gh', 'gpg', 'gpg2']),
+  ...['git', 'git.exe'].flatMap((git) => [
+    'push:*', '* push', '* push *', 'send-pack:*', '* send-pack', '* send-pack *', '* --gpg-sign*',
+    ...['commit', 'commit-tree', 'merge', 'rebase', 'cherry-pick', 'revert', 'pull', 'am']
+      .flatMap((command) => [`${command} -S*`, `${command} * -S*`, `* ${command} -S*`, `* ${command} * -S*`]),
+    ...['-s*', '--sign', '-u*', '--local-user*']
+      .flatMap((flag) => [`tag ${flag}`, `tag * ${flag}`, `* tag ${flag}`, `* tag * ${flag}`]),
+  ].map((args) => `Bash(${git} ${args})`)),
+];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const LEAD = /^[\s>*_`#-]+/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -140,10 +154,12 @@ async function main(op) {
   const keepsStatus = meta.mode === 'write' && /STATUS\.md/.test(prompt);
   const continuePrompt = launch.continuePrompt ?? CONTINUE_PROMPT, routePrompt = launch.routePrompt ?? ROUTE_PROMPT;
 
-  // Only exact tool names from the optional write-session needs array can add Bash rules.
+  // With Bash pre-approved, opt-in commands stay unavailable by default through deny rules, which take precedence.
   const needs = Array.isArray(launch.needs) ? launch.needs : [];
-  const allow = meta.mode === 'write' ? [...WRITE, ...OPT_IN_TOOLS.filter((tool) => needs.includes(tool)).map((tool) => `Bash(${tool}:*)`)] : READ;
-  fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ permissions: { allow, deny: meta.mode === 'write' ? [] : ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash'] } }, null, 1) + '\n');
+  const write = meta.mode === 'write';
+  const allow = write ? WRITE : READ;
+  const deny = write ? [...WRITE_DENY, ...bashCommands(OPT_IN_TOOLS.filter((tool) => !needs.includes(tool)))] : READ_DENY;
+  fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ permissions: { allow, deny } }, null, 1) + '\n');
   const base = isGpt(meta.model) ? launch.routes.gpt : launch.routes.claude;
   if (!base) throw new Error('no model route configured for ' + meta.model);
   const routeUrl = base.replace(/\/$/, '') + '/v1/models';
