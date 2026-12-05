@@ -152,6 +152,31 @@ test('slots: a pass fills free slots in queue order, each pick takes one, and a 
   assert.deepEqual(capped.picks.map((p) => p.runner), ['RUNNER-A', 'RUNNER-B']);
 });
 
+test('autofill: a dry watch pass appends bounded candidates and launches from the replenished queue', async (t) => {
+  const w = world(t);
+  w.units([]);
+  const fleet = w.fleet();
+  const selector = path.join(w.base, 'selector.mjs');
+  const draft = (id) => ({ ledgerEntry: 'project TODO.local.md P1-' + id, title: 'Fix an example', repository: 'project', id: 'AUTO-' + id, name: 'auto-' + id, files: ['src/' + id + '.mjs'], promptText: '# Fixture prompt\n' });
+  writeFileSync(selector, `
+    import { readFileSync } from 'node:fs';
+    const request = JSON.parse(readFileSync(0, 'utf8'));
+    if (request.limit !== 2 || request.waiting !== 0 || request.freeSeats !== 1) process.exit(3);
+    console.log(JSON.stringify({ candidates: ${JSON.stringify(['01', '02', '03'].map(draft))} }));
+  `);
+  fleet.autofill = { command: ['node', selector] };
+  const stop = new AbortController();
+  const ctx = { fleet, queueFile: w.queueFile, io: w.io({ readLoads: async () => ({ 'RUNNER-A': load(5), 'RUNNER-B': load(6) }) }) };
+  await fillPass({ ...ctx, shadow: true });
+  assert.deepEqual(JSON.parse(readFileSync(w.queueFile, 'utf8')).units, []);
+  await watchQueue({ ...ctx, onLine: (line) => { if (line.includes('pass done:')) stop.abort(); } }, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(5000)]), gapMs: 1 });
+  const units = JSON.parse(readFileSync(w.queueFile, 'utf8')).units;
+  assert.deepEqual(units.map((u) => u.id), ['AUTO-01', 'AUTO-02']);
+  assert.deepEqual(w.calls.started.map((s) => s.name), ['auto-01']);
+  assert.deepEqual(units.map((u) => [u.model, u.effort]), [['gpt-6.2-sol', 'high'], ['gpt-6.2-sol', 'high']]);
+  assert.equal(readFileSync(path.resolve(fleet.inputsRoot, units[0].prompt), 'utf8'), '# Fixture prompt\n');
+});
+
 test('runner limits: each runner keeps its own session cap and free memory floor, and --cap replaces every cap for the pass', async () => {
   const runners = [{ ...RUNNERS[0], cap: 1, minFreeGB: 3 }, { ...RUNNERS[1], cap: 4, minFreeGB: 16 }];
   const units = ['U1', 'U2', 'U3', 'U4', 'U5'].map((id) => unit(id));

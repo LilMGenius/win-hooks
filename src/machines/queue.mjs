@@ -10,6 +10,7 @@ import path from 'node:path';
 import { isVisual, liveModels, modelSettings, pick as pickModel } from './model-pick.mjs';
 import { claudeAdmission, poolDepleted } from './claude-budget.mjs';
 import { run } from '../runtime.mjs';
+import { appendCandidates, requestCandidates } from './queue-autofill.mjs';
 
 // One minute between the end of a pass and the next: a pass reads the runners over SSH in a few seconds, and a free slot is filled within
 // about a minute of the unit before it ending.
@@ -95,6 +96,7 @@ export function readFleet(file, { queueFile, home = os.homedir(), hostname = os.
   const isCommand = (c) => Array.isArray(c) && c.length && c.every((a) => typeof a === 'string') && (c[0] === 'node' || path.isAbsolute(c[0]));
   need(raw.preflight === undefined || isCommand(raw.preflight?.command), 'preflight.command, a list of arguments whose first is node or an absolute program');
   need(raw.preflight?.also === undefined || (Array.isArray(raw.preflight.also) && raw.preflight.also.every(isCommand)), 'preflight.also, a list of further checks, each a list of arguments whose first is node or an absolute program');
+  need(raw.autofill === undefined || isCommand(raw.autofill?.command), 'autofill.command, a list of arguments whose first is node or an absolute program');
   const isPort = (p) => Number.isInteger(p) && p > 0 && p < 65536;
   // A relay puts a key in, so its proxy is on this machine and the key never crosses a network.
   need(raw.relays === undefined || (Array.isArray(raw.relays) && raw.relays.every((r) => isPort(r?.port) && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(r.upstream ?? '') && (r.key === undefined || r.key === 'cli-proxy-api'))), 'relays, each with a port, an upstream http address on this machine and key cli-proxy-api or none');
@@ -142,6 +144,7 @@ export function readFleet(file, { queueFile, home = os.homedir(), hostname = os.
     promptReplace: raw.promptReplace ?? [],
     skipFolders: raw.skipFolders ?? [],
     preflight: raw.preflight ?? null,
+    autofill: raw.autofill ?? null,
     models: modelSettings(raw.models ?? {}, home),
     relays: (raw.relays ?? []).map((r) => ({ port: r.port, upstream: r.upstream, key: r.key ?? null, logDir: r.logDir ? homed(r.logDir) : path.join(here, 'relay-logs', String(r.port)) })),
     tunnels: (raw.tunnels ?? []).map((t) => ({ runner: t.runner, host: raw.runners.find((r) => r.id === t.runner).host, remote: t.remote, local: t.local })),
@@ -243,6 +246,10 @@ export function namedSkills(text, roster) {
 
 const acceptsQueueUnits = (r) => !r.leader && !r.drain;
 
+function freeSlots({ runners, loads, cap, minFreeGB, capOverride }) {
+  return Object.fromEntries(runners.map((r) => [r.id, acceptsQueueUnits(r) && loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
+}
+
 // The runners a unit may start on, best first: the one --place names; the GPU runners for a unit whose class asks for a GPU or names a GPU
 // runner; the runner its start note names while that one has a free slot; else every runner, most free slots first. A runner that avoids
 // visual work (a person plays or draws on it) takes no visual and no GPU unit, unless --place names it.
@@ -271,7 +278,7 @@ export function candidatesFor(u, runners, free, place = {}) {
 export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB, capOverride = null, only = null, place = {}, running = [], hasCheckout, commitOf, wantsOf, preflightOf = null, modelOf = null, leaders = [] }) {
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
   // A leader or draining runner has no free slot, whatever --cap says.
-  const free = Object.fromEntries(runners.map((r) => [r.id, acceptsQueueUnits(r) && loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
+  const free = freeSlots({ runners, loads, cap, minFreeGB, capOverride });
   const picks = [], notes = [], waits = new Map();
   const skillHeld = { ...(state.skillHeld ?? {}) }, preflightHeld = { ...(state.preflightHeld ?? {}) }, leaderRefused = { ...(state.leaderRefused ?? {}) };
   const noCheckout = [], previousNoCheckout = new Set(state.noCheckout ?? []);
@@ -490,7 +497,7 @@ function writeWaitAlerts(file, alerts) {
 }
 
 // One pass. io is the runner side (session.mjs) and git; a test passes its own. Returns what the pass did, or in shadow mode what it would.
-export async function fillPass({ fleet, queueFile, options = {}, shadow = false, io, onLine = () => {}, staleCheck }) {
+export async function fillPass({ fleet, queueFile, home = os.homedir(), options = {}, shadow = false, autofill = false, io, onLine = () => {}, staleCheck }) {
   const say = (s) => { const line = stamp() + ' ' + (shadow ? 'shadow ' : '') + s; if (!shadow) fs.appendFileSync(fleet.log, line + '\n'); onLine(line); };
   const readUnits = () => JSON.parse(fs.readFileSync(queueFile, 'utf8')).units;
   const initialUnits = readUnits();
@@ -595,7 +602,26 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     save();
   }
   // Runner probes and carries can take minutes. Select from the queue as it stands now, not the snapshot used to reconcile sessions.
-  const units = readUnits();
+  let units = readUnits();
+  if (autofill && !shadow && !options.only && fleet.autofill) {
+    const free = freeSlots({ ...fleet, loads, capOverride });
+    const freeSeats = Object.values(free).reduce((a, b) => a + b, 0);
+    const waiting = waitingUnits(units, st).filter((u) =>
+      !st.preflightHeld?.[u.id] && !st.skillHeld?.[u.id] && !leaderPlacement(u, fleet.runners, place, fleet.leaders)
+      && candidatesFor(u, fleet.runners, free, place).some((id) => free[id] > 0)).length;
+    if (waiting < freeSeats) {
+      // One spare covers the next seat to open between observations without leaving a wave of speculative work queued.
+      const limit = freeSeats + 1 - waiting;
+      const occupied = units.filter((u) => !st.launched[u.id]?.ended || st.hold?.includes(u.id) || st.skip?.includes(u.id)).map(ledgerKey).filter(Boolean);
+      const activeNames = [...new Set([...Object.values(loads).flatMap((l) => l?.names ?? []), ...running.map((id) => st.launched[id].name)])];
+      try {
+        const candidates = await requestCandidates(fleet.autofill.command, home, { workspace: fleet.workspace, freeSeats, waiting, limit, occupied, activeNames, existingIds: units.map((u) => u.id) });
+        const added = appendCandidates({ candidates, fleet, queueFile, limit, ledgerKey, hasCheckout, getState: () => ({ ...loadState(fleet.state), launched: st.launched }) });
+        say('autofill: added ' + added.length + ' of ' + limit + ' requested (' + waiting + ' waiting, ' + freeSeats + ' free seats)');
+      } catch (e) { say('autofill failed: ' + e.message); }
+      units = readUnits();
+    }
+  }
   const names = Object.fromEntries(units.map((u) => [u.id, runNameOf(u, st)]));
   say('pass: running ' + (running.join(',') || 'none') + ' | ' + fleet.runners.map((r) => {
     const l = loads[r.id];
@@ -776,11 +802,11 @@ export async function watchQueue(ctx, { gapMs = WATCH_GAP_MS, signal, checkEvery
     if (!ctx.shadow) beforePass?.(note);
     try {
       // Do not check the first pass, where state options can be applied only once.
-      const result = await fillPass({ ...ctx, fleet, options: pass === 1 ? ctx.options : each, staleCheck: pass > 1 && pass % checkEvery === 0 ? staleCheck : null });
+      const result = await fillPass({ ...ctx, fleet, autofill: true, options: pass === 1 ? ctx.options : each, staleCheck: pass > 1 && pass % checkEvery === 0 ? staleCheck : null });
       if (result.stale && !signal?.aborted) {
         // A new pass resets all transient decisions. Launch history, holds and throttles remain on disk.
         fleet = readSettings();
-        await fillPass({ ...ctx, fleet, options: each });
+        await fillPass({ ...ctx, fleet, autofill: true, options: each });
       }
     } catch (e) { note('pass error: ' + e.message); }
     if (!signal?.aborted) await sleep(gapMs);

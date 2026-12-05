@@ -51,6 +51,12 @@ Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--s
 | `tunnels` | `[{ runner, remote, local }]`: an ssh reverse forward from port `remote` on the runner's loopback to the relay port `local` here | none |
 | `routesLog` | The routes' log, one line per relay start and tunnel event | `routes.log` beside the settings |
 
+## Replenish the queue during watch
+
+Set `autofill.command` in the fleet settings to an argument array beginning with `node` or an absolute executable. The watch runs this command without a shell when the waiting count that can use free seats is below the fleet's free seats. The request cap is the shortage plus one spare so the next vacancy between passes already has work. Keep the command read-only. Manual passes, `--shadow`, and restricted watches using `--only` skip replenishment.
+
+The command reads one JSON object on stdin with `workspace`, `freeSeats`, `waiting`, `limit`, `occupied` (ledger references of active, pending or operator-held work), `activeNames` (live runner sessions) and `existingIds`. It returns `{"candidates": [...]}` on stdout, in priority order. Each candidate has a stable `id` and session `name`, a `repository`, `ledgerEntry`, `title`, relative `files`, and inline `promptText`. The watcher stores each prompt and appends its queue unit, keeping existing rows and applying the usual dispatch checks and model admission. The work-kind table classifies each candidate's deliverable. Autofill pins Sol at high effort for ordinary work, Grok at xhigh for clerical kinds, and the kind's Claude route and effort for creative work.
+
 ## The queue file and the state
 
 The queue is `{ units: [...] }`, other keys kept for you. A unit has `id`, `name` (the session's name: lowercase letters, digits and dashes), `repository` and `base` (`<repository>@<ref>`), `prompt`, `files` (the paths it may edit, or `<repository> (batch; ...)`), `inputs`, `minutes`, `machineClass`, `startNow` and `ledgerEntry`, and may have `parallelSafe`, `visual`, `skills`, `kind`, `model`, `modelPinned`, `effort` and `title`. An input `inputs/<file>` is that file at the root of the unit's repository; any other input is a path under `inputsRoot`, copied unless the unit works in `inputsRoot`'s own repository and that repository tracks the path (it is then already in the session's checkout), and a folder over 50 MB is copied once per runner, read-only, and linked into each session.
