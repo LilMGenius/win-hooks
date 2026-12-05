@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isVisual, modelSettings, pick as pickModel } from './model-pick.mjs';
+import { isVisual, liveModels, modelSettings, pick as pickModel } from './model-pick.mjs';
 import { claudeAdmission, poolDepleted } from './claude-budget.mjs';
 import { run } from '../runtime.mjs';
 
@@ -618,6 +618,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   const budget = (u, model, reserve) => claudeAdmission({ shareFile, ledgerFile: shareFile && shareFile + '.dispatch.json', launchPoints, model, minutes: u.minutes ?? 60, reserve });
   const depleted = poolDepleted(shareFile);
   const modelHeld = new Set();
+  let listAlerted = false;
   let planned = 0;
   const modelOf = u => {
     let needsReservation = false;
@@ -626,7 +627,8 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
       const quote = budget(u, model, false);
       return quote.ok && quote.available - planned < launchPoints ? { ok: false, why: 'daily allowance already allocated to earlier picks in this pass' } : quote;
     };
-    const chosen = pickModel(u, fleet.models, { admission, depleted, hasGptRoute: !!fleet.routes.gpt, effortPin: pins[u.id] ?? u.effort, throttled: st.throttled });
+    const chosen = pickModel(u, fleet.models, { admission, depleted, hasGptRoute: !!fleet.routes.gpt, effortPin: pins[u.id] ?? u.effort, throttled: st.throttled, listModels: () => liveModels(fleet.routes.gpt) });
+    if (chosen.alert && !listAlerted) { listAlerted = true; say('model list alert: ' + chosen.alert + ' (each unit this pass keeps its named model)'); }
     if (chosen.held) modelHeld.add(u.id);
     else if (needsReservation) planned += launchPoints;
     return { ...chosen, needsReservation };

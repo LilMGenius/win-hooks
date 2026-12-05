@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { modelSettings, pick, THROTTLE_MS } from '../src/machines/model-pick.mjs';
+import { liveModels, modelSettings, pick, THROTTLE_MS } from '../src/machines/model-pick.mjs';
 
 const astra = 'gpt-6.2-astra', sol = 'gpt-6.2-sol', grok = 'xai/grok-4.7';
 const now = Date.now();
@@ -111,3 +111,40 @@ test('a fresh paired kind decision ranks permitted models only; expired or unrel
   fs.rmSync(s.modelchk); assert.throws(() => pick({}, s), /modelchk/);
   fs.writeFileSync(s.modelchk, '# modelchk'); fs.rmSync(s.ladder); assert.throws(() => pick({}, s), /model-ladder/);
 });
+
+
+// 2026-12-05 22:08: opencodex's config listed no openai model (its openai discovery row had held no id since 12-02) while its
+// /v1/models served gpt-6.2-sol, and the watcher held every GPT unit as 'gpt-6.2-sol unavailable' with 46 seats free.
+function openaiUnlisted(t) {
+  const s = home(t);
+  fs.writeFileSync(s.routes, JSON.stringify({ modelDiscovery: { knownModels: { openai: { ids: [] }, cpa: { ids: ['claude-opus-9'] }, xai: { ids: ['grok-4.7'] } } }, disabledModels: ['gpt-6.1-sol', 'xai/grok-4.6'] }));
+  return s;
+}
+const mixed = { title: 'A mixed batch of open items', model: sol };
+
+test('a GPT row model opencodex serves is picked though its discovery rows list no openai model', t => {
+  const s = openaiUnlisted(t);
+  const p = pick(mixed, s, { ...room, listModels: () => [sol, sol + '--fast', 'cpa/claude-opus-9', grok] });
+  assert.deepEqual([p.model, p.held], [sol, false]);
+  const gone = pick(mixed, s, { ...room, listModels: () => ['gpt-6-luna'] });
+  assert.equal(gone.held, true); assert.match(gone.why, /gpt-6\.2-sol unavailable/);
+  assert.equal(pick({ ...mixed, model: 'gpt-6.1-sol' }, s, { ...room, listModels: () => ['gpt-6.1-sol'] }).held, true);
+});
+
+test('an unreadable model list keeps the row model with an alert instead of holding the queue', t => {
+  const s = openaiUnlisted(t);
+  const p = pick(mixed, s, { ...room, listModels: () => null });
+  assert.deepEqual([p.model, p.held], [sol, false]);
+  assert.match(p.alert, /model list unreadable/);
+  assert.equal(pick({ ...mixed, model: 'gpt-6.1-sol' }, s, { ...room, listModels: () => null }).held, true);
+  fs.writeFileSync(s.routes, '{ not json');
+  const q = pick(mixed, s, { ...room, listModels: () => null });
+  assert.deepEqual([q.model, q.held], [sol, false]);
+  assert.equal(pick(mixed, s, room).held, true);
+});
+
+test('liveModels answers null when opencodex does not answer', () => {
+  assert.equal(liveModels('http://127.0.0.1:9/v1', 0), null);
+  assert.equal(liveModels(null), null);
+});
+
