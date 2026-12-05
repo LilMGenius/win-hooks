@@ -1,6 +1,20 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.102.2": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "stop orphaned scheduled watcher processes",
+          "breaking": false,
+          "bullets": [
+            "Match observer processes by their installed script path and revision before reconciliation",
+            "Keep one running observer and verify that startup belongs to the selected payload"
+          ]
+        }
+      ]
+    },
     "0.102.1": {
       "commits": [
         {

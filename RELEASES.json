@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.102.2",
+      "tag": "v0.102.2",
+      "at": "2026-12-06T05:44:35+09:00",
+      "through": "382b5b5d14152258fc2bc8f56a2dd474cf021213",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "stop orphaned scheduled watcher processes",
+          "breaking": false,
+          "sha": "382b5b5d14152258fc2bc8f56a2dd474cf021213"
+        }
+      ]
+    },
+    {
       "version": "0.102.1",
       "tag": "v0.102.1",
       "at": "2026-12-06T05:30:31+09:00",
