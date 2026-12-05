@@ -16,7 +16,7 @@
 
 import { isWindows } from '../src/env.mjs';
 import { HOSTS } from '../src/hosts.mjs';
-import { heal, inspect } from '../src/heal.mjs';
+import { heal, inspect, observePluginRoots } from '../src/heal.mjs';
 
 const USAGE = 'usage: win-hooks [heal|status|patch] [claude|codex] [--changed-only] [--announce]';
 
@@ -43,6 +43,10 @@ if (command !== 'heal') {
 }
 
 const announce = flags.has('--announce');
+
+// A surviving SessionStart can restore the other host even when its own
+// win-hooks command no longer exists or the host has not dispatched it yet.
+if (announce) for (const fix of observePluginRoots(hostIds)) console.log('win-hooks: ' + fix);
 
 for (const id of hostIds) {
   try {

@@ -54,7 +54,7 @@ node "$(cat ~/.claude/win-hooks/root)/bin/win-hooks.mjs" patch $ARGUMENTS
 ```
 
 `$ARGUMENTS` is optionally `claude` or `codex`; with neither, both are done. If
-the `root` file is missing, win-hooks has never run - use
+the `root` file is missing or names a removed directory, use
 `npx show-me-the-env win-hooks patch` instead, the npm package
 `../../references/install.md` (relative to this file) names as the one install route.
 

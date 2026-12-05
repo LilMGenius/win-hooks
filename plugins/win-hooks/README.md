@@ -71,6 +71,8 @@ It also repairs the damage no error message shows you: CRLF line endings, a `hoo
 
 win-hooks repairs your plugins at every session start, including ones you install later, ones that break again after an update, and ones an older win-hooks left behind. Repairs are written next to the original file, never on top of it, and anything already working is left alone.
 
+Codex can remove old version folders when it installs a new release, even while open sessions still name those paths. On Windows, the next win-hooks SessionStart or local `agenv run --queue --watch` pass restores recorded roots as real copies. The watcher does not depend on a hook from the removed version. Each host's `win-hooks/root` points to its real agenv install, not a restored copy. A standalone install on a machine with no watcher is repaired on the next surviving hook, not during the install itself.
+
 At the start of a session it says so in one line, so you can tell a clean run from a hook that never fired. To look closer:
 
 | Command | What it does |

@@ -789,6 +789,34 @@ for (const host of ['codex', 'claude']) {
   });
 }
 
+test('CASE-36: a SessionStart restores both hosts after successive agenv upgrades without rolling back their pointers', (sb) => {
+  const install = (host, version) => join(stageWinHooks(sb, host, version, {
+    plugin: 'show-me-the-env/agenv', dir: 'plugins/win-hooks',
+  }), 'plugins/win-hooks');
+  const hosts = ['claude', 'codex'];
+  // Keep host enumeration inside the sandbox even on a real SessionStart.
+  sb.install('shScript', 'case36agenv', 'codex');
+  const original = Object.fromEntries(hosts.map((host) => [host, install(host, '1.0.0')]));
+  sb.runAt(original.codex, 'heal', 'codex', '--announce');
+  let current = original;
+  for (const version of ['1.1.0', '1.2.0']) {
+    for (const root of new Set([...Object.values(original), ...Object.values(current)])) {
+      rmSync(join(root, '../..'), { recursive: true, force: true });
+    }
+    current = Object.fromEntries(hosts.map((host) => [host, install(host, version)]));
+    assert(replayHook(sb, original.codex, 'heal', 'codex').status !== 0, 'host cleanup should break the old hook before repair');
+    sb.runAt(current.codex, 'heal', 'codex', '--announce');
+    for (const host of hosts) {
+      assert(existsSync(join(original[host], 'hooks/run-hook.cmd')), host + ' root must be restored by SessionStart');
+      assertNoReparsePoint(join(original[host], '../..'));
+      const args = host === 'codex' ? ['codex'] : [];
+      assert(replayHook(sb, original[host], 'heal', ...args, '--announce').status === 0, 'the old session must work again');
+      const pointer = read(join(sb.home, '.' + host, 'win-hooks/root')).trim();
+      assert(pointer === current[host].replace(/\\/g, '/'), host + ' pointer must name the real install, got ' + pointer);
+    }
+  }
+});
+
 test('CASE-36: another plugin\'s version directory removed whole is restored', (sb) => {
   sb.install('shScript', 'case36b', 'codex');
   const old = stageCodexCache(sb, '1.0.0');
