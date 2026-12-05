@@ -14,6 +14,9 @@ import { run } from '../runtime.mjs';
 // about a minute of the unit before it ending.
 export const WATCH_GAP_MS = 60_000;
 const WATCH_CHECK_EVERY = 5;
+// With a minute between watch passes, five observations give a short handoff a few minutes to settle but surface a hold long before
+// it can go unnoticed for hours. A dispatch check usage error is actionable on its first observation.
+const WAIT_ALERT_PASSES = 5;
 // Launches picked in one pass start this far apart, so their runner-side steps (push, clone, copy) do not all land at once.
 const STAGGER_MS = 3000;
 // Sessions that ended before their carry ran (or before carrying existed) are carried a few a pass, so a backlog cannot hold one.
@@ -260,10 +263,9 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
   // A leader runner has no free slot, whatever --cap says.
   const free = Object.fromEntries(runners.map((r) => [r.id, !r.leader && loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
-  const picks = [], notes = [];
+  const picks = [], notes = [], waits = new Map();
   const skillHeld = { ...(state.skillHeld ?? {}) }, preflightHeld = { ...(state.preflightHeld ?? {}) }, leaderRefused = { ...(state.leaderRefused ?? {}) };
   const noCheckout = [], previousNoCheckout = new Set(state.noCheckout ?? []);
-  const entryOf = ledgerKey;
   for (const u of units) {
     if (only && !only.includes(u.id)) continue;
     if (state.launched[u.id] || (state.skip ?? []).includes(u.id) || (state.hold ?? []).includes(u.id)) continue;
@@ -284,7 +286,12 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
     }
     const live = [...running, ...picks.map((p) => p.unit.id)].map((id) => byId[id]).filter(Boolean);
     if (live.some((x) => overlaps(x, u))) continue;
-    if (entryOf(u) && live.some((x) => entryOf(x) === entryOf(u))) continue;
+    const entry = ledgerKey(u);
+    const serving = entry && live.find((x) => ledgerKey(x) === entry);
+    if (serving) {
+      waits.set(u.id, { reason: 'ledger entry already served by ' + serving.id });
+      continue;
+    }
     const candidates = candidatesFor(u, runners, free, place);
     const wants = wantsOf(u);
     const lacks = (id) => (loads[id]?.skills ? wants.filter((n) => !loads[id].skills.has(n)) : wants);
@@ -295,6 +302,7 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
         const why = short.map((id) => id + ' lacks ' + lacks(id).join(',')).join('; ');
         if (skillHeld[u.id] !== why) notes.push('skill preflight held ' + u.id + ': ' + why);
         skillHeld[u.id] = why;
+        waits.set(u.id, { reason: 'skill preflight: ' + why });
       }
       continue;
     }
@@ -306,6 +314,8 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
       if (!check.ok) {
         if (preflightHeld[u.id] !== check.why) notes.push('dispatch check held ' + u.id + ': ' + check.why);
         preflightHeld[u.id] = check.why;
+        const fault = check.exit === 2;
+        waits.set(u.id, { reason: (fault ? 'queue row fault (dispatch check usage error): ' : 'dispatch check: ') + check.why, fault });
         continue;
       }
       delete preflightHeld[u.id];
@@ -316,7 +326,7 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
     picks.push({ unit: u, runner, repo, sha, block });
     free[runner] -= 1;
   }
-  return { picks, free, skillHeld, preflightHeld, noCheckout, leaderRefused, notes };
+  return { picks, free, skillHeld, preflightHeld, noCheckout, leaderRefused, notes, waits };
 }
 
 // The person's dispatch check (preflight.command in the settings), run for one unit about to start, then each further check in
@@ -348,7 +358,7 @@ async function runCheck(command, values, home) {
   try { answer = JSON.parse(r.stdout.text); } catch {}
   if (r.exit === 0) return { ok: true, block: answer?.block ?? null };
   const said = Array.isArray(answer?.faults) && answer.faults.length ? answer.faults.join('; ') : r.stderr.text.trim() || r.stdout.text.trim() || (r.timedOut ? 'no answer in 60 s' : 'no output');
-  return { ok: false, why: 'exit ' + (r.exit ?? r.error) + ', ' + said.replace(/\s+/g, ' ').slice(0, 400) };
+  return { ok: false, exit: r.exit, why: 'exit ' + (r.exit ?? r.error) + ', ' + said.replace(/\s+/g, ' ').slice(0, 400) };
 }
 
 // The units still waiting for a runner: not started, skipped, held, kept for the person's machine or without a checkout.
@@ -431,6 +441,39 @@ function mergePersonLists(st, disk, base) {
     st[k] = [...new Set([...(st[k] ?? []), ...added])].filter((x) => !removed.has(x));
     base[k] = new Set(st[k]);
   }
+}
+
+// Count only blocks observed in this pass. If a reported row is still queued but the block was not observed (for example there was
+// no slot to run the check), reset its streak but keep the alert with the last reason until the row starts or is removed.
+function countWaits(units, st, observed) {
+  const waits = new Map();
+  for (const { id } of units) {
+    if (st.launched[id]) continue;
+    const prior = st.waits?.[id];
+    const wait = observed.get(id);
+    if (wait) {
+      const passes = (prior?.passes ?? 0) + 1;
+      waits.set(id, { passes, reason: wait.reason, alerted: Boolean(prior?.alerted || wait.fault || passes >= WAIT_ALERT_PASSES) });
+    } else if (prior?.alerted) waits.set(id, { ...prior, passes: 0 });
+  }
+  return Object.fromEntries(waits);
+}
+
+// Only replace the live wait rows; swept results and any other alert-file content stay as written.
+const WAIT_ALERT_PREFIX = '- Queue wait ';
+function writeWaitAlerts(file, alerts) {
+  let before = '';
+  try { before = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  let text = before.match(/[^\n]*\n|[^\n]+$/g)?.filter((line) => !line.startsWith(WAIT_ALERT_PREFIX)).join('') ?? '';
+  if (alerts.length && text && !text.endsWith('\n')) text += '\n';
+  for (const [id, { passes, reason }] of alerts) {
+    const count = passes ? passes + ' consecutive pass' + (passes === 1 ? '' : 'es') : 'not observed this pass; last reason';
+    text += WAIT_ALERT_PREFIX + (id + ' (' + count + '): ' + reason).replace(/\s+/g, ' ') + '\n';
+  }
+  if (text === before) return;
+  const tmp = file + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, text);
+  fs.renameSync(tmp, file);
 }
 
 // One pass. io is the runner side (session.mjs) and git; a test passes its own. Returns what the pass did, or in shadow mode what it would.
@@ -627,8 +670,11 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   const waitingFor = runnableBy(waiting, { runners: fleet.runners, loads, running: stillRunning, units: units, place, wantsOf });
   delete st.stall;
   st.lastPass = { at: stamp(), launched: launchedNow, waiting: waiting.length, free: choice.free, waitingFor };
+  st.waits = countWaits(units, st, choice.waits);
+  const alerts = Object.entries(st.waits).filter(([, wait]) => wait.alerted);
+  writeWaitAlerts(fleet.alertFile, alerts);
   save();
-  say('pass done: launched ' + (launchedNow.join(',') || 'none') + ', ' + Object.keys(st.launched).length + ' started so far, ' + waiting.length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
+  say('pass done: launched ' + (launchedNow.join(',') || 'none') + ', ' + Object.keys(st.launched).length + ' started so far, ' + waiting.length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' ') + (alerts.length ? ' | queue wait alerts: ' + alerts.map(([id]) => id).join(',') : ''));
   return { picks, launched: launchedNow, running, free: choice.free };
 }
 

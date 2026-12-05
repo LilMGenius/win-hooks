@@ -45,7 +45,7 @@ Your own file: `--fleet <file>`, else `fleet.json` in agenv's state folder (`--s
 | `promptNotes`, `promptReplace` | Notes appended to every launched prompt, and `[from, to]` pairs replaced once | none |
 | `skipFolders` | Input folder names never copied, beside `node_modules`, `.git` and any `*.local` | none |
 | `preflight` | `{ command: [...], also: [[...]] }`: your dispatch check and any further checks, run for each unit about to take a slot (below) | none |
-| `sweep`, `alertFile` | `{ hours, skip }`: how far back a pass looks for finished sessions nobody brought home, and name patterns of sessions another pipeline brings home; the file each found result is written to | 24 and none; `queue-alerts.md` beside the state |
+| `sweep`, `alertFile` | `{ hours, skip }`: how far back a pass looks for finished sessions nobody brought home, and name patterns of sessions another pipeline brings home; the file for found results and active queue wait alerts | 24 and none; `queue-alerts.md` beside the state |
 | `models` | The model rule's files, below | below |
 | `relays` | `[{ port, upstream, key, logDir }]`: a relay on this machine's loopback `port` to the proxy `upstream` (an http address on this machine); `key` `cli-proxy-api` puts that proxy's key in the placeholder's place, none passes the placeholder on | none; `logDir` `relay-logs/<port>` beside the settings |
 | `tunnels` | `[{ runner, remote, local }]`: an ssh reverse forward from port `remote` on the runner's loopback to the relay port `local` here | none |
@@ -60,6 +60,12 @@ The state keeps `launched` (id to `{ name, host, at, model, minutes, effort }`, 
 ## The dispatch check
 
 `preflight.command` is a program and its arguments, run on this machine for each unit that has a runner with a free slot, before it takes the slot; its first word is `node` or an absolute path, and `{ledgerEntry}`, `{repository}`, `{workspace}`, `{files}` (the unit's paths joined by `, `), `{prompt}` (the unit's prompt file), `{id}` and `{name}` take the unit's values. An argument that is only a placeholder with no value is left out together with the flag before it. `preflight.also` lists further checks in the same form, run in order once the command passes. Exit 0 lets the unit start, and the first `block` a JSON answer carries is appended to the prompt; any other exit holds the unit, logs the answer's `faults` (or what it printed) once, and leaves the slot to the next unit. A batch whose `files` name no path gives the check nothing to compare, so it starts without the check, with a log line saying so, and the batch rule under Collisions decides what runs beside it. A shadow pass runs the check too, so it shows what would be held.
+
+## Queue wait alerts
+
+The state keeps `waits`, by unit ID: `{ passes, reason, alerted }`. A live pass counts a dispatch-check hold, a missing-skill hold, or a wait on a ledger entry another unit is serving. A full runner alone is not a hold. A new reason replaces the previous one without breaking the streak; a pass where no such block is observed resets the count. Shadow passes and discarded plans do not count.
+
+After five consecutive observations, `queue-alerts.md` lists the unit ID, count and latest reason, and `pass done` names the alerted IDs. Exit 2 from any dispatch check is a queue row fault and alerts on the first observation. An alert stays until the unit starts (or a live session is adopted) or the row is removed. If the block was not observed on the latest pass, the entry says so and shows the last reason. The active wait list is refreshed without removing found-result alerts.
 
 ## Decisions
 

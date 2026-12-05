@@ -335,8 +335,8 @@ test('dispatch check: the command gets the unit\'s values, drops a flag whose pl
   writeFileSync(check, "import fs from 'node:fs'; const a = process.argv.slice(2); fs.appendFileSync(process.argv[1] + '.calls', JSON.stringify(a) + '\\n'); if (a[0].endsWith('P1')) { console.log(JSON.stringify({ block: 'B for ' + a[0], faults: [] })); process.exit(0); } if (a[0].endsWith('P2')) { console.log(JSON.stringify({ faults: ['shares x/y with P9', 'no capture of PROMPT-1'] })); process.exit(1); } console.error('no open entry answers to ' + a[0]); process.exit(2);\n");
   const fleet = { ...w.fleet(), preflight: { command: ['node', check, '{ledgerEntry}', '{workspace}/{repository}', '--surface', '{files}', '--json'] } };
   assert.deepEqual(await runPreflight(fleet, unit('U1', { ledgerEntry: 'project TODO.a.local.md P1', files: ['src/a.ts', 'src/b.ts'] })), { ok: true, block: 'B for project TODO.a.local.md P1' });
-  assert.deepEqual(await runPreflight(fleet, unit('U2', { ledgerEntry: 'project TODO.a.local.md P2', files: ['the copy'] })), { ok: false, why: 'exit 1, shares x/y with P9; no capture of PROMPT-1' });
-  assert.deepEqual(await runPreflight(fleet, unit('U3', { ledgerEntry: 'project lines 3' })), { ok: false, why: 'exit 2, no open entry answers to project lines 3' });
+  assert.deepEqual(await runPreflight(fleet, unit('U2', { ledgerEntry: 'project TODO.a.local.md P2', files: ['the copy'] })), { ok: false, exit: 1, why: 'exit 1, shares x/y with P9; no capture of PROMPT-1' });
+  assert.deepEqual(await runPreflight(fleet, unit('U3', { ledgerEntry: 'project lines 3' })), { ok: false, exit: 2, why: 'exit 2, no open entry answers to project lines 3' });
   const calls = readFileSync(check + '.calls', 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(calls[0], ['project TODO.a.local.md P1', w.workspace + '/project', '--surface', 'src/a.ts, src/b.ts', '--json']);
   assert.deepEqual(calls[1], ['project TODO.a.local.md P2', w.workspace + '/project', '--json'], 'no path, so no --surface');
@@ -354,7 +354,7 @@ test('dispatch check: each further check runs after the command passes, reads th
   writeFileSync(path.join(w.workspace, 'prompts', 'U1.md'), 'Draw Ping\'s eight poses for the landing hero.\n');
   writeFileSync(path.join(w.workspace, 'prompts', 'U2.md'), 'Draw Ping\'s eight poses for the landing hero. Write each call through gfxgen:imagegen-sdd.\n');
   const fleet = { ...w.fleet(), preflight: { command: ['node', check, '{ledgerEntry}'], also: [['node', route, '{prompt}']] } };
-  assert.deepEqual(await runPreflight(fleet, unit('U1', { ledgerEntry: 'project lines 1' })), { ok: false, why: 'exit 1, asset route: Ping poses with no module route' });
+  assert.deepEqual(await runPreflight(fleet, unit('U1', { ledgerEntry: 'project lines 1' })), { ok: false, exit: 1, why: 'exit 1, asset route: Ping poses with no module route' });
   assert.deepEqual(await runPreflight(fleet, unit('U2', { ledgerEntry: 'project lines 2' })), { ok: true, block: 'B' });
   writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS, runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'a/b.exe', routes: { claude: 'x' }, preflight: { command: ['node', check], also: [['assetroute.mjs']] } }));
   assert.throws(() => w.fleet(), /preflight\.also/);
@@ -418,6 +418,86 @@ test('results: a finished session no launch here recorded and nobody fetched is 
   assert.equal(fleet.alertFile, path.join(path.dirname(fleet.state), 'queue-alerts.md'));
   await fillPass({ fleet, queueFile: w.queueFile, io });
   assert.deepEqual(w.calls.fetched, ['hand-launch-0102'], 'a result found once is not fetched again');
+});
+
+test('wait alerts: consecutive holds survive restarts, show in the pass line, and clear on start or removal', async (t) => {
+  const w = world(t);
+  const entry = 'project TODO.rows.local.md P1-01';
+  const live = unit('U0', { ledgerEntry: entry });
+  const ledger = unit('U1', { ledgerEntry: entry });
+  const skill = unit('U2');
+  const dispatch = unit('U3');
+  w.units([live, ledger, dispatch, skill]);
+  writeFileSync(path.join(w.workspace, skill.prompt), 'Use $rare-skill.\n');
+  const fleet = { ...w.fleet(), preflight: { command: ['node'] } };
+  const disk = () => JSON.parse(readFileSync(fleet.state, 'utf8'));
+  const resultAlert = '- 2026-01-01 00:00:00 found result by-hand on RUNNER-A\n';
+  const alerts = () => readFileSync(fleet.alertFile, 'utf8');
+  writeFileSync(fleet.alertFile, resultAlert);
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U0: { name: 'u0', host: 'RUNNER-A' } } }));
+  let full = false, hasSkill = false;
+  let dispatchReason = 'exit 1, missing link';
+  const io = w.io({
+    readLoads: async () => ({ 'RUNNER-A': load(full ? 6 : 5, { names: ['u0'], skills: new Set(hasSkill ? ['rare-skill'] : []) }), 'RUNNER-B': load(6) }),
+    roster: () => ({ names: new Set(['rare-skill']), spaces: new Set() }),
+    preflight: async (f, u) => u.id === 'U3' ? { ok: false, why: dispatchReason } : { ok: true },
+  });
+  const pass = (more = {}) => fillPass({ fleet, queueFile: w.queueFile, io, ...more });
+  for (let i = 0; i < 4; i += 1) await pass();
+  assert.deepEqual(Object.fromEntries(Object.entries(disk().waits ?? {}).map(([id, wait]) => [id, wait.passes])), { U1: 4, U2: 4, U3: 4 });
+  assert.equal(alerts(), resultAlert, 'ordinary holds do not alert before five live passes');
+  const before = readFileSync(fleet.state, 'utf8');
+  await pass({ shadow: true });
+  assert.deepEqual(await pass({ staleCheck: async () => true }), { stale: true });
+  assert.equal(readFileSync(fleet.state, 'utf8'), before, 'neither a shadow nor a discarded plan advances a streak');
+  assert.equal(alerts(), resultAlert);
+  dispatchReason = 'exit 1, another missing link';
+  await pass();
+  assert.match(alerts(), /U1.*5 consecutive passes.*ledger entry.*U0/);
+  assert.match(alerts(), /U2.*5 consecutive passes.*RUNNER-A lacks rare-skill/);
+  assert.match(alerts(), /U3.*5 consecutive passes.*dispatch check.*another missing link/);
+  assert.match(readFileSync(fleet.log, 'utf8').trimEnd().split('\n').at(-1), /pass done:.*queue wait alerts: U1,U3,U2/);
+
+  full = true;
+  await pass();
+  assert.equal(disk().waits.U3.passes, 0, 'without a slot the dispatch check was not observed');
+  assert.match(alerts(), /U3.*not observed this pass.*another missing link/);
+  full = false;
+  hasSkill = true;
+  const failed = await pass({ io: { ...io, startSession: async () => ({ ok: false, message: 'runner refused the start' }) } });
+  assert.deepEqual(failed.launched, []);
+  assert.match(alerts(), /U2.*not observed this pass/, 'being picked does not clear the alert');
+  assert.match(alerts(), /U3.*1 consecutive pass.*another missing link/);
+  w.units([live, dispatch, skill]);
+  assert.deepEqual((await pass()).launched, ['U2']);
+  assert.deepEqual(Object.keys(disk().waits), ['U3']);
+  assert.doesNotMatch(alerts(), /U[12]/);
+  assert.ok(alerts().startsWith(resultAlert), 'swept results are left alone');
+  w.units([live, skill]);
+  await pass();
+  assert.deepEqual(disk().waits, {});
+  assert.equal(alerts(), resultAlert);
+});
+
+test('wait alerts: exit 2 from a further dispatch check immediately names the queue row fault', async (t) => {
+  const w = world(t);
+  const row = unit('U1');
+  w.units([row]);
+  const prompt = path.join(w.workspace, row.prompt);
+  rmSync(prompt);
+  const check = path.join(w.base, 'check.mjs');
+  const route = path.join(w.base, 'route.mjs');
+  writeFileSync(check, 'process.exit(0);\n');
+  writeFileSync(route, "import { existsSync } from 'node:fs'; if (!existsSync(process.argv[2])) { console.error('usage: route needs an existing prompt'); process.exit(2); }\n");
+  const fleet = { ...w.fleet(), preflight: { command: ['node', check], also: [['node', route, '{prompt}']] } };
+  const pass = () => fillPass({ fleet, queueFile: w.queueFile, io: w.io() });
+  assert.deepEqual((await pass()).launched, []);
+  assert.ok(existsSync(fleet.alertFile), 'a confirmed queue row fault should not wait for more passes');
+  assert.match(readFileSync(fleet.alertFile, 'utf8'), /U1.*queue row fault.*exit 2.*route needs an existing prompt/);
+  assert.match(readFileSync(fleet.log, 'utf8').trimEnd().split('\n').at(-1), /pass done:.*queue wait alerts: U1/);
+  writeFileSync(prompt, 'Do U1.\n');
+  assert.deepEqual((await pass()).launched, ['U1']);
+  assert.equal(readFileSync(fleet.alertFile, 'utf8'), '');
 });
 
 test('settings: the fleet file must name runners, the runner folder, the workspace, the agent CLI and a model route; the rest has defaults', (t) => {
