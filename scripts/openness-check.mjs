@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.dirname(HERE);
 const BASELINE = path.join(HERE, 'openness-baseline.json');
 // Files that are generated, binary or not prose a person wrote.
 const SKIP = /^(ui\/dist\/|package-lock\.json$|scripts\/openness-baseline\.json$)|\.(png|jpe?g|gif|ico|webp|woff2?|zip|exe|node)$/i;
@@ -68,11 +69,13 @@ export function needleProblems(files, needles) {
 }
 
 function trackedFiles() {
-  const names = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\0').filter(Boolean);
+  const names = execFileSync('git', ['-C', ROOT, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\0').filter(Boolean);
   const files = [];
   for (const name of names) {
-    if (SKIP.test(name) || !existsSync(name)) continue;
-    const buffer = readFileSync(name);
+    if (SKIP.test(name)) continue;
+    const file = path.join(ROOT, name);
+    if (!existsSync(file)) continue;
+    const buffer = readFileSync(file);
     if (buffer.includes(0)) continue;
     files.push({ path: name, text: buffer.toString('utf8') });
   }
