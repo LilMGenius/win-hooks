@@ -260,7 +260,8 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
   // A leader runner has no free slot, whatever --cap says.
   const free = Object.fromEntries(runners.map((r) => [r.id, !r.leader && loads[r.id] && loads[r.id].freeGB >= (r.minFreeGB ?? minFreeGB) ? Math.max(0, (capOverride ?? r.cap ?? cap) - loads[r.id].running) : 0]));
   const picks = [], notes = [];
-  const skillHeld = { ...(state.skillHeld ?? {}) }, preflightHeld = { ...(state.preflightHeld ?? {}) }, noCheckout = [...(state.noCheckout ?? [])], leaderRefused = { ...(state.leaderRefused ?? {}) };
+  const skillHeld = { ...(state.skillHeld ?? {}) }, preflightHeld = { ...(state.preflightHeld ?? {}) }, leaderRefused = { ...(state.leaderRefused ?? {}) };
+  const noCheckout = [], previousNoCheckout = new Set(state.noCheckout ?? []);
   const entryOf = ledgerKey;
   for (const u of units) {
     if (only && !only.includes(u.id)) continue;
@@ -276,7 +277,8 @@ export async function chooseUnits({ units, state, runners, loads, cap, minFreeGB
     delete leaderRefused[u.id];
     const [repo, ref] = String(u.base).split('@');
     if (!hasCheckout(repo)) {
-      if (!noCheckout.includes(u.id)) { notes.push('skip ' + u.id + ': repository ' + repo + ' has no checkout in the workspace'); noCheckout.push(u.id); }
+      if (!previousNoCheckout.has(u.id)) notes.push('skip ' + u.id + ': repository ' + repo + ' has no checkout in the workspace');
+      noCheckout.push(u.id);
       continue;
     }
     const live = [...running, ...picks.map((p) => p.unit.id)].map((id) => byId[id]).filter(Boolean);
@@ -433,12 +435,13 @@ function mergePersonLists(st, disk, base) {
 // One pass. io is the runner side (session.mjs) and git; a test passes its own. Returns what the pass did, or in shadow mode what it would.
 export async function fillPass({ fleet, queueFile, options = {}, shadow = false, io, onLine = () => {} }) {
   const say = (s) => { const line = stamp() + ' ' + (shadow ? 'shadow ' : '') + s; if (!shadow) fs.appendFileSync(fleet.log, line + '\n'); onLine(line); };
-  const q = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
+  const readUnits = () => JSON.parse(fs.readFileSync(queueFile, 'utf8')).units;
+  const initialUnits = readUnits();
   const loaded = loadState(fleet.state);
   const base = listsOf(loaded);
   const st = applyOptions(loaded, { skip: list(options.skip), hold: list(options.hold), release: list(options.release), retry: list(options.retry) });
   const save = () => { if (shadow) return; mergePersonLists(st, loadState(fleet.state), base); saveState(fleet.state, st); };
-  const unitOf = Object.fromEntries(q.units.map((u) => [u.id, u]));
+  const unitOf = Object.fromEntries(initialUnits.map((u) => [u.id, u]));
   const runnerOf = (id) => fleet.runners.find((r) => r.id === id);
   const place = Object.fromEntries(list(options.place).map((x) => x.split('=')));
   for (const [id, runner] of Object.entries(place)) if (!runnerOf(runner)) throw new Error('--place ' + id + '=' + runner + ': no runner ' + runner + ' in the fleet settings');
@@ -489,7 +492,6 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     const cuts = (st.cut ??= {})[id] = [...(st.cut[id] ?? []), { name: l.name, host: l.host, at: l.at, ended: l.ended, endStatus: l.endStatus, sha: carry?.sha ?? null, why, note }];
     const entry = u ? markLedger(queueFile, id, note) : null;
     if (entry === null) { l.cut = note; say('cut ' + id + ' ' + l.name + ' on ' + l.host + ': ' + why + '; no unit ' + id + ' in the queue to mark, ' + note); return; }
-    u.ledgerEntry = entry;
     delete st.launched[id];
     st.retry[id] = (st.retry[id] ?? 0) + 1;
     if (cuts.length >= CUT_RETRIES) {
@@ -535,7 +537,9 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     }
     save();
   }
-  const names = Object.fromEntries(q.units.map((u) => [u.id, runNameOf(u, st)]));
+  // Runner probes and carries can take minutes. Select from the queue as it stands now, not the snapshot used to reconcile sessions.
+  const units = readUnits();
+  const names = Object.fromEntries(units.map((u) => [u.id, runNameOf(u, st)]));
   say('pass: running ' + (running.join(',') || 'none') + ' | ' + fleet.runners.map((r) => { const l = loads[r.id]; return r.id + ' ' + (r.leader ? 'leader, takes no unit (' + r.leader + ')' + (l ? ', ' + l.running + ' sessions (' + (l.names.join(',') || '-') + ')' : '') : l ? l.running + '/' + (capOverride ?? r.cap) + ' sessions (' + (l.names.join(',') || '-') + '), ' + l.freeGB + ' GB free' : 'unread'); }).join(' | '));
   // The commit a unit's base names in its checkout here, after this pass's fetch: origin/main when it names main, else the ref or commit it
   // pins. A pinned full commit id the checkout lacks (a cut session's work sits on a rescue ref) is fetched once by its id; still none is null.
@@ -549,7 +553,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
   };
   const preflightOf = fleet.preflight ? (u) => (io.preflight ?? runPreflight)(fleet, u) : null;
-  const choice = await chooseUnits({ units: q.units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf, preflightOf, leaders: fleet.leaders ?? [] });
+  const choice = await chooseUnits({ units: units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf, preflightOf, leaders: fleet.leaders ?? [] });
   for (const n of choice.notes) say(n);
   st.leaderRefused = choice.leaderRefused;
   st.skillHeld = choice.skillHeld;
@@ -558,7 +562,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   if (shadow) {
     for (const p of choice.picks) say('would launch ' + p.unit.id + ' ' + names[p.unit.id] + ' on ' + p.runner);
     await sweepResults({ fleet, st, loads, io, say, save, shadow: true });
-    say('pass done: would launch ' + (choice.picks.map((p) => p.unit.id).join(',') || 'none') + ', ' + waitingUnits(q.units, st).length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
+    say('pass done: would launch ' + (choice.picks.map((p) => p.unit.id).join(',') || 'none') + ', ' + waitingUnits(units, st).length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
     return { picks: choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner })), running, free: choice.free };
   }
 
@@ -613,10 +617,10 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     launchedNow.push(u.id);
     save();
   })));
-  const waiting = waitingUnits(q.units, st);
+  const waiting = waitingUnits(units, st);
   await sweepResults({ fleet, st, loads, io, say, save });
   const stillRunning = [...running, ...launchedNow];
-  const waitingFor = runnableBy(waiting, { runners: fleet.runners, loads, running: stillRunning, units: q.units, place, wantsOf });
+  const waitingFor = runnableBy(waiting, { runners: fleet.runners, loads, running: stillRunning, units: units, place, wantsOf });
   delete st.stall;
   st.lastPass = { at: stamp(), launched: launchedNow, waiting: waiting.length, free: choice.free, waitingFor };
   save();
