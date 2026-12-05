@@ -150,6 +150,51 @@ test('--after: waits for a running wrapper, ends it when it outlives its answer,
   assert.equal(json(d, 'out/status.json').continues, 1);
 });
 
+test('fail-fast: resumes an interrupted turn in the same checkout and conversation', windowsOnly, () => {
+  const d = session();
+  const r = run([d], 'fail-fast');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(calls(d).map((c) => c.resume), [null, 'fake-conversation-1']);
+  assert.match(calls(d)[1].prompt, /CLI exited unexpectedly/);
+  assert.equal(read(d, 'work/checkpoint.txt'), 'work saved before the CLI exited');
+  assert.match(lastLine(d), /^DONE /);
+  const st = json(d, 'out/status.json');
+  assert.deepEqual([st.exit, st.continues, st.routeContinues, st.failFastResumes], [0, 0, 0, 1]);
+  const [crash, resume] = json(d, 'out/continues.json').runs;
+  assert.deepEqual([crash.exit, crash.answered, resume.continued], [0xc0000409, false, true]);
+  assert.ok(crash.cliPid > 0 && Date.parse(crash.exitedAt) >= Date.parse(crash.at));
+});
+
+test('fail-fast: a second crash leaves the nonzero exit for the queue', windowsOnly, () => {
+  const d = session();
+  assert.equal(run([d], 'fail-fast-loop').status, 0);
+  assert.equal(calls(d).length, 2);
+  const st = json(d, 'out/status.json');
+  assert.equal(st.exit, 0xc0000409);
+  assert.match(st.continueStop, /after one fail-fast resume/);
+});
+
+test('fail-fast: an empty resume does not turn a crash into a successful exit', windowsOnly, () => {
+  const d = session();
+  assert.equal(run([d], 'fail-fast-empty').status, 0);
+  assert.equal(calls(d).length, 2);
+  const st = json(d, 'out/status.json');
+  assert.equal(st.exit, 0xc0000409);
+  assert.match(st.ended, /resume gave no answer/);
+});
+
+test('fail-fast: no resume without a conversation id, a write session, or enough budget', windowsOnly, () => {
+  for (const [d, plan] of [
+    [session(), 'fail-fast-no-id'],
+    [session({ mode: 'read' }), 'fail-fast'],
+    [session({ more: { minutes: 4 } }), 'fail-fast'],
+  ]) {
+    assert.equal(run([d], plan).status, 0);
+    assert.equal(calls(d).length, 1);
+    assert.equal(json(d, 'out/status.json').exit, 0xc0000409);
+  }
+});
+
 test('model route: a run that ends on the route failing waits until the route answers and continues, outside the continuation cap', windowsOnly, async () => {
   const down = await server('let n = 0; require("http").createServer((q, s) => { n++; s.writeHead(n <= 2 ? 503 : 200); s.end(); })' + listen);
   try {

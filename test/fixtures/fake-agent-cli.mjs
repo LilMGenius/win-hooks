@@ -2,7 +2,8 @@
 // STATUS.md the way a session does. FAKE_PLAN: background (the first run leaves a child running and no status line, a continued run
 // writes DONE), blocked (the first run ends on BLOCKED), never (every run adds a line and never writes DONE), still (a continued run
 // leaves STATUS.md as it was), route (the first two calls end the way the CLI ends when the model route is down: retries, a synthetic
-// message and an error result "API Error: Connection refused"; the third writes DONE).
+// message and an error result "API Error: Connection refused"; the third writes DONE). The fail-fast plans simulate a Windows process
+// exit before a result, optionally without a conversation id, again on resume, or followed by an empty resume.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 
@@ -17,7 +18,17 @@ const emit = (e) => process.stdout.write(JSON.stringify(e) + '\n');
 const n = fs.existsSync('calls.jsonl') ? fs.readFileSync('calls.jsonl', 'utf8').split('\n').filter(Boolean).length : 0;
 const flag = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : null);
 fs.appendFileSync('calls.jsonl', JSON.stringify({ resume, prompt, model: flag('--model'), background: process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS ?? null, maxTimeout: process.env.BASH_MAX_TIMEOUT_MS ?? null, gitPrompt: process.env.GIT_TERMINAL_PROMPT ?? null, baseUrl: process.env.ANTHROPIC_BASE_URL ?? null, extra: process.env.FAKE_EXTRA ?? null, allowed: flag('--allowedTools'), effort: flag('--effort') }) + '\n');
-emit({ type: 'system', subtype: 'init', model: 'fake-model', session_id: id });
+if (plan !== 'fail-fast-no-id') emit({ type: 'system', subtype: 'init', model: 'fake-model', session_id: id });
+if (plan.startsWith('fail-fast') && (!resume || plan === 'fail-fast-loop')) {
+  if (!resume) fs.writeFileSync('checkpoint.txt', 'work saved before the CLI exited');
+  await new Promise((r) => process.stdout.write('', r));
+  process.exit(0xc0000409);
+}
+if (plan === 'fail-fast-empty') {
+  emit({ type: 'result', subtype: 'success', is_error: false, num_turns: 0, session_id: id, result: '' });
+  await new Promise((r) => process.stdout.write('', r));
+  process.exit(0);
+}
 if (plan === 'route' && n < 2) {
   for (let a = 1; a <= 2; a++) emit({ type: 'system', subtype: 'api_retry', attempt: a, max_retries: 10, retry_delay_ms: 10, error_status: null, error: 'unknown', session_id: id });
   emit({ type: 'assistant', message: { model: '<synthetic>', content: [{ type: 'text', text: 'API Error: Connection refused (ECONNREFUSED)' }] }, error: 'server_error', session_id: id });

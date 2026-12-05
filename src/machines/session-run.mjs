@@ -19,6 +19,9 @@ import path from 'node:path';
 // one night used 17 to 30 minutes of 120 or 150 minute budgets that way.
 const CONTINUE_PROMPT = 'Read the results of your background commands and finish the remaining work. Do not end your turn until the last line of STATUS.md is DONE or BLOCKED. Do not put long commands in the background; wait for them to finish.';
 const ROUTE_PROMPT = 'The model connection dropped and the previous turn ended midway. Continue the work and finish it. Do not end your turn until the last line of STATUS.md is DONE or BLOCKED. Do not put long commands in the background; wait for them to finish.';
+const FAIL_FAST_PROMPT = 'The CLI exited unexpectedly. Inspect the existing checkout, git status and STATUS.md before repeating any work. ' + CONTINUE_PROMPT;
+// Windows can report the native fail-fast exit as either an unsigned DWORD or a signed int32. The code is not a diagnosis.
+const failFast = (code) => code === 0xc0000409 || code === -1073740791;
 // At most 3 continuations: each measured stop needed one turn more to read its background result and finish, and three leave room for a
 // check that was cut short and runs again, a fix, and the check of the fix. Every continuation reads the whole conversation again (one
 // first run read 7.5 M cached tokens in 111 turns), so a continuation that leaves STATUS.md byte for byte as it was ends the chain.
@@ -211,7 +214,7 @@ async function main(op) {
     const child = spawn(cmd, [...pre, ...args], { cwd: work, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     if (child.pid) { cliPids.push(child.pid); fs.writeFileSync(pidFile, process.pid + ' ' + child.pid + '\n'); }
     note((resumeId ? 'continued run' : 'run') + ' started, cli pid ' + child.pid + ', ' + Math.round(limit / 60000) + ' min of the budget left');
-    let pending = '', answered = false, cost = 0, grace = null, ended = false, timedOut = false, code = null, failed = false;
+    let pending = '', answered = false, cost = 0, grace = null, ended = false, timedOut = false, code = null, exitedAt = null, failed = false;
     child.stdout.on('data', (d) => {
       if (open) stream.write(d);
       pending += d.toString('utf8');
@@ -236,7 +239,7 @@ async function main(op) {
     child.stdin.end(text);
     const timer = setTimeout(() => { timedOut = true; note('time limit, stopping'); spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }); setTimeout(() => end('time limit'), 5000); }, limit);
     child.on('error', (err) => { note('the CLI did not start: ' + err.message); end('the CLI did not start'); });
-    child.on('exit', (c) => { code = c; setTimeout(() => end('exit ' + c), 1500); });
+    child.on('exit', (c) => { code = c; exitedAt = new Date().toISOString(); setTimeout(() => end('exit ' + c), 1500); });
     function end(why) {
       if (ended) return;
       ended = true;
@@ -245,7 +248,7 @@ async function main(op) {
       if (alive(child.pid)) { try { process.kill(child.pid); } catch {} }
       const ms = Date.now() - t0;
       cont.usedMs += ms;
-      cont.runs.push({ at: new Date(t0).toISOString(), ms, why, answered, continued: Boolean(resumeId), costUsdByCli: cost, ...(failed ? { routeFailed: true } : {}) });
+      cont.runs.push({ at: new Date(t0).toISOString(), cliPid: child.pid ?? null, exitedAt, exit: code, ms, why, answered, continued: Boolean(resumeId), costUsdByCli: cost, ...(failed ? { routeFailed: true } : {}) });
       save();
       resolve({ why, code, answered, timedOut, routeFailed: failed });
     }
@@ -266,10 +269,14 @@ async function main(op) {
     const word = finalWord(s.line);
     if (word) return 'STATUS.md ends with ' + word;
     if (last.timedOut) return 'the time limit';
-    if (!last.answered) return 'the last run gave no answer (' + last.why + ')';
-    if (last.routeFailed && (cont.routeCount ?? 0) >= MAX_ROUTE_CONTINUES) return 'the model route failed after ' + MAX_ROUTE_CONTINUES + ' continuations that waited for it';
-    if (!last.routeFailed && cont.count >= MAX_CONTINUES) return 'continued ' + MAX_CONTINUES + ' times without a DONE or BLOCKED line';
-    if (!last.routeFailed && !byHand && cont.count > 0 && s.hash === cont.hashBefore) return 'the last continuation left STATUS.md as it was';
+    if (failFast(last.code)) {
+      if (cont.failFastResumes) return 'the CLI failed after one fail-fast resume';
+    } else {
+      if (!last.answered) return 'the last run gave no answer (' + last.why + ')';
+      if (last.routeFailed && (cont.routeCount ?? 0) >= MAX_ROUTE_CONTINUES) return 'the model route failed after ' + MAX_ROUTE_CONTINUES + ' continuations that waited for it';
+      if (!last.routeFailed && cont.count >= MAX_CONTINUES) return 'continued ' + MAX_CONTINUES + ' times without a DONE or BLOCKED line';
+      if (!last.routeFailed && !byHand && cont.count > 0 && s.hash === cont.hashBefore) return 'the last continuation left STATUS.md as it was';
+    }
     if (budgetLeft() < MIN_LEFT_MS) return Math.max(0, Math.round(budgetLeft() / 60000)) + ' min of the budget left';
     if (!cont.sessionId) return 'no conversation id to continue';
     return null;
@@ -316,16 +323,25 @@ async function main(op) {
       note('the model route answers again after ' + Math.round((Date.now() - waitFrom) / 1000) + ' s');
     }
     const s = statusLine(work);
-    const afterRoute = Boolean(last.routeFailed);
-    if (afterRoute) cont.routeCount = (cont.routeCount ?? 0) + 1;
+    const crashExit = failFast(last.code) ? last.code : null;
+    const afterRoute = !crashExit && Boolean(last.routeFailed);
+    // A left-over process may have written a final status while we waited.
+    if (crashExit && finalWord(s.line)) { reason = 'STATUS.md ends with ' + finalWord(s.line); break; }
+    if (crashExit) cont.failFastResumes = 1;
+    else if (afterRoute) cont.routeCount = (cont.routeCount ?? 0) + 1;
     else cont.count++;
     byHand = false;
     cont.hashBefore = s.hash;
     fs.rmSync(doneFile, { force: true });
-    const which = afterRoute ? 'continuation after the model route failed, ' + cont.routeCount + ' of ' + MAX_ROUTE_CONTINUES : 'continuation ' + cont.count + ' of ' + MAX_CONTINUES;
+    const which = crashExit ? 'resume after Windows fail-fast exit ' + crashExit
+      : afterRoute ? 'continuation after the model route failed, ' + cont.routeCount + ' of ' + MAX_ROUTE_CONTINUES : 'continuation ' + cont.count + ' of ' + MAX_CONTINUES;
     save(which);
     note(which + ': STATUS.md ends ' + JSON.stringify(s.line) + ', ' + Math.round(budgetLeft() / 60000) + ' min of the budget left');
-    last = await runCli(afterRoute ? routePrompt : continuePrompt, cont.sessionId);
+    last = await runCli(crashExit ? FAIL_FAST_PROMPT : afterRoute ? routePrompt : continuePrompt, cont.sessionId);
+    // An empty resume did not recover the interrupted turn, even if the CLI exited zero.
+    if (crashExit && !last.answered && !last.code && !last.timedOut) {
+      last = { ...last, code: crashExit, why: 'fail-fast resume gave no answer (' + last.why + ')' };
+    }
   }
 
   // The end: what the session left running goes, and the records are written from the whole stream.
@@ -337,7 +353,7 @@ async function main(op) {
   const all = readStream(streamFile);
   if (all.last?.result) fs.writeFileSync(path.join(out, 'result.md'), String(all.last.result) + '\n');
   const cost = Math.round(((cont.costBefore ?? 0) + cont.runs.reduce((a, r) => a + (Number(r.costUsdByCli) || 0), 0)) * 1e6) / 1e6;
-  const status = { mode: meta.mode, model: meta.model, effort: meta.effort ?? null, modelSeen: all.model, startedAt: meta.startedAt, endedAt: new Date().toISOString(), exit: last.code ?? null, ended: last.why, timedOut: Boolean(last.timedOut), isError: all.last?.is_error ?? null, subtype: all.last?.subtype ?? null, turns: all.turns, durationMs: cont.usedMs, costUsdByCli: cost, usage: all.last?.usage ?? null, continues: cont.count, continuesCap: MAX_CONTINUES, routeContinues: cont.routeCount ?? 0, continueStop: reason, statusLine: statusLine(work).line, cli: launch.cliVersion ?? null, host: process.env.COMPUTERNAME ?? null };
+  const status = { mode: meta.mode, model: meta.model, effort: meta.effort ?? null, modelSeen: all.model, startedAt: meta.startedAt, endedAt: new Date().toISOString(), exit: last.code ?? null, ended: last.why, timedOut: Boolean(last.timedOut), isError: all.last?.is_error ?? null, subtype: all.last?.subtype ?? null, turns: all.turns, durationMs: cont.usedMs, costUsdByCli: cost, usage: all.last?.usage ?? null, continues: cont.count, continuesCap: MAX_CONTINUES, routeContinues: cont.routeCount ?? 0, failFastResumes: cont.failFastResumes ?? 0, continueStop: reason, statusLine: statusLine(work).line, cli: launch.cliVersion ?? null, host: process.env.COMPUTERNAME ?? null };
   fs.writeFileSync(path.join(out, 'status.json'), JSON.stringify(status, null, 1) + '\n');
   fs.writeFileSync(doneFile, status.endedAt + '\n');
   save('done: ' + reason);
