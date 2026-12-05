@@ -1,6 +1,27 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.8": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "skill-links",
+          "subject": "profile load left scheduled sources stale",
+          "breaking": false,
+          "bullets": [
+            "Reconcile both Windows skill tasks with the approved profile even when links already resolve",
+            "Cover source removal, plugin-only runner sync and idempotent task repair"
+          ]
+        },
+        {
+          "type": "docs",
+          "scope": "machines",
+          "subject": "check power before an overnight run",
+          "breaking": false,
+          "bullets": []
+        }
+      ]
+    },
     "0.97.7": {
       "commits": [
         {
