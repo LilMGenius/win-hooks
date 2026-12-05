@@ -105,7 +105,7 @@ function patchHost(id) {
 
   const after = inspect(id);
   return report(before) + '\n\n' + report(after, 'after repair') + heartbeat(after)
-    + '\n  repairs are on disk - run /reload-plugins to apply them to this session.'
+    + (healthy(after) ? '\n  repairs are on disk - run /reload-plugins to apply them to this session.' : '\n  some hook issues remain after repair.')
     + retrustNotes(before.settings).map((note) => '\n  ' + note).join('');
 }
 

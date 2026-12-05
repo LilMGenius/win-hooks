@@ -43,8 +43,8 @@ function pointAtInstall(host, root) {
 
 // Filesystem-only: an observer outside the plugin cache can put back hooks
 // that cannot dispatch their own repair. No host CLI, settings, or hook trust.
-function maintainPluginRoots(host, { from = null, reap = true, capture = false } = {}) {
-  const fixes = restoreStaleRoots(host, { reap, capture });
+function maintainPluginRoots(host, { from = null, ...options } = {}) {
+  const fixes = restoreStaleRoots(host, options);
   pointAtInstall(host, installedWinHooks(host) ?? from);
   return fixes;
 }
@@ -75,8 +75,8 @@ function record(host, fields, name = 'last-run.log') {
   } catch { /* never fail a session over telemetry */ }
 }
 
-export function watchPass(host, { starting, reap }) {
-  const lines = maintainPluginRoots(host, { capture: true, reap });
+export function watchPass(host, { starting, reap, changed }) {
+  const lines = maintainPluginRoots(host, { capture: true, reap, changed });
   const file = 'root-watch.log';
   if (starting) record(host, { pid: process.pid, state: 'watching' }, file);
   for (const line of lines) record(host, { pid: process.pid, event: line }, file);

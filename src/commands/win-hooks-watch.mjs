@@ -2,10 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { CLI } from '../../adapters/win-hooks/adapter.mjs';
 import { EXIT } from '../exit-codes.mjs';
 import { isOwnHome, realHome, underTemp } from '../platform/own-user.mjs';
-import { commands, definition, layout, shimText } from '../platform/startup.mjs';
+import { commands, definition, layout, shimText, windowsTaskAction } from '../platform/startup.mjs';
 
 const payload = dirname(dirname(CLI));
 const statusLog = (home) => join(home, '.codex', 'win-hooks', 'root-watch.log');
@@ -67,7 +68,50 @@ function readText(file) {
   return '';
 }
 
-export function installWatch(node) {
+function readTask(name) {
+  // Query the task folder so a missing task and a scheduler error are distinct.
+  const script = "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
+    + "$task = Get-ScheduledTask -TaskPath '\\' | Where-Object TaskName -eq '" + name + "'; "
+    + "if ($null -eq $task) { exit 0 }; $p = $task.Principal; $sid = $p.UserId; "
+    + "if ($sid -notmatch '^S-1-') { $sid = ([Security.Principal.NTAccount] $sid).Translate([Security.Principal.SecurityIdentifier]).Value }; "
+    + "[pscustomobject]@{sid=$sid; logon=$p.LogonType.ToString(); runLevel=[int]$p.RunLevel; running=$task.State -eq 'Running'; "
+    + "actions=@($task.Actions | ForEach-Object { @{execute=$_.Execute; arguments=$_.Arguments} })} | ConvertTo-Json -Depth 4 -Compress";
+  const exe = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const result = requireSuccess([exe, '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]);
+  return result ? JSON.parse(result) : null;
+}
+
+function point(paths, revision) {
+  if (!revision) { rmSync(paths.pointer, { force: true }); return; }
+  const pending = paths.pointer + '.' + process.pid;
+  writeFileSync(pending, revision + '\r\n');
+  try { renameSync(pending, paths.pointer); } finally { rmSync(pending, { force: true }); }
+}
+
+function readiness(home) {
+  return readText(statusLog(home)).split('\n').findLast((line) => /\tpid=\d+\tstate=watching\b/.test(line));
+}
+
+function ready(receipt) {
+  const pid = receipt?.match(/\tpid=(\d+)\t/)?.[1];
+  if (!pid) return false;
+  try { process.kill(Number(pid), 0); return true; } catch { return false; }
+}
+
+async function startWatcher(scheduler, home, oldReceipt) {
+  requireSuccess(scheduler.start);
+  // A real repair scan can include the Windows process table and copying the
+  // installed bundles. Wait for the watcher, not just schtasks accepting /Run.
+  const deadline = Date.now() + 20_000;
+  do {
+    const receipt = readiness(home);
+    if (receipt !== oldReceipt && ready(receipt)) return;
+    await delay(100);
+  } while (Date.now() < deadline);
+  throw new Error('the watcher did not record a successful first scan');
+}
+
+export async function installWatch(node) {
   if (process.platform !== 'win32') return { exitCode: EXIT.ok, text: 'win-hooks: plugin root watch is for Windows.' };
   try {
     const home = realHome();
@@ -81,27 +125,43 @@ export function installWatch(node) {
     if (!user) throw new Error('could not resolve the Windows account SID');
     const paths = layout({ root: join(home, '.local', 'share', 'show-me-the-env', 'win-hooks-watch'), name, platform: 'win32' });
     const scheduler = commands('win32', { name, file: paths.definitionFile });
-    const existing = run(scheduler.query);
-    const taskExists = existing.code === 0;
-    if (taskExists && !existing.out.includes('<UserId>' + user + '</UserId>')) {
-      throw new Error('the scheduled task belongs to another Windows account: ' + name);
+    const existing = readTask(name);
+    const action = windowsTaskAction(paths.shim);
+    if (existing && (existing.sid !== user || existing.logon !== 'Interactive' || existing.runLevel !== 0
+      || existing.actions.length !== 1 || existing.actions[0].execute !== action.execute
+      || existing.actions[0].arguments !== action.arguments)) {
+      throw new Error('the existing task does not run the scheduled watcher for this account: ' + name);
     }
     const previous = readText(paths.pointer).trim();
     const revision = prepareVersion(paths, node);
     const shim = shimText('win32', paths, name);
     if (readText(paths.shim) !== shim) writeFileSync(paths.shim, shim);
-    if (!taskExists) {
+    if (!existing) {
       writeFileSync(paths.definitionFile, definition('win32', { name, shim: paths.shim, user, restart: true }).bytes);
       requireSuccess(scheduler.register);
     }
-    if (previous !== revision) {
-      if (taskExists) requireSuccess(scheduler.stop);
-      const pending = paths.pointer + '.' + process.pid;
-      writeFileSync(pending, revision + '\r\n');
-      renameSync(pending, paths.pointer);
+    const last = readiness(home);
+    if (previous === revision && existing?.running && ready(last)) {
+      return { exitCode: EXIT.ok, text: 'win-hooks: ' + name + ' is already watching\nCodex observer log: ' + statusLog(home) };
     }
-    requireSuccess(scheduler.start);
-    return { exitCode: EXIT.ok, text: 'win-hooks: requested start of ' + name + '\nCodex observer log: ' + statusLog(home) };
+    let stopped = false;
+    try {
+      if (previous !== revision) point(paths, revision);
+      if (existing?.running) { requireSuccess(scheduler.stop); stopped = true; }
+      await startWatcher(scheduler, home, last);
+    } catch (error) {
+      try {
+        if (!existing) requireSuccess(scheduler.unregister);
+        if (previous !== revision) point(paths, previous);
+        if (stopped && previous) {
+          const current = readTask(name);
+          if (current?.running) requireSuccess(scheduler.stop);
+          await startWatcher(scheduler, home, readiness(home));
+        }
+      } catch (rollback) { throw new Error(error.message + '; restoring the old watcher failed: ' + rollback.message); }
+      throw error;
+    }
+    return { exitCode: EXIT.ok, text: 'win-hooks: ' + name + ' is watching\nCodex observer log: ' + statusLog(home) };
   } catch (error) {
     return { exitCode: EXIT.failure, text: 'win-hooks: watcher installation failed - ' + error.message };
   }

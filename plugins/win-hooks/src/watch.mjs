@@ -1,4 +1,5 @@
 import { existsSync, watch } from 'node:fs';
+import { join } from 'node:path';
 import { watchPass } from './heal.mjs';
 
 // Let Codex finish its rename and cleanup before we restore a deleted root.
@@ -12,13 +13,18 @@ export function watchRoots(host) {
   let watcher;
   let queued;
   let lastReap = 0;
+  const changed = new Set();
   const retry = () => {
     queued ??= setTimeout(() => { queued = undefined; scan(); }, SETTLE_MS);
   };
   const connect = () => {
     if (watcher || !existsSync(host.cacheDir)) return;
     const current = watch(host.cacheDir, { recursive: true }, (event, filename) => {
-      if (event === 'rename' && (!filename || filename.split(/[\\/]/).length <= 3)) retry();
+      const parts = filename?.split(/[\\/]/) ?? [];
+      if (host.loadsHighestVersion && parts.length >= 3 && !parts[2].startsWith('.')) {
+        changed.add(join(host.cacheDir, ...parts.slice(0, 3)).replaceAll('\\', '/').toLowerCase());
+        retry();
+      } else if (event === 'rename' && parts.length <= 3) retry();
     });
     watcher = current;
     current.on('error', () => current.close());
@@ -30,7 +36,8 @@ export function watchRoots(host) {
       const now = Date.now();
       const reap = now - lastReap >= REAP_MS;
       if (reap) lastReap = now;
-      for (const line of watchPass(host, { starting, reap })) console.error('win-hooks: ' + line);
+      for (const line of watchPass(host, { starting, reap, changed })) console.error('win-hooks: ' + line);
+      changed.clear();
     } catch (error) {
       console.error(host.label + ' root repair - ' + error.message);
     }
