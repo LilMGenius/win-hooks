@@ -91,8 +91,8 @@ it, or a junction Codex refuses as a root) and `emptied root` (left empty) block
 `outdated root` (a restored copy of a version no longer installed) blocks it until
 the repair copies the installed one again; `shadowing root` (empty or links only,
 ranked above the installed version, named by no record, so Codex loads it
-instead) and `lapsed root` (a restored copy no session has run from for a week)
-block it until the repair removes them (CASE-36); `restored root` is one already
+instead) and `lapsed root` (past the grace period with no potential session
+holders) block it until the repair removes them (CASE-36); `restored root` is one already
 a real copy of the installed version, listed beside `healthy` for the
 sessions still running from it. `missing skill`, `emptied skill` and `dangling skill` name a skill folder an open session listed and can no longer read, while the same skill is installed in another skills root; each blocks `healthy` until the repair links it there (CASE-37).
 

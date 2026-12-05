@@ -15,7 +15,7 @@ import { newestMtime, readJson, writeJson, writeText } from './env.mjs';
 import { HOSTS } from './hosts.mjs';
 import { findIncompatible, patchAll } from './patch.mjs';
 import { fixSettings, fixUserHooks } from './settings.mjs';
-import { installedWinHooks, recordRoot, restoreStaleRoots, staleRoots } from './stale.mjs';
+import { installedWinHooks, restoreStaleRoots, staleRoots } from './stale.mjs';
 import { recordSkills, restoreSkills, staleSkills } from './skills.mjs';
 import { verify } from './verify.mjs';
 
@@ -43,9 +43,8 @@ function pointAtInstall(host, root) {
 
 // Filesystem-only: an observer outside the plugin cache can put back hooks
 // that cannot dispatch their own repair. No host CLI, settings, or hook trust.
-function maintainPluginRoots(host, from = null) {
-  recordRoot(host, from);
-  const fixes = restoreStaleRoots(host);
+function maintainPluginRoots(host, from = null, reap = true) {
+  const fixes = restoreStaleRoots(host, { reap });
   pointAtInstall(host, installedWinHooks(host) ?? from);
   return fixes;
 }
@@ -116,10 +115,9 @@ export function heal(hostId, { changedOnly = false } = {}) {
   const host = HOSTS[hostId];
   const started = Date.now();
   // Before the guard: an upgrade run by another process moves nothing the
-  // guard watches, and the sessions it broke are waiting on this prompt. The
-  // root this heal runs from is noted first, so the heal that runs after the
-  // next upgrade knows to put it back (CASE-36).
-  const restored = [...maintainPluginRoots(host, ROOT), ...restoreSkills(host, SKILL_SOURCES)];
+  // guard watches. A prompt can restore roots, but only full passes consult
+  // the process table to retire them (CASE-36).
+  const restored = [...maintainPluginRoots(host, ROOT, !changedOnly), ...restoreSkills(host, SKILL_SOURCES)];
   recordSkills(host);
   if (changedOnly && unchanged(host)) {
     if (!restored.length) return null;
