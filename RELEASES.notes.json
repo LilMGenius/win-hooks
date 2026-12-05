@@ -1,6 +1,30 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.98.3": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "keep retired roots while sessions can still use them",
+          "breaking": false,
+          "bullets": [
+            "Use the first observed removal and Windows process creation times to protect idle sessions through repeat upgrades",
+            "Keep retirement records separate so old win-hooks instances can still read and write their timestamp file"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "restore plugin roots on the next install observer",
+          "breaking": false,
+          "bullets": [
+            "Restore roots on a surviving SessionStart or Windows queue watch pass without requiring the removed hook to run",
+            "Point both hosts at their real installed agenv engine, and replay hooks over two synthetic upgrades"
+          ]
+        }
+      ]
+    },
     "0.98.2": {
       "commits": [
         {

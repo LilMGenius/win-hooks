@@ -2,6 +2,28 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.98.3",
+      "tag": "v0.98.3",
+      "at": "2026-12-05T19:54:28+09:00",
+      "through": "60abfb47c3e3e9296ac57de1a05f66b0a40d9d22",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "keep retired roots while sessions can still use them",
+          "breaking": false,
+          "sha": "60abfb47c3e3e9296ac57de1a05f66b0a40d9d22"
+        },
+        {
+          "type": "fix",
+          "scope": "win-hooks",
+          "subject": "restore plugin roots on the next install observer",
+          "breaking": false,
+          "sha": "edeba9e380faa37c87a1fcb1779a820fae374f8a"
+        }
+      ]
+    },
+    {
       "version": "0.98.2",
       "tag": "v0.98.2",
       "at": "2026-12-05T19:53:26+09:00",
