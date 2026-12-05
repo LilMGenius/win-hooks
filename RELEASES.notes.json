@@ -1,6 +1,38 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.99.0": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "keep architecture implementation and review off Claude",
+          "breaking": false,
+          "bullets": []
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "limit automatic handoffs on a confirmed empty week",
+          "breaking": false,
+          "bullets": []
+        },
+        {
+          "type": "feat",
+          "scope": "run",
+          "subject": "reserve daily share before a queued Claude launch",
+          "breaking": false,
+          "bullets": []
+        },
+        {
+          "type": "feat",
+          "scope": "queue",
+          "subject": "choose the cheapest permitted route by work kind",
+          "breaking": false,
+          "bullets": []
+        }
+      ]
+    },
     "0.98.4": {
       "commits": [
         {

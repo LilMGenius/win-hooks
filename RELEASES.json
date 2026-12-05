@@ -2,6 +2,42 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.99.0",
+      "tag": "v0.99.0",
+      "at": "2026-12-05T21:50:19+09:00",
+      "through": "5296e4c102dbb21e0aaa9a0e5a6e52c280a20066",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "keep architecture implementation and review off Claude",
+          "breaking": false,
+          "sha": "5296e4c102dbb21e0aaa9a0e5a6e52c280a20066"
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "limit automatic handoffs on a confirmed empty week",
+          "breaking": false,
+          "sha": "d34a5b5ae7244aaf23308dd89ec9fcf2146d9d5b"
+        },
+        {
+          "type": "feat",
+          "scope": "run",
+          "subject": "reserve daily share before a queued Claude launch",
+          "breaking": false,
+          "sha": "1ab93dbb2fee348de638990423c52abd661ac4dd"
+        },
+        {
+          "type": "feat",
+          "scope": "queue",
+          "subject": "choose the cheapest permitted route by work kind",
+          "breaking": false,
+          "sha": "5458dc1a97f76c638dba5df9fa7b36a29170e2e6"
+        }
+      ]
+    },
+    {
       "version": "0.98.4",
       "tag": "v0.98.4",
       "at": "2026-12-05T20:36:33+09:00",
