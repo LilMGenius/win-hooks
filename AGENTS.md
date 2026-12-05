@@ -2,6 +2,8 @@
 
 show-me-the-env (command `agenv`) saves and restores a whole agent and coding environment as one versioned `.agenv` repository. This repository is the product; a person's own environment lives in their `.agenv` repository, never here.
 
+agenv owns the portable profile schema, tool pins and versioned restore tooling; personal profiles and deployment images belong to their consumers.
+
 | Fact | Owner |
 | --- | --- |
 | What the product is and how to install it | [`README.md`](./README.md) |
