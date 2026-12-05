@@ -682,7 +682,9 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   const waiting = waitingUnits(units, st);
   await sweepResults({ fleet, st, loads, io, say, save });
   const stillRunning = [...running, ...launchedNow];
-  const waitingFor = runnableBy(waiting, { runners: fleet.runners, loads, running: stillRunning, units: units, place, wantsOf });
+  const waitingFor = runnableBy(waiting.filter((u) => !Object.hasOwn(st.preflightHeld, u.id)), {
+    runners: fleet.runners, loads, running: stillRunning, units, place, wantsOf,
+  });
   delete st.stall;
   st.lastPass = { at: stamp(), launched: launchedNow, waiting: waiting.length, free: choice.free, waitingFor };
   st.waits = countWaits(units, st, choice.waits);
