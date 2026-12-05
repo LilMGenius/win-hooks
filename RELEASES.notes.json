@@ -1,6 +1,20 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.6": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "resume a session after a Windows fail-fast exit",
+          "breaking": false,
+          "bullets": [
+            "Keep the checkout and conversation for one bounded resume before the queue can cut the run",
+            "Record the child exit, PID and observed exit time for correlation with Windows events"
+          ]
+        }
+      ]
+    },
     "0.97.5": {
       "commits": [
         {

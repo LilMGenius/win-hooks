@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.97.6",
+      "tag": "v0.97.6",
+      "at": "2026-12-05T14:52:18+09:00",
+      "through": "27dcf616df9ec8db4c077f689df54388dc0874e1",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "resume a session after a Windows fail-fast exit",
+          "breaking": false,
+          "sha": "27dcf616df9ec8db4c077f689df54388dc0874e1"
+        }
+      ]
+    },
+    {
       "version": "0.97.5",
       "tag": "v0.97.5",
       "at": "2026-12-05T14:30:07+09:00",
