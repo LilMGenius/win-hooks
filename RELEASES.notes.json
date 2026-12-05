@@ -1,6 +1,24 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.97.4": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "a watcher never checked its picks against shadow",
+          "breaking": false,
+          "bullets": []
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "dispatch used the queue from before the runner poll",
+          "breaking": false,
+          "bullets": []
+        }
+      ]
+    },
     "0.97.3": {
       "commits": [
         {
