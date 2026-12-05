@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isVisual, liveModels, modelSettings, pick as pickModel } from './model-pick.mjs';
+import { isVisual, liveModels, modelSettings, pick as pickModel, recordThrottle } from './model-pick.mjs';
 import { claudeAdmission, poolDepleted } from './claude-budget.mjs';
 import { run } from '../runtime.mjs';
 import { appendCandidates, requestCandidates } from './queue-autofill.mjs';
@@ -576,11 +576,10 @@ export async function fillPass({ fleet, queueFile, home = os.homedir(), options 
     const s = runner ? (await io.sessionStatus(fleet, runner, l.name)).trim() : 'no runner ' + l.host + ' in the fleet settings';
     if (/running since/.test(s) || s.startsWith(UNREACHABLE)) { running.push(id); continue; }
     if (shadow) continue;
-    Object.assign(l, { ended: stamp(), endStatus: s.slice(0, 300) }, runner ? await io.fetchEnded(fleet, runner, l.name) : {});
-    // A session that ended on a 429 marks its model throttled; the model pick moves new units off it for a while. The mark lives in the
-    // state file, so a restarted watch keeps it. "the model route failed" is the wrapper's end after its route answered 429 four times
-    // (2026-12-05 01:25-02:37: 80 sessions on a hard-locked GPT account ended so, none was marked, and each next pick chose GPT again).
-    if (/\b429\b|rate.?limit|overloaded|model route failed|billing.?exhausted|hard.?lock|account is blocked/i.test(l.endStatus + ' ' + (l.last ?? ''))) { (st.throttled ??= {})[l.model] = Date.now(); say('throttled ' + l.model + ': ' + id + ' ended on a 429'); }
+    const { endRecord, ...result } = runner ? await io.fetchEnded(fleet, runner, l.name) : {};
+    Object.assign(l, { ended: stamp(), endStatus: s.slice(0, 300) }, result);
+    const throttle = recordThrottle(st, { ...l, endStatus: s, endRecord }, Date.now());
+    if (throttle) say('throttled after ' + id + ' ended: ' + throttle);
     say('ended ' + id + ' ' + l.name + ' on ' + l.host + ': ' + (l.last || s.slice(0, 160)) + (l.fetch ? ' | ' + l.fetch + ' (tip ' + l.tip + ')' : ''));
     // A runner that does not answer now still has its head on the remote when its branch tip is the commit an earlier carry placed.
     const before = st.carried?.[l.name];
@@ -653,7 +652,7 @@ export async function fillPass({ fleet, queueFile, home = os.homedir(), options 
       const quote = budget(u, model, false);
       return quote.ok && quote.available - planned < launchPoints ? { ok: false, why: 'daily allowance already allocated to earlier picks in this pass' } : quote;
     };
-    const chosen = pickModel(u, fleet.models, { admission, depleted, hasGptRoute: !!fleet.routes.gpt, effortPin: pins[u.id] ?? u.effort, throttled: st.throttled, listModels: () => liveModels(fleet.routes.gpt) });
+    const chosen = pickModel(u, fleet.models, { admission, depleted, hasGptRoute: !!fleet.routes.gpt, effortPin: pins[u.id] ?? u.effort, throttled: st.throttled, throttledScopes: st.throttledScopes, listModels: () => liveModels(fleet.routes.gpt) });
     if (chosen.alert && !listAlerted) { listAlerted = true; say('model list alert: ' + chosen.alert + ' (each unit this pass keeps its named model)'); }
     if (chosen.held) modelHeld.add(u.id);
     else if (needsReservation) planned += launchPoints;
@@ -764,7 +763,7 @@ export async function sweepResults({ fleet, st, loads, io, say, save, shadow = f
       if (known.has(s.name) || st.found?.[s.name] || s.doneAt < since || fleet.sweep.skip.some((re) => re.test(s.name)) || fs.existsSync(path.join(fleet.resultsDir, s.name, 'out'))) continue;
       if (shadow) { say('would fetch result ' + s.name + ' on ' + runner.id); continue; }
       budget -= 1;
-      const got = await io.fetchEnded(fleet, runner, s.name);
+      const { endRecord, ...got } = await io.fetchEnded(fleet, runner, s.name);
       (st.found ??= {})[s.name] = { host: runner.id, at: stamp(), doneAt: new Date(s.doneAt).toLocaleString('sv-SE'), ...got };
       const line = 'found result ' + s.name + ' on ' + runner.id + ', done ' + st.found[s.name].doneAt + ', that nobody brought home: ' + (got.last || 'no STATUS.md line') + (got.fetch ? ' | ' + got.fetch + ' (tip ' + got.tip + ')' : '');
       say(line);

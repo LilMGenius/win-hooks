@@ -77,6 +77,16 @@ test('an explicit non-Claude row keeps its eligible route, even when it is the d
   }
 });
 
+test('throttle: a route-key hold skips that route only until cooldown, without falling off an explicit pin', t => {
+  const s = home(t);
+  const row = { kind: 'source-tidy', model: sol, routeKey: 'relay-a' };
+  const opts = { now, throttledScopes: { 'route:relay-a': now } };
+  for (const [unit, at, held] of [[row, now, true], [{ ...row, routeKey: 'relay-b' }, now, false], [{ ...row, routeKey: undefined }, now, false], [row, now + THROTTLE_MS, false]]) {
+    const picked = pick(unit, s, { ...opts, now: at });
+    assert.deepEqual([picked.model, picked.held], [sol, held]);
+  }
+});
+
 test('an inferred ordinary kind keeps an existing row pin instead of substituting its automatic pick', t => {
   const s = home(t), unit = { files: ['out/summary.md'] };
   for (const [model, expected] of [['gpt-9-fast', 'gpt-9-fast'], ['grok-9', 'xai/grok-9'], ['opus', 'opus'], ['sonnet', 'sonnet']]) {

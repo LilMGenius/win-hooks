@@ -317,13 +317,23 @@ export async function fetchSession(fleet, tools, runner, name, dest, also = [], 
   return { ok: true, lines, fetch, tip };
 }
 
-// What the queue keeps of an ended unit: the fetch line, the branch tip and the last line of its STATUS.md.
+// The terminal wrapper record separates actual session failure from errors earlier in a recovered run.
 export async function fetchEnded(fleet, tools, runner, name) {
   const dest = path.join(fleet.resultsDir, name);
   const r = await fetchSession(fleet, tools, runner, name, dest, ['STATUS.md']);
-  let last = '';
-  try { last = fs.readFileSync(path.join(dest, 'STATUS.md'), 'utf8').trim().split(/\r?\n/).filter(Boolean).pop() ?? ''; } catch {}
-  return { fetch: r.fetch ?? '', tip: r.tip ?? '', last: last.slice(0, 200) };
+  const read = file => {
+    try { return fs.readFileSync(path.join(dest, file), 'utf8'); }
+    catch (e) { if (e.code === 'ENOENT') return ''; throw e; }
+  };
+  const last = read('STATUS.md').trim().split(/\r?\n/).at(-1) ?? '';
+  let status = {};
+  if (r.ok) {
+    try { status = JSON.parse(read('out/status.json') || '{}') ?? {}; }
+    catch (e) { if (!(e instanceof SyntaxError)) throw e; } // A stopped wrapper may have left a partial terminal record.
+  }
+  const { endedAt, statusLine, continueStop, account, routeKey } = status;
+  const error = status.isError ? read('out/result.md').slice(0, 4000) : '';
+  return { fetch: r.fetch ?? '', tip: r.tip ?? '', last: (statusLine ?? last).slice(0, 200), endRecord: { endedAt, statusLine, continueStop, account, routeKey, error } };
 }
 
 const skipsFolder = (fleet, name) => name === 'node_modules' || name === '.git' || name.endsWith('.local') || fleet.skipFolders.includes(name);

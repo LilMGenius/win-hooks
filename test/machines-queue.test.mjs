@@ -712,17 +712,16 @@ test('shadow dispatch restricts automatic picks on a fresh empty-week observatio
   assert.deepEqual((await fillPass(ctx)).picks.map(p => p.id), ['U1', 'U2', 'U3']);
 });
 
-test('pass: an ended unit is fetched and recorded, a 429 marks its model throttled, and each pick launches with its model and the launch is kept', async (t) => {
+test('pass: an ended unit is fetched and recorded, and each pick launches with its model and the launch is kept', async (t) => {
   const w = world(t);
   w.units([unit('U1'), unit('U2', { files: ['README.md'], kind: 'creative-design', visual: true })]);
   const fleet = w.fleet();
   writeFileSync(fleet.state, JSON.stringify({ launched: { U0: { name: 'u0', host: 'RUNNER-A', model: 'opus' } }, skip: [], hold: [] }));
-  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(4), 'RUNNER-B': load(6) }), sessionStatus: async (f, r, name) => name + ' | stopped without DONE: API Error 429 rate limit' });
+  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(4), 'RUNNER-B': load(6) }), sessionStatus: async (f, r, name) => name + ' | done exit 0, 3 turns, 9 s' });
   const r = await fillPass({ fleet, queueFile: w.queueFile, io });
   const state = JSON.parse(readFileSync(fleet.state, 'utf8'));
   assert.equal(state.launched.U0.tip, 'c'.repeat(40));
   assert.match(state.launched.U0.ended, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
-  assert.ok(state.throttled.opus > 0);
   assert.deepEqual(r.launched, ['U1', 'U2']);
   assert.deepEqual(w.calls.started.map((c) => [c.runner, c.name, c.model, c.mode, c.branch, c.sha]), [['RUNNER-A', 'u1', 'gpt-6.2-astra', 'write', 'fleet/u1', 'd'.repeat(40)], ['RUNNER-A', 'u2', 'claude-fable-9-2', 'write', 'fleet/u2', 'd'.repeat(40)]]);
   assert.equal(w.calls.started[1].effort, 'high');
@@ -731,28 +730,72 @@ test('pass: an ended unit is fetched and recorded, a 429 marks its model throttl
   assert.deepEqual(state.lastPass.launched, ['U1', 'U2']);
   assert.deepEqual([state.lastPass.waiting, state.lastPass.free], [0, { 'RUNNER-A': 0, 'RUNNER-B': 0 }]);
   const log = readFileSync(fleet.log, 'utf8');
-  assert.match(log, /throttled opus: U0 ended on a 429/);
   assert.match(log, /ended U0 u0 on RUNNER-A: DONE u0 \| git fetch x refs\/heads\/fleet\/u0 \(tip c{40}\)/);
   assert.match(log, /pick U2 -> claude-fable-9-2 high: .*kind creative-design \(explicit\).*Claude daily allowance/);
   assert.match(log, /launched U1 u1 on RUNNER-A \(gpt-6.2-astra, 30 min, inputs 0 MB, 0 left out\)/);
   assert.match(log, /pass done: launched U1,U2, 3 started so far, 0 waiting, free RUNNER-A 0 RUNNER-B 0/);
 });
 
-// 2026-12-05 01:25-02:37: 80 sessions on a hard-locked GPT account ended "the model route failed after 4 continuations" and none marked
-// GPT throttled, so every next pick chose GPT again; the mark must also outlive a restarted watch, which reads the state file afresh.
-test('pass: a session that ended because its model route failed marks its model throttled, and the mark stays in the state file', async (t) => {
-  const w = world(t);
-  w.units([unit('U1')]);
-  const fleet = w.fleet();
-  writeFileSync(fleet.state, JSON.stringify({ launched: { U0: { name: 'u0', host: 'RUNNER-A', model: 'gpt-9-fast' } }, skip: [], hold: [] }));
-  const io = w.io({ readLoads: async () => ({ 'RUNNER-A': load(4), 'RUNNER-B': load(6) }), sessionStatus: async (f, r, name) => name + ' | done exit 1, 5 turns, 12 s (done: the model route failed after 4 continuations that waited for it)' });
-  await fillPass({ fleet, queueFile: w.queueFile, io });
-  const marked = JSON.parse(readFileSync(fleet.state, 'utf8')).throttled['gpt-9-fast'];
-  assert.ok(marked > 0);
-  await fillPass({ fleet, queueFile: w.queueFile, io });
-  assert.equal(JSON.parse(readFileSync(fleet.state, 'utf8')).throttled['gpt-9-fast'], marked, 'a second pass, as after a restart, keeps the mark');
-  assert.match(readFileSync(fleet.log, 'utf8'), /throttled gpt-9-fast: U0 ended on a 429/);
+const pinned = (id, more) => unit(id, { model: 'gpt-6.2-astra', ...more });
+const failure = (name, more) => ({ name, host: 'RUNNER-A', model: 'gpt-6.2-astra', ...more });
+
+for (const [name, status, last] of [
+  ['DONE with a 429', 'done exit 0, 3 turns, 9 s (done: STATUS.md ends with DONE)', 'DONE u0 after retrying API Error 429'],
+  ['a single unattributed 429', 'done exit 1, 3 turns, 9 s', 'BLOCKED u0: API Error 429'],
+]) {
+  test('throttle: ' + name + ' leaves the pinned model launchable', async t => {
+    const w = world(t), fleet = w.fleet();
+    w.units([pinned('Next')]);
+    writeFileSync(fleet.state, JSON.stringify({ launched: { U0: failure('u0') } }));
+    const io = w.io({ sessionStatus: async () => 'u0 | ' + status, fetchEnded: async () => ({ last }) });
+
+    assert.deepEqual((await fillPass({ fleet, queueFile: w.queueFile, io })).launched, ['Next']);
+  });
+}
+
+for (const [gap, expected] of [[9, []], [10, ['Next']]]) {
+  test('throttle: unidentified 429 ends ' + gap + ' minutes apart, observed in separate passes', async t => {
+    const w = world(t), fleet = w.fleet(), at = Date.now();
+    w.units([pinned('Next')]);
+    writeFileSync(fleet.state, JSON.stringify({ launched: { U0: failure('u0'), U1: failure('u1') } }));
+    const io = w.io({
+      readLoads: async () => ({ 'RUNNER-A': load(6, { names: ['u1'] }), 'RUNNER-B': load(6) }),
+      sessionStatus: async (f, r, name) => name + ' | done exit 1, 1 turns, 3 s',
+      fetchEnded: async (f, r, name) => ({ last: 'BLOCKED ' + name + ': API Error 429', endRecord: { endedAt: new Date(name === 'u0' ? at - gap * 60_000 : at).toISOString() } }),
+    });
+    const ctx = { fleet, queueFile: w.queueFile, io };
+    await fillPass(ctx);
+    io.readLoads = w.io().readLoads;
+
+    assert.deepEqual((await fillPass(ctx)).launched, expected);
+    if (!expected.length) assert.deepEqual((await fillPass({ ...ctx, shadow: true })).picks, [], 'the hold survives reloading the state');
+  });
+}
+
+test('throttle: a named 429 holds only the affected account, including after reading the state again', async t => {
+  const w = world(t), fleet = w.fleet();
+  w.units([pinned('Affected', { account: 'account-a' }), pinned('Healthy', { account: 'account-b' })]);
+  writeFileSync(fleet.state, JSON.stringify({ launched: { U0: failure('u0') } }));
+  const io = w.io({
+    sessionStatus: async () => 'u0 | done exit 1, 1 turns, 3 s',
+    fetchEnded: async () => ({ last: 'BLOCKED u0', endRecord: { error: 'API Error 429 account=account-a' } }),
+  });
+  const ctx = { fleet, queueFile: w.queueFile, io };
+
+  assert.deepEqual((await fillPass(ctx)).launched, ['Healthy']);
+  assert.deepEqual((await fillPass({ ...ctx, shadow: true })).picks, []);
 });
+
+for (const reason of ['billing exhausted', 'account hard-locked', 'account is blocked']) {
+  test('throttle: ' + reason + ' holds a pinned model immediately if the account is unknown', async t => {
+    const w = world(t), fleet = w.fleet();
+    w.units([pinned('Next')]);
+    writeFileSync(fleet.state, JSON.stringify({ launched: { U0: failure('u0') } }));
+    const io = w.io({ sessionStatus: async () => 'u0 | done exit 1, 1 turns, 3 s', fetchEnded: async () => ({ last: 'BLOCKED u0: ' + reason }) });
+
+    assert.deepEqual((await fillPass({ fleet, queueFile: w.queueFile, io })).launched, []);
+  });
+}
 
 test('pass: a unit whose session start fails is not recorded and waits for the next pass', async (t) => {
   const w = world(t);

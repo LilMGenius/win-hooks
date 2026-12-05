@@ -8,6 +8,48 @@ import { classify, workKinds } from './work-kinds.mjs';
 
 const efforts = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const THROTTLE_MS = 30 * 60 * 1000;
+// Two anonymous ends less than 10 minutes apart corroborate a model-wide issue over several watch passes,
+// without turning one account's transient 429 into a fleet-wide hold.
+const CORROBORATION_MS = 10 * 60 * 1000;
+const hardStop = /billing[ _-]?exhausted|hard[ _-]?lock|account is blocked/i;
+const rateStop = /(?<![\w-])429(?![\w-])|rate[ _-]?limit|overloaded|the model route failed/i;
+const scopeKey = (scope, id) => typeof id === 'string' && /^[\w.@-]{1,128}$/.test(id) ? scope + ':' + id : null;
+
+// Reconciliation records each ended session once. Observations and holds both live in queue state.
+export function recordThrottle(state, { model, endStatus, last, endRecord = {} }, now) {
+  const finalLine = String(endRecord.statusLine ?? last ?? '').replace(/^[\s>*_\x60#-]+/, '');
+  if (/^DONE\b/.test(finalLine) || endRecord.continueStop === 'STATUS.md ends with DONE' || /\(done: STATUS\.md ends with DONE\)/.test(endStatus)) return null;
+  const status = endStatus.slice(endStatus.indexOf(' | ') < 0 ? 0 : endStatus.indexOf(' | ') + 3);
+  const text = [status, finalLine, endRecord.continueStop, endRecord.error].join('\n');
+  const hard = hardStop.test(text);
+  if (!hard && !rateStop.test(text)) return null;
+  const account = scopeKey('account', endRecord.account ?? /\baccount=([\w.@-]+)(?=\s|[,;)]|$)/i.exec(text)?.[1]);
+  const route = scopeKey('route', endRecord.routeKey ?? /\brouteKey=([\w.@-]+)(?=\s|[,;)]|$)/i.exec(text)?.[1]);
+  const endedAt = Date.parse(endRecord.endedAt);
+  const at = Number.isFinite(endedAt) ? Math.min(endedAt, now) : now;
+  const reason = hard ? 'a billing or account hard stop' : 'a 429 or route failure';
+  const scope = account ?? route;
+  if (scope) {
+    const marks = (state.throttledScopes ??= {});
+    if (now - at >= THROTTLE_MS) return null;
+    marks[scope] = Math.max(marks[scope] ?? 0, at);
+    return (account ? 'account' : 'route') + ': ' + reason;
+  }
+  if (!model || now - at >= THROTTLE_MS + CORROBORATION_MS) return null;
+  let markAt = at;
+  if (!hard) {
+    const ends = (state.throttleEnds ??= {});
+    const recent = (Object.hasOwn(ends, model) ? ends[model] : []).filter(t => now - t < THROTTLE_MS + CORROBORATION_MS);
+    ends[model] = [...recent, at];
+    const pair = recent.filter(t => Math.abs(at - t) < CORROBORATION_MS);
+    if (!pair.length) return null;
+    markAt = Math.max(at, ...pair);
+  }
+  if (now - markAt >= THROTTLE_MS) return null;
+  const marks = (state.throttled ??= {});
+  marks[model] = Math.max(marks[model] ?? 0, markAt);
+  return 'model ' + model + ': ' + (hard ? reason : 'two unattributed 429 or route failures');
+}
 // One watcher pass is about two to five minutes, so a model opencodex drops is seen by the next pass after this.
 export const LIST_TTL_MS = 5 * 60 * 1000;
 export function modelSettings(models = {}, home = os.homedir()) {
@@ -97,7 +139,7 @@ function measuredRoutes(settings, row) {
 
 // Receive a read-only pacing quote here. The dispatcher makes an atomic reservation just before a real start.
 // listModels returns the models opencodex serves, or null when it cannot say; a caller that passes none keeps the discovery rows alone.
-export function pick(u, settings, { admission, depleted = false, effortPin = null, throttled = {}, now = Date.now(), hasGptRoute = true, listModels } = {}) {
+export function pick(u, settings, { admission, depleted = false, effortPin = null, throttled = {}, throttledScopes = {}, now = Date.now(), hasGptRoute = true, listModels } = {}) {
   const { kind, source } = classify(u), row = workKinds.find(r => r.kind === kind);
   let basis = `kind ${kind} (${source})`, model = null, effort = effortPin ?? row?.effort;
   const hold = why => ({ kind, model, effort, basis, held: true, why });
@@ -132,6 +174,8 @@ export function pick(u, settings, { admission, depleted = false, effortPin = nul
   // since a missing list is no evidence the model is gone and holding every unit on it starved the queue.
   const unread = live === null;
   let alert = '';
+  const hot = at => Number.isFinite(at) && now - at < THROTTLE_MS;
+  const scopedHold = [scopeKey('account', u.account), scopeKey('route', u.routeKey)].some(key => key && hot(throttledScopes[key]));
   const candidates = [...new Set(routes)];
   const tried = [];
   for (let i = 0; i < candidates.length; i++) {
@@ -142,9 +186,8 @@ export function pick(u, settings, { admission, depleted = false, effortPin = nul
       alert = 'opencodex model list unreadable; ' + route + ' runs as named';
     }
     if (!model) { tried.push(route + ' unavailable'); continue; }
-    const hot = [model, route, bare(route)].some(id => Number.isFinite(throttled[id]) && now - throttled[id] < THROTTLE_MS);
-    if (hot) {
-      tried.push(model + ' ended a session on 429 within 30 min');
+    if (scopedHold || [model, route, bare(route)].some(id => hot(throttled[id]))) {
+      tried.push(model + (scopedHold ? ' account or route' : '') + ' cooling down after a 429 or hard stop');
       const fallback = family(settings.whenThrottled[model] ?? settings.whenThrottled[route] ?? settings.whenThrottled[bare(route)] ?? '');
       const next = candidates.indexOf(fallback, i + 1);
       if (next > i + 1) candidates.splice(i + 1, 0, ...candidates.splice(next, 1));
