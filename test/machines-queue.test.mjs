@@ -547,6 +547,51 @@ test('watch: a queue edit during the second load probe is visible to that pass l
   assert.deepEqual(JSON.parse(readFileSync(fleet.state, 'utf8')).lastPass.launched, shadow.picks.map((p) => p.id));
 });
 
+test('watch self-check: a hold lifted after the pass read state is seen by shadow and the watcher replans before launching', async (t) => {
+  const w = world(t);
+  w.units([unit('U1'), unit('U2'), unit('U3')]);
+  const fleet = w.fleet(), stop = new AbortController(), reads = [];
+  const before = { launched: { U0: { name: 'u0', ended: 'earlier' } }, hold: ['U1', 'U2'], skip: ['U3'], throttled: { sonnet: 1 } };
+  writeFileSync(fleet.state, JSON.stringify(before));
+  const io = w.io({ readLoads: async (f, { lower }) => {
+    reads.push(lower);
+    return { 'RUNNER-A': load(5), 'RUNNER-B': load(6) };
+  } });
+  let done = 0;
+  const onLine = (line) => {
+    if (reads.length === 2 && line.includes(' pass: running ')) {
+      const disk = JSON.parse(readFileSync(fleet.state, 'utf8'));
+      writeFileSync(fleet.state, JSON.stringify({ ...disk, hold: ['U2'] }));
+    }
+    if (line.includes(' pass done: ') && ++done === 2) stop.abort();
+  };
+  await watchQueue({ fleet, queueFile: w.queueFile, options: { retry: 'U1' }, io, onLine }, { gapMs: 1, signal: stop.signal, checkEvery: 2 });
+  assert.deepEqual(reads, [true, true, false, true], 'the check uses a fresh read-only probe, then a single live replan');
+  assert.deepEqual(w.calls.started.map((s) => s.name), ['u1-r1'], 'the retry option was not applied again');
+  assert.deepEqual(w.calls.fetched, []);
+  const disk = JSON.parse(readFileSync(fleet.state, 'utf8'));
+  assert.deepEqual([disk.launched.U0, disk.hold, disk.skip, disk.throttled, disk.retry], [before.launched.U0, ['U2'], before.skip, before.throttled, { U1: 1 }]);
+  const log = readFileSync(fleet.log, 'utf8');
+  assert.match(log, /watcher stale: watch-only -; shadow-only U1; discarding the plan and rereading inputs/);
+  assert.ok(log.indexOf('watcher stale:') < log.indexOf('launched U1 '));
+});
+
+test('watch self-check: the same unit set on different runners does not reset the pass', async (t) => {
+  const w = world(t);
+  w.units([unit('U1'), unit('U2')]);
+  const fleet = w.fleet(), stop = new AbortController(), reads = [];
+  const io = w.io({ readLoads: async (f, { lower }) => {
+    reads.push(lower);
+    return { 'RUNNER-A': load(reads.length === 2 ? 5 : 6), 'RUNNER-B': load(lower ? 6 : 5) };
+  } });
+  let done = 0;
+  const onLine = (line) => { if (line.includes(' pass done: ') && ++done === 2) stop.abort(); };
+  await watchQueue({ fleet, queueFile: w.queueFile, options: { only: 'U2' }, io, onLine }, { gapMs: 1, signal: stop.signal, checkEvery: 2 });
+  assert.deepEqual(reads, [true, true, false]);
+  assert.deepEqual(w.calls.started.map((s) => [s.name, s.runner]), [['u2', 'RUNNER-A']]);
+  assert.doesNotMatch(readFileSync(fleet.log, 'utf8'), /watcher stale:/);
+});
+
 test('commit: a pick starts from the commit its base pins, and a pinned commit the workspace lacks is fetched by its id or refused', async (t) => {
   const w = world(t);
   const pinned = 'a'.repeat(40), lost = 'e'.repeat(40), main = 'd'.repeat(40);

@@ -76,7 +76,7 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Dispatch check | With `preflight` set, a unit it holds waits with its reason logged once, and one it lets go carries its block; a batch whose files name no path starts without it, logged | dispatch check (three) |
 | Placement | `--place`, else the GPU runners for a GPU unit, else the runner its start note names while that one has a slot, else the most free slots first, ties in settings order; a runner that avoids visual work takes no visual or GPU unit unless `--place` names it | placement, visual reserve |
 | Skill preflight | A runner whose sessions lack a skill the prompt names (`$name` or `namespace:name`, among the skills this machine has) does not take the unit; the hold is logged once | skill preflight, skill names |
-| Checkout | A unit whose repository has no checkout in the workspace is logged once and leaves the waiting count | checkout |
+| Checkout | A unit whose repository has no checkout in the workspace is logged once while missing and leaves the waiting count until its checkout is available | checkout |
 | Commit | A pick starts from the base the queue pins: `origin/main` (fetched once a pass) for `@origin/main`, otherwise the named ref or commit, a full commit id the checkout lacks fetched once by that id; a base that resolves to no commit is refused with a log line and keeps the slot free | commit |
 | Run names | `--retry` counts and forgets the launch, and the unit runs as `<name>-r<n>` | state options |
 | Prompt | A retry's branch follows its run name, your replacements apply, your notes are appended | prompt |
@@ -88,7 +88,7 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Fetch | A fetch brings home the session's `out/` and prompt, its STATUS.md files and `work/out`, leaving on the runner each folder in `work/out` that holds a git work tree or repository, `node_modules` or a link (the rest is staged there and copied once), and names what it left; every copy of one fetch shares two minutes, so a slow copy cannot hold a pass | results (two, `test/machines-session.test.mjs`) |
 | Launch | Each pick gets its model, then its session; a failed start is not recorded and the unit waits | pass: an ended unit, pass: a unit whose session start fails |
 | Shadow | A shadow pass reports its picks and starts, writes, fetches and lowers nothing | shadow pass (two) |
-| Watch | A pass one minute after each pass ends; state options apply at the first | watch |
+| Watch | A pass one minute after each pass ends; state options apply at the first. Selection rereads the queue after load and reconciliation. Before dispatch on every fifth pass, a fresh shadow compares picked unit IDs under the same watch filters. A mismatch logs `watcher stale` with the differing IDs, discards the plan and replans once from disk without clearing saved state. | watch, watch self-check |
 | Waiting by runner | Per runner, the waiting units it could take once it had a slot | runnable by runner |
 | Settings | The settings must name runners, the runner folder, the workspace, the CLI and a route; a register row sets its runner's limits, and a cap, floor or priority out of range is refused | settings, register |
 | Priority | A session starts at its runner's priority class, and the runner's processes still at Normal are lowered to it each pass | priority, load (`test/machines-session.test.mjs`) |

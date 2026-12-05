@@ -13,6 +13,7 @@ import { run } from '../runtime.mjs';
 // One minute between the end of a pass and the next: a pass reads the runners over SSH in a few seconds, and a free slot is filled within
 // about a minute of the unit before it ending.
 export const WATCH_GAP_MS = 60_000;
+const WATCH_CHECK_EVERY = 5;
 // Launches picked in one pass start this far apart, so their runner-side steps (push, clone, copy) do not all land at once.
 const STAGGER_MS = 3000;
 // Sessions that ended before their carry ran (or before carrying existed) are carried a few a pass, so a backlog cannot hold one.
@@ -433,7 +434,7 @@ function mergePersonLists(st, disk, base) {
 }
 
 // One pass. io is the runner side (session.mjs) and git; a test passes its own. Returns what the pass did, or in shadow mode what it would.
-export async function fillPass({ fleet, queueFile, options = {}, shadow = false, io, onLine = () => {} }) {
+export async function fillPass({ fleet, queueFile, options = {}, shadow = false, io, onLine = () => {}, staleCheck }) {
   const say = (s) => { const line = stamp() + ' ' + (shadow ? 'shadow ' : '') + s; if (!shadow) fs.appendFileSync(fleet.log, line + '\n'); onLine(line); };
   const readUnits = () => JSON.parse(fs.readFileSync(queueFile, 'utf8')).units;
   const initialUnits = readUnits();
@@ -554,6 +555,9 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   };
   const preflightOf = fleet.preflight ? (u) => (io.preflight ?? runPreflight)(fleet, u) : null;
   const choice = await chooseUnits({ units: units, state: st, runners: fleet.runners, loads, cap: fleet.cap, minFreeGB: fleet.minFreeGB, capOverride, only: options.only ? list(options.only) : null, place, running, hasCheckout, commitOf, wantsOf, preflightOf, leaders: fleet.leaders ?? [] });
+  const picks = choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner }));
+  // Compare before any launch can change the state a fresh shadow sees.
+  if (!shadow && staleCheck && await staleCheck(picks, say)) return { stale: true };
   for (const n of choice.notes) say(n);
   st.leaderRefused = choice.leaderRefused;
   st.skillHeld = choice.skillHeld;
@@ -563,7 +567,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
     for (const p of choice.picks) say('would launch ' + p.unit.id + ' ' + names[p.unit.id] + ' on ' + p.runner);
     await sweepResults({ fleet, st, loads, io, say, save, shadow: true });
     say('pass done: would launch ' + (choice.picks.map((p) => p.unit.id).join(',') || 'none') + ', ' + waitingUnits(units, st).length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
-    return { picks: choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner })), running, free: choice.free };
+    return { picks, running, free: choice.free };
   }
 
   // Inputs, and the shared copies the picks need (once per runner and folder, before any launch).
@@ -625,7 +629,7 @@ export async function fillPass({ fleet, queueFile, options = {}, shadow = false,
   st.lastPass = { at: stamp(), launched: launchedNow, waiting: waiting.length, free: choice.free, waitingFor };
   save();
   say('pass done: launched ' + (launchedNow.join(',') || 'none') + ', ' + Object.keys(st.launched).length + ' started so far, ' + waiting.length + ' waiting, free ' + Object.entries(choice.free).map(([h, n]) => h + ' ' + n).join(' '));
-  return { picks: choice.picks.map((p) => ({ id: p.unit.id, runner: p.runner })), launched: launchedNow, running, free: choice.free };
+  return { picks, launched: launchedNow, running, free: choice.free };
 }
 
 // Results nobody brought home: a finished session (out/DONE) on a runner that this state never launched, that no results folder here
@@ -656,14 +660,36 @@ export async function sweepResults({ fleet, st, loads, io, say, save, shadow = f
 // one runs on time, since one bad input once aborted a whole pass. The settings and the register are read again before each pass, so a
 // cap or priority changed there holds from the next pass; settings that no longer read leave the last ones in force. --skip, --hold,
 // --release and --retry change the kept state once, at the first pass; --only, --place, --cap and --effort hold for every pass.
-export async function watchQueue(ctx, { gapMs = WATCH_GAP_MS, signal } = {}) {
-  let fleet = ctx.fleet, options = ctx.options ?? {};
+export async function watchQueue(ctx, { gapMs = WATCH_GAP_MS, signal, checkEvery = WATCH_CHECK_EVERY } = {}) {
+  const { skip, hold, release, retry, ...each } = ctx.options ?? {};
+  let fleet = ctx.fleet, pass = 0;
+  const readSettings = () => ctx.fleetFile ? readFleet(ctx.fleetFile, { queueFile: ctx.queueFile, home: ctx.home }) : ctx.fleet;
   const note = (text) => { const line = stamp() + ' ' + text; if (!ctx.shadow) fs.appendFileSync(fleet.log, line + '\n'); ctx.onLine?.(line); };
+  const staleCheck = async (picks, say) => {
+    let fresh;
+    try {
+      fresh = await fillPass({ ...ctx, fleet: readSettings(), options: each, shadow: true, onLine: undefined });
+    } catch (e) { say('watcher self-check failed: ' + e.message); return false; }
+    const watched = new Set(picks.map((p) => p.id));
+    const shadow = new Set(fresh.picks.map((p) => p.id));
+    const onlyWatch = [...watched].filter((id) => !shadow.has(id));
+    const onlyShadow = [...shadow].filter((id) => !watched.has(id));
+    if (!onlyWatch.length && !onlyShadow.length) return false;
+    say('watcher stale: watch-only ' + (onlyWatch.join(',') || '-') + '; shadow-only ' + (onlyShadow.join(',') || '-') + '; discarding the plan and rereading inputs');
+    return true;
+  };
   while (!signal?.aborted) {
-    if (ctx.fleetFile) { try { fleet = readFleet(ctx.fleetFile, { queueFile: ctx.queueFile, home: ctx.home }); } catch (e) { note('settings not read again, the last ones hold: ' + e.message); } }
-    try { await fillPass({ ...ctx, fleet, options }); } catch (e) { note('pass error: ' + e.message); }
-    const { skip, hold, release, retry, ...each } = options;
-    options = each;
-    await sleep(gapMs);
+    pass += 1;
+    try { fleet = readSettings(); } catch (e) { note('settings not read again, the last ones hold: ' + e.message); }
+    try {
+      // Do not check the first pass, where state options can be applied only once.
+      const result = await fillPass({ ...ctx, fleet, options: pass === 1 ? ctx.options : each, staleCheck: pass > 1 && pass % checkEvery === 0 ? staleCheck : null });
+      if (result.stale && !signal?.aborted) {
+        // A new pass resets all transient decisions. Launch history, holds and throttles remain on disk.
+        fleet = readSettings();
+        await fillPass({ ...ctx, fleet, options: each });
+      }
+    } catch (e) { note('pass error: ' + e.message); }
+    if (!signal?.aborted) await sleep(gapMs);
   }
 }
