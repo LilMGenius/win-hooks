@@ -2,6 +2,21 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.102.0",
+      "tag": "v0.102.0",
+      "at": "2026-12-06T05:27:05+09:00",
+      "through": "8c746b297ec0c5bddc2c36093414c012f091e659",
+      "entries": [
+        {
+          "type": "feat",
+          "scope": "queue",
+          "subject": "replenish the watch backlog from a configured selector",
+          "breaking": false,
+          "sha": "8c746b297ec0c5bddc2c36093414c012f091e659"
+        }
+      ]
+    },
+    {
       "version": "0.101.0",
       "tag": "v0.101.0",
       "at": "2026-12-06T05:10:24+09:00",

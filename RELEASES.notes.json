@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.102.0": {
+      "commits": [
+        {
+          "type": "feat",
+          "scope": "queue",
+          "subject": "replenish the watch backlog from a configured selector",
+          "breaking": false,
+          "bullets": [
+            "Use the queue's free seat and placement rules to request work as the backlog drains",
+            "Keep queue and prompt writes in the dispatcher and reuse the executable model table",
+            "Use one spare to cover the next vacancy between watch passes"
+          ]
+        }
+      ]
+    },
     "0.101.0": {
       "commits": [
         {
