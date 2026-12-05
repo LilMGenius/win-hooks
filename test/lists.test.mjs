@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COVERAGE, LISTS, listAdapter, planLists, readLists, uncovered } from '../src/lists.mjs';
+import { COVERAGE, LISTS, listAdapter, pinConflicts, planLists, readLists, uncovered } from '../src/lists.mjs';
 import { applyLoad, planLoad } from '../src/load.mjs';
 import { openJournal } from '../src/journal.mjs';
 import { loadSupport } from '../src/inventory.mjs';
@@ -190,9 +190,20 @@ test('a sandbox whose USERPROFILE names a fake home never sets a user environmen
   await assert.rejects(env.apply({ env: process.env, platform: 'win32', home: os.homedir() }, { item: 'AGENV_SANDBOX_PROBE', value: 'x' }), /refusing to change the user environment/);
 });
 
-// A tool's version has one record, its pin: a package a pinned tool installs leaves npmGlobals on the
-// next save instead of being written beside the pin (codex, opencode and opencodex were in both).
-test('save drops a package a pinned tool installs from npmGlobals', () => {
+test('pin validation uses npm package names, including scope, rather than version strings', () => {
+  const tools = [{ id: 'fixture', version: '1.0.0' }];
+  const ownedPackages = new Map([['@example/tool', 'fixture']]);
+  assert.deepEqual(pinConflicts({ tools, npmGlobals: ['@example/tool-extra@1.0.0', '@other/tool@1.0.0'] }, ownedPackages), []);
+  assert.deepEqual(pinConflicts({ npmGlobals: ['@example/tool@1.0.0'] }, new Map()), []);
+  const conflicts = pinConflicts({ tools, npmGlobals: ['@example/tool', '@example/tool@2.0.0'] }, ownedPackages);
+  assert.deepEqual(conflicts, [
+    'npmGlobals[0] declares @example/tool, owned by tools[0] (fixture); keep its version only in tools',
+    'npmGlobals[1] repeats @example/tool from npmGlobals[0]; keep one entry',
+    'npmGlobals[1] declares @example/tool, owned by tools[0] (fixture); keep its version only in tools',
+  ]);
+});
+
+test('npm list reconciliation excludes packages owned by a tool pin', () => {
   const spec = LISTS.find((l) => l.key === 'npmGlobals');
   const ctx = { ownedPackages: new Map([['@openai/codex', 'codex']]) };
   const next = spec.save(ctx, { declared: ['@openai/codex@0.166.0', 'sharp@0.35.5'], have: ['@openai/codex@0.171.0', 'sharp@0.35.5'] });

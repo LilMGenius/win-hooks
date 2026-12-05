@@ -6,7 +6,7 @@ import path from 'node:path';
 import { whichAll } from '../adapters.mjs';
 import { sha256 } from '../canonical.mjs';
 import { builtinRegistry, inspect } from '../inventory.mjs';
-import { readLists, toolOwnedPackages } from '../lists.mjs';
+import { pinConflicts, readLists, toolOwnedPackages } from '../lists.mjs';
 import { run } from '../runtime.mjs';
 import { commitSave, prepareSave, preview, SaveError } from '../save.mjs';
 import { EXIT } from '../schema.mjs';
@@ -24,22 +24,31 @@ export async function save(values, m) {
     catch (e) { if (e instanceof SnapshotError) return { status: 'failed', exitCode: e.code === 'no-snapshot' ? EXIT.invalidInput : EXIT.failure, error: e.code, lines: [e.message] }; throw e; }
   }
   const { dataRoot, profile: saved } = profileRoot(snapshot ? { ...values, 'data-root': snapshot.dataRoot } : values, m.env);
+  const manifest = path.join(dataRoot, 'manifest.json');
+  const registry = await builtinRegistry();
+  const listCtx = { env: m.env, platform: m.platform, arch: m.arch, home: m.home, applicationRoot: APPLICATION_ROOT, cliProxyApiHome: cliProxyApiHome(saved, m.home, m.platform) };
+  const checkPins = (profile) => {
+    listCtx.ownedPackages = toolOwnedPackages(profile, registry, listCtx);
+    const conflicts = pinConflicts(profile, listCtx.ownedPackages);
+    if (conflicts.length) throw new UsageError(manifest + ' has invalid tool pins: ' + conflicts.join('; '));
+  };
+  checkPins(saved);
   // --select adds tools to the profile: their pins and settings files join the manifest in this
   // same preview, so the person approves the new selection together with what it captures.
   let profile = saved;
   let manifestBytes = null;
   if (values.select) {
-    const ids = values.select.split(',').map((s) => s.trim()).filter(Boolean);
-    const registry = await builtinRegistry();
+    const ids = [...new Set(values.select.split(',').map((s) => s.trim()).filter(Boolean))];
     for (const id of ids) if (!registry.get(id)) throw new UsageError('unknown tool for --select: ' + id + ' (known: ' + registry.ids().join(', ') + ')');
     const inventory = await inspect({ registry, select: ids, ctx: { env: m.env, platform: m.platform, home: m.home } });
     profile = withTools(saved, ids, inventory, (id) => Boolean(registry.get(id)?.lifecycle));
-    const now = readFileSync(path.join(dataRoot, 'manifest.json'), 'utf8');
+    checkPins(profile);
+    const now = readFileSync(manifest, 'utf8');
     const next = JSON.stringify(profile, null, 2) + '\n';
     if (next !== now) manifestBytes = Buffer.from(next);
   }
   const where = snapshot ? { snapshot: { dataRoot, repository: snapshot.repository, visibility: snapshot.visibility, created: snapshot.created } } : {};
-  let prepared = await prepareSave({ dataRoot, profile, home: m.home, platform: m.platform, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform), includeSecrets: Boolean(values['include-secrets']), policy: await readPolicy(m.stateRoot) });
+  let prepared = await prepareSave({ dataRoot, profile, home: m.home, platform: m.platform, cliProxyApiHome: listCtx.cliProxyApiHome, includeSecrets: Boolean(values['include-secrets']), policy: await readPolicy(m.stateRoot) });
   if (manifestBytes) { prepared.entries.push({ repo: 'manifest.json', bytes: manifestBytes }); prepared = preview({ ...prepared, preview: null }); }
   // The manifest lists follow this machine: each is read from the program that owns it, or from the
   // settings file this same save writes, and a change joins the preview (src/lists.mjs).
@@ -48,11 +57,9 @@ export async function save(values, m) {
     if (e) return e.bytes === null ? null : e.bytes.toString('utf8');
     return existsSync(path.join(dataRoot, repo)) ? readFileSync(path.join(dataRoot, repo), 'utf8') : null;
   };
-  const listCtx = { env: m.env, platform: m.platform, arch: m.arch, home: m.home, applicationRoot: APPLICATION_ROOT, cliProxyApiHome: cliProxyApiHome(profile, m.home, m.platform) };
-  listCtx.ownedPackages = toolOwnedPackages(profile, await builtinRegistry(), listCtx);
   const lists = await readLists({ profile, ctx: listCtx, file: fileText });
   prepared.lists = lists.values;
-  prepared.pins = await runningVersions(profile, m);
+  prepared.pins = await runningVersions(profile, m, registry);
   prepared = preview({ ...prepared, preview: null });
   prepared = await withHeldAndKeys(prepared, { dataRoot, profile, includeSecrets: Boolean(values['include-secrets']), m });
   prepared = await secretsStayPrivate(prepared, dataRoot, m);
@@ -76,10 +83,9 @@ export async function save(values, m) {
 
 // The version each pinned tool runs here, read the way doctor reads it: only a tool whose binary ran
 // and reported a version counts, so one installed but not run keeps its pin.
-async function runningVersions(profile, m) {
+async function runningVersions(profile, m, registry) {
   const ids = (profile.tools ?? []).filter((t) => t.version).map((t) => t.id);
   if (!ids.length) return {};
-  const registry = await builtinRegistry();
   const known = ids.filter((id) => registry.get(id));
   const inventory = await inspect({ registry, select: known, ctx: { env: m.env, platform: m.platform, home: m.home } });
   return Object.fromEntries(inventory.tools.filter((t) => t.installed && t.executable === true && t.route?.version).map((t) => [t.id, t.route.version]));
