@@ -1,6 +1,44 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.98.0": {
+      "commits": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "honor the fleet drain flag in seat selection",
+          "breaking": false,
+          "bullets": [
+            "Report draining runners with zero seats while keeping existing sessions running"
+          ]
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "count an overdrawn seat against the whole daily pool",
+          "breaking": false,
+          "bullets": []
+        },
+        {
+          "type": "feat",
+          "scope": "queue",
+          "subject": "spread Claude launches across weekly reset days",
+          "breaking": false,
+          "bullets": []
+        },
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "a second routes keeper or queue watcher exits at start",
+          "breaking": false,
+          "bullets": [
+            "Run --routes and run --queue --watch each hold a lock per settings file",
+            "A second copy exits 75 before it opens a port, a tunnel or a log line",
+            "A logon task's failure restart retries each minute and takes over when the holder ends"
+          ]
+        }
+      ]
+    },
     "0.97.8": {
       "commits": [
         {

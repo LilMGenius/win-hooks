@@ -2,6 +2,42 @@
   "schema": "coggs/releases@1",
   "releases": [
     {
+      "version": "0.98.0",
+      "tag": "v0.98.0",
+      "at": "2026-12-05T18:38:33+09:00",
+      "through": "f764a1eb41449debb9b36dabf96c755b46c794b1",
+      "entries": [
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "honor the fleet drain flag in seat selection",
+          "breaking": false,
+          "sha": "f764a1eb41449debb9b36dabf96c755b46c794b1"
+        },
+        {
+          "type": "fix",
+          "scope": "queue",
+          "subject": "count an overdrawn seat against the whole daily pool",
+          "breaking": false,
+          "sha": "63a32ab54ee6f410075660472683f3d58c78abb5"
+        },
+        {
+          "type": "feat",
+          "scope": "queue",
+          "subject": "spread Claude launches across weekly reset days",
+          "breaking": false,
+          "sha": "c2ce2dc8257a13b1dbd89ec51f3848833ed2fd77"
+        },
+        {
+          "type": "fix",
+          "scope": "run",
+          "subject": "a second routes keeper or queue watcher exits at start",
+          "breaking": false,
+          "sha": "4429afa1ac212f18c65448501032bb2f4113c1e3"
+        }
+      ]
+    },
+    {
       "version": "0.97.8",
       "tag": "v0.97.8",
       "at": "2026-12-05T17:50:20+09:00",
