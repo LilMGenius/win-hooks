@@ -452,12 +452,13 @@ function mergePersonLists(st, disk, base) {
   }
 }
 
-// Count only blocks observed in this pass. If a reported row is still queued but the block was not observed (for example there was
-// no slot to run the check), reset its streak but keep the alert with the last reason until the row starts or is removed.
+// Count only blocks observed in this pass. If a reported row is still queued but the block was not observed (for example it was held
+// by the operator), reset its streak but keep the last reason until the row starts, is skipped, or is removed.
 function countWaits(units, st, observed) {
   const waits = new Map();
+  const skipped = new Set(st.skip ?? []);
   for (const { id } of units) {
-    if (st.launched[id]) continue;
+    if (st.launched[id] || skipped.has(id)) continue;
     const prior = st.waits?.[id];
     const wait = observed.get(id);
     if (wait) {
