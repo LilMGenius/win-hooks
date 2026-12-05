@@ -21,15 +21,24 @@ $manifest = Get-ProfileManifest
 $spec = (Get-ProductManifest).tasks.skillLinks
 if (-not $IsWindows) { Write-Output 'skill links are Windows junctions here; on macOS and Linux run link-skills.mjs by hand'; return }
 $runner = Expand-Token $spec.runner $manifest
+if (-not $Check -and -not (Test-UserEnvWrite $runner)) { throw 'refusing to register a user task for another home or a temporary action' }
+$task = Get-ScheduledTask -TaskName $spec.taskName -TaskPath $spec.taskPath -ErrorAction SilentlyContinue
+$sources = @(Get-SkillLinkSources $manifest | Where-Object { Test-Path -LiteralPath $_ })
+if (-not $sources.Count) {
+    if ($task) {
+        if ($Check) { throw 'skill link task is registered but the profile has no available skill sources' }
+        Unregister-ScheduledTask -TaskName $spec.taskName -TaskPath $spec.taskPath -Confirm:$false
+    }
+    Write-Output 'PASS: no available profile skill sources; no skill link task needed'
+    return
+}
 $log = Expand-Token $spec.log $manifest
-$sources = @($manifest.skillLinks.sources | ForEach-Object { Expand-Token $_ $manifest } | Where-Object { Test-Path -LiteralPath $_ })
 $conhost = Join-Path $env:WINDIR 'System32\conhost.exe'
-$pwsh = Join-Path $PSHOME 'pwsh.exe'
 $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
-$sourceArgs = ($sources | ForEach-Object { "--source '" + $_ + "'" }) -join ' '
-# The same shape as the omo shim task, which conhost --headless runs hidden; cmd.exe under it exits 0 without running.
-$command = "& '" + $node + "' '" + $runner + "' " + $sourceArgs + " --link-mode junction --prune --apply *> '" + $log + "'"
-$arguments = '--headless "' + $pwsh + '" -NoProfile -NonInteractive -Command "' + $command + '"'
+$sourceArgs = ($sources | ForEach-Object { '--source ' + (ConvertTo-PowerShellLiteral $_) }) -join ' '
+# The same hidden conhost invocation as the omo shim task; cmd.exe under it exits 0 without running.
+$command = "& $(ConvertTo-PowerShellLiteral $node) $(ConvertTo-PowerShellLiteral $runner) $sourceArgs --link-mode junction --prune --apply *> $(ConvertTo-PowerShellLiteral $log)"
+$arguments = New-HiddenPowerShellArguments $command
 $source = Join-Path $PSScriptRoot 'link-skills.mjs'
 
 function Test-SkillLinkTask($Task) {
@@ -40,9 +49,7 @@ function Test-SkillLinkTask($Task) {
     return ($actions.Count -eq 1 -and $actions[0].Execute -eq $conhost -and $actions[0].Arguments -eq $arguments -and $logon -and $hourly -and $Task.Settings.Hidden)
 }
 
-$task = Get-ScheduledTask -TaskName $spec.taskName -TaskPath $spec.taskPath -ErrorAction SilentlyContinue
 if (-not $Check) {
-    if (-not (Test-UserEnvWrite $runner)) { throw 'refusing to register a user task for another home or a temporary action' }
     New-Item -ItemType Directory -Path (Split-Path -Parent $runner) -Force | Out-Null
     $null = Copy-FileIfChanged -Source $source -Destination $runner
     if (-not $task -or -not (Test-SkillLinkTask $task)) {
