@@ -1,6 +1,21 @@
 {
   "schema": "coggs/release-notes@1",
   "versions": {
+    "0.101.0": {
+      "commits": [
+        {
+          "type": "feat",
+          "scope": "win-hooks",
+          "subject": "recover deleted plugin roots outside Codex",
+          "breaking": false,
+          "bullets": [
+            "Watch the host caches from a stable Windows scheduled task that can start without any plugin hook",
+            "Retain Codex hook bundles before replacement and restore the original files for loaded sessions",
+            "Cover an unattended version change with different old and new hook contents"
+          ]
+        }
+      ]
+    },
     "0.100.3": {
       "commits": [
         {
