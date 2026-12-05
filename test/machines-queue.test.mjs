@@ -420,6 +420,37 @@ test('results: a finished session no launch here recorded and nobody fetched is 
   assert.deepEqual(w.calls.fetched, ['hand-launch-0102'], 'a result found once is not fetched again');
 });
 
+test('pass: a dispatch-held unit stays in the global backlog but counts for its runner only after the check passes', async (t) => {
+  const w = world(t);
+  w.units([unit('U1'), unit('U2')]);
+  const fleet = { ...w.fleet(), preflight: { command: ['node'] } };
+  let full = false, passes = false;
+  const io = w.io({
+    readLoads: async () => ({ 'RUNNER-A': load(full ? 6 : 5), 'RUNNER-B': load(6) }),
+    preflight: async () => passes ? { ok: true } : { ok: false, why: 'exit 1, missing link' },
+    startSession: async () => ({ ok: false, message: 'runner refused the start' }),
+  });
+  const pass = async () => {
+    await fillPass({ fleet, queueFile: w.queueFile, io, options: { place: 'U1=RUNNER-A,U2=RUNNER-B' } });
+    return JSON.parse(readFileSync(fleet.state, 'utf8'));
+  };
+
+  const held = await pass();
+  assert.equal(held.preflightHeld.U1, 'exit 1, missing link');
+  assert.equal(held.lastPass.waiting, 2);
+  assert.deepEqual(held.lastPass.waitingFor, { 'RUNNER-A': 0, 'RUNNER-B': 1 });
+
+  full = true;
+  assert.deepEqual((await pass()).lastPass.waitingFor, { 'RUNNER-A': 0, 'RUNNER-B': 1 }, 'no slot to recheck does not clear the hold');
+
+  full = false;
+  passes = true;
+  const cleared = await pass();
+  assert.deepEqual(cleared.preflightHeld, {});
+  assert.equal(cleared.lastPass.waiting, 2, 'the failed start leaves the newly eligible unit waiting');
+  assert.deepEqual(cleared.lastPass.waitingFor, { 'RUNNER-A': 1, 'RUNNER-B': 1 });
+});
+
 test('wait alerts: consecutive holds survive restarts, show in the pass line, and clear on start or removal', async (t) => {
   const w = world(t);
   const entry = 'project TODO.rows.local.md P1-01';

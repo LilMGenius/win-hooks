@@ -95,7 +95,7 @@ Each decision a pass makes, and the test that holds it (`test/machines-queue.tes
 | Launch | Each pick gets its model, then its session; a failed start is not recorded and the unit waits | pass: an ended unit, pass: a unit whose session start fails |
 | Shadow | A shadow pass reports its picks and starts, writes, fetches and lowers nothing | shadow pass (two) |
 | Watch | A pass one minute after each pass ends; state options apply at the first. Selection rereads the queue after load and reconciliation. Before dispatch on every fifth pass, a fresh shadow compares picked unit IDs under the same watch filters. A mismatch logs `watcher stale` with the differing IDs, discards the plan and replans once from disk without clearing saved state. | watch, watch self-check |
-| Waiting by runner | Per runner, the waiting units it could take once it had a slot | runnable by runner |
+| Waiting by runner | `lastPass.waitingFor` counts the waiting units each runner could take with a slot. Units recorded in `preflightHeld` stay in the global `lastPass.waiting` count but not in any runner's count. A later successful dispatch check clears the hold. | runnable by runner, pass: a dispatch-held unit |
 | Settings | The settings must name runners, the runner folder, the workspace, the CLI and a route; a register row sets its runner's limits, and a cap, floor or priority out of range is refused | settings, register |
 | Priority | A session starts at its runner's priority class, and the runner's processes still at Normal are lowered to it each pass | priority, load (`test/machines-session.test.mjs`) |
 | Live settings | `--watch` reads the settings and the register again before each pass | watch: the settings are read again |
