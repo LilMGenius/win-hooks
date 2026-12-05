@@ -249,6 +249,9 @@ test('checkout: a unit whose repository has no checkout is noted once and kept o
   const again = await choose(units, { hasCheckout: (repo) => repo === 'project', state: { launched: {}, noCheckout: ['U1'] } });
   assert.deepEqual(again.notes, []);
   assert.equal(waitingUnits(units, { launched: {}, noCheckout: ['U1'] }).length, 1);
+  const restored = await choose(units, { state: { launched: {}, noCheckout: again.noCheckout } });
+  assert.deepEqual(restored.noCheckout, [], 'the earlier miss does not hide a unit once its checkout exists');
+  assert.equal(waitingUnits(units, { launched: {}, noCheckout: restored.noCheckout }).length, 2);
 });
 
 test('commit: every pick starts from the commit its repository resolves now, and a unit whose base resolves to none keeps its slot free', async () => {
@@ -522,6 +525,26 @@ test('watch: the settings are read again before each pass, so a cap changed ther
   const io = w.io({ readLoads: async (fleet) => { caps.push(fleet.runners.map((r) => r.cap).join('/')); if (caps.length === 1) writeFileSync(w.fleetFile, JSON.stringify({ runners: RUNNERS.map((r) => ({ ...r, cap: 2 })), runnerRoot: 'C:/runner', workspace: w.workspace, agentCli: 'agents/cli/agent.exe', routes: { claude: 'x' } })); if (caps.length === 2) stop.abort(); return { 'RUNNER-A': load(6), 'RUNNER-B': load(6) }; } });
   await watchQueue({ fleet: w.fleet(), fleetFile: w.fleetFile, home: w.home, queueFile: w.queueFile, io }, { gapMs: 10, signal: stop.signal });
   assert.deepEqual(caps, ['6/6', '2/2']);
+});
+
+test('watch: a queue edit during the second load probe is visible to that pass like a fresh shadow', async (t) => {
+  const w = world(t);
+  w.units([unit('U1', { machineClass: 'leader' })]);
+  const fleet = w.fleet();
+  const stop = new AbortController();
+  let passes = 0, shadow;
+  const io = w.io({ readLoads: async () => {
+    if (++passes === 2) {
+      assert.deepEqual(w.calls.started, [], 'the first pass correctly leaves the leader unit alone');
+      w.units([unit('U1')]);
+      shadow = await fillPass({ fleet, queueFile: w.queueFile, io: w.io(), shadow: true });
+      stop.abort();
+    }
+    return { 'RUNNER-A': load(5), 'RUNNER-B': load(6) };
+  } });
+  await watchQueue({ fleet, queueFile: w.queueFile, io }, { gapMs: 1, signal: stop.signal });
+  assert.deepEqual(shadow.picks, [{ id: 'U1', runner: 'RUNNER-A' }]);
+  assert.deepEqual(JSON.parse(readFileSync(fleet.state, 'utf8')).lastPass.launched, shadow.picks.map((p) => p.id));
 });
 
 test('commit: a pick starts from the commit its base pins, and a pinned commit the workspace lacks is fetched by its id or refused', async (t) => {
