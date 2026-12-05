@@ -101,6 +101,13 @@ test('allowed tools: write needs grant only known names, not duplicates, aliases
   checkAllowed(session({ more: { needs: 'uv' } }), writeTools);
 });
 
+// Measured 2026-12-06 01:3x: a runner unit that compared a skill with and without it (PF-QF5-260) stopped at its first
+// codex exec, which the write list could not grant, so the call waited for an approval nobody gives in a runner session.
+test('allowed tools: a write unit that needs codex may run codex exec', windowsOnly, () => {
+  checkAllowed(session({ more: { needs: ['codex'] } }), [...writeTools, 'Bash(codex:*)']);
+  checkAllowed(session({ mode: 'read', more: { needs: ['codex'] } }), ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'], ['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash']);
+});
+
 test('allowed tools: the queue sends only per-unit needs to launch.json and the CLI', windowsOnly, async (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agenv-queue-needs-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));

@@ -56,7 +56,9 @@ const isGpt = (model) => /^(?:gpt-|(?:xai\/)?grok-)/i.test(String(model ?? ''));
 const READ = ['Read', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch', 'TodoWrite', 'Task'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const WRITE = [...READ, 'Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'Bash(git:*)', 'Bash(node:*)', 'Bash(pnpm:*)', 'Bash(npm:*)', 'Bash(npx:*)', 'Bash(curl:*)', 'Bash(unzip:*)', 'Bash(sha256sum:*)', 'Bash(file:*)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(mkdir:*)', 'Bash(cp:*)', 'Bash(mv:*)', 'Bash(rg:*)', 'Bash(ffmpeg:*)', 'Bash(ffprobe:*)'];
-const OPT_IN_TOOLS = ['uv', 'python', 'docker'];
+// codex: a unit that runs nested model sessions (a blind comparison of a skill with and without it) starts codex exec, which
+// each runner's ~/.codex/config.toml routes through the fleet relay with no sign-in (2026-12-06, PF-QF5-260).
+const OPT_IN_TOOLS = ['uv', 'python', 'docker', 'codex'];
 const LEAD = /^[\s>*_`#-]+/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
